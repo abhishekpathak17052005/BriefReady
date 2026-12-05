@@ -1,0 +1,149 @@
+'use client'
+
+import { useLocation } from 'react-router-dom'
+import { Link } from '@/components/navigation/link'
+import { PanelLeftClose, X } from 'lucide-react'
+import { Logo, LogoMark } from '@/components/brand/logo'
+import { openClarifications, useAppState } from '@/lib/store'
+import { cn } from '@/lib/utils'
+import { ACCOUNT_NAV, MAIN_NAV, type CountKey, type NavItem } from './nav-config'
+
+export function initials(name: string) {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('')
+}
+
+function useCounts(): Record<CountKey, number> {
+  const { briefs } = useAppState()
+  return {
+    all: briefs.length,
+    pending: briefs.filter((b) => b.status === 'draft').length,
+    clarifications: briefs.reduce((n, b) => n + openClarifications(b), 0),
+    approved: briefs.filter((b) => b.status === 'approved').length,
+  }
+}
+
+interface SidebarProps {
+  collapsed: boolean
+  onToggleCollapse: () => void
+  mobileOpen: boolean
+  onCloseMobile: () => void
+}
+
+export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
+  const { profile } = useAppState()
+  const counts = useCounts()
+  const pathname = useLocation().pathname
+  const isClient = profile.role === 'client'
+
+  const renderItem = (item: NavItem) => {
+    const active = item.href === '/dashboard' ? pathname === item.href : pathname.startsWith(item.href)
+    const Icon = item.icon
+    const label = !isClient && item.freelancerLabel ? item.freelancerLabel : item.label
+    return (
+      <li key={item.href}>
+        <Link
+          href={item.href}
+          onClick={onCloseMobile}
+          aria-current={active ? 'page' : undefined}
+          title={collapsed ? label : undefined}
+          className={cn(
+            'flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors',
+            active ? 'bg-sidebar-accent font-semibold text-primary' : 'text-foreground/85 hover:bg-muted',
+            collapsed && 'lg:justify-center lg:px-0',
+          )}
+        >
+          <Icon className="size-4 shrink-0" aria-hidden="true" />
+          <span className={cn('flex-1 truncate', collapsed && 'lg:sr-only')}>{label}</span>
+          {item.count && (
+            <span
+              className={cn(
+                'flex size-5 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-foreground/80',
+                collapsed && 'lg:hidden',
+              )}
+            >
+              {counts[item.count]}
+            </span>
+          )}
+        </Link>
+      </li>
+    )
+  }
+
+  return (
+    <>
+      <div
+        className={cn('fixed inset-0 z-40 bg-foreground/30 lg:hidden', mobileOpen ? 'block' : 'hidden')}
+        onClick={onCloseMobile}
+        aria-hidden="true"
+      />
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex w-[240px] flex-col border-r border-sidebar-border bg-sidebar transition-transform lg:sticky lg:top-0 lg:w-[238px] lg:h-dvh lg:translate-x-0',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full',
+          collapsed && 'lg:w-[68px]',
+        )}
+        aria-label="Workspace navigation"
+      >
+        <div className="flex h-[58px] items-center justify-between gap-2 border-b border-sidebar-border px-4">
+          <Link href="/" aria-label="BriefReady home" className={cn(collapsed && 'lg:hidden')}>
+            <Logo />
+          </Link>
+          {collapsed && (
+            <Link href="/" aria-label="BriefReady home" className="hidden lg:mx-auto lg:block">
+              <LogoMark />
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className={cn('hidden rounded-lg p-2 text-muted-foreground hover:bg-muted lg:block', collapsed && 'lg:hidden')}
+            aria-label="Collapse sidebar"
+          >
+            <PanelLeftClose className="size-5" />
+          </button>
+          <button type="button" onClick={onCloseMobile} className="rounded-lg p-2 text-muted-foreground hover:bg-muted lg:hidden" aria-label="Close menu">
+            <X className="size-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-3.5" aria-label="Main">
+          <p className={cn('mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
+            {isClient ? 'Client menu' : 'Freelancer menu'}
+          </p>
+          <ul className="flex flex-col gap-1">{MAIN_NAV.map(renderItem)}</ul>
+          <p className={cn('mb-1.5 mt-5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
+            Account
+          </p>
+          <ul className="flex flex-col gap-1">{ACCOUNT_NAV.map(renderItem)}</ul>
+        </nav>
+
+        <div className="border-t border-sidebar-border p-2">
+          <div className={cn('rounded-lg border border-border bg-muted/60 p-2.5', collapsed && 'lg:hidden')}>
+            <p className="text-[11px] font-semibold text-primary">{isClient ? 'Client View Active' : 'Freelancer View Active'}</p>
+            <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+              {isClient
+                ? 'Define scope, answer clarifications, and approve briefs.'
+                : 'Audit requests, inspect source quotes, and copy clarification questions.'}
+            </p>
+          </div>
+          <div className={cn('mt-2 flex items-center gap-2 px-0.5', collapsed && 'lg:justify-center')}>
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground">
+              {initials(profile.name)}
+            </span>
+            <span className={cn('min-w-0', collapsed && 'lg:sr-only')}>
+              <span className="block truncate text-[11px] font-semibold">{profile.name}</span>
+              <span className="block truncate text-[10px] text-muted-foreground">
+                {isClient ? 'Client / Project Owner' : 'Freelancer / Builder'}
+              </span>
+            </span>
+          </div>
+        </div>
+      </aside>
+    </>
+  )
+}

@@ -1,0 +1,283 @@
+import Image from '@/components/ui/image'
+import { Link } from '@/components/navigation/link'
+import {
+  ArrowRight,
+  Check,
+  ClipboardCopy,
+  FileSearch,
+  ListChecks,
+  MessageSquareText,
+  PenLine,
+  Quote,
+  ScanSearch,
+  Send,
+  ShieldCheck,
+  Users,
+} from 'lucide-react'
+import { LogoMark } from '@/components/brand/logo'
+import { cn } from '@/lib/utils'
+import { ResultsChart } from './results-chart'
+
+function SectionHead({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) {
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
+      <span className="text-xs font-semibold tracking-widest text-brand uppercase">{eyebrow}</span>
+      <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">{title}</h2>
+      {body && <p className="leading-relaxed text-muted-foreground text-pretty">{body}</p>}
+    </div>
+  )
+}
+
+const FEATURES = [
+  { icon: FileSearch, title: 'Evidence-backed scope', body: 'Every confirmed requirement links to the exact sentence the client wrote.' },
+  { icon: ScanSearch, title: 'Gap detection', body: 'Missing decisions like budget, platforms, or content ownership are flagged automatically.' },
+  { icon: MessageSquareText, title: 'Clarification questions', body: 'Vague words like “modern” or “fast” become specific questions to answer.' },
+  { icon: ListChecks, title: 'Deliverable checklist', body: 'Requirements turn into a trackable list your team can tick off.' },
+  { icon: Users, title: 'Client & freelancer views', body: 'Switch roles to submit and approve, or to audit and build.' },
+  { icon: ClipboardCopy, title: 'Copy-ready briefs', body: 'Export a clean Markdown brief to paste into any tool or proposal.' },
+]
+
+export function Features() {
+  return (
+    <section id="features" className="scroll-mt-20 bg-background py-20">
+      <div className="mx-auto max-w-7xl px-5 md:px-8">
+        <SectionHead eyebrow="Features" title="Everything you need to scope with confidence" body="From first message to signed-off brief, without guessing what the client meant." />
+        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((f) => (
+            <article key={f.title} className="group rounded-2xl border bg-card p-6 transition-all hover:-translate-y-1 hover:border-brand/40 hover:shadow-lg">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <f.icon className="size-6" aria-hidden="true" />
+              </span>
+              <h3 className="mt-5 text-lg font-semibold">{f.title}</h3>
+              <p className="mt-2 leading-relaxed text-muted-foreground">{f.body}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const STATS = [
+  { value: '3×', label: 'Fewer scope revisions' },
+  { value: '96', label: 'Avg. clarity at approval' },
+  { value: '100%', label: 'Quotes traced to source' },
+  { value: '< 1 min', label: 'From request to brief' },
+]
+
+export function ResultsBand() {
+  return (
+    <section id="results" className="scroll-mt-20 bg-background pb-20">
+      <div className="mx-auto max-w-7xl px-5 md:px-8">
+        <div className="grid gap-10 overflow-hidden rounded-3xl bg-primary p-8 text-primary-foreground md:p-12 lg:grid-cols-2 lg:items-center">
+          <div className="flex flex-col gap-6">
+            <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
+              Clarity that climbs with <span className="text-chart-4">every step</span>
+            </h2>
+            <p className="max-w-md leading-relaxed text-primary-foreground/80">
+              Average clarity score across demo briefs, from the client&apos;s raw message to final approval.
+            </p>
+            <dl className="grid grid-cols-2 gap-6">
+              {STATS.map((s) => (
+                <div key={s.label} className="border-l-2 border-chart-4/50 pl-4">
+                  <dt className="text-sm text-primary-foreground/70">{s.label}</dt>
+                  <dd className="text-3xl font-bold">{s.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="rounded-2xl bg-primary-foreground/5 p-4 ring-1 ring-primary-foreground/10">
+            <ResultsChart />
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const STEPS = [
+  { icon: PenLine, title: 'Describe', body: 'Paste or type the client’s request in plain language.' },
+  { icon: ScanSearch, title: 'Analyze', body: 'BriefReady sorts requirements into confirmed, unclear, and missing.' },
+  { icon: Send, title: 'Clarify', body: 'Answer generated questions to close every gap.' },
+  { icon: ShieldCheck, title: 'Approve', body: 'Sign off on the brief and share it with your builder.' },
+]
+
+export function Process() {
+  return (
+    <section id="process" className="scroll-mt-20 bg-card py-20">
+      <div className="mx-auto max-w-7xl px-5 md:px-8">
+        <SectionHead eyebrow="Our process" title="A simple 4-step workflow" body="The same path every time, so nothing slips through between kickoff and delivery." />
+        <ol className="mt-14 grid gap-8 md:grid-cols-4">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="relative flex flex-col items-center text-center">
+              {i < STEPS.length - 1 && (
+                <span className="absolute top-8 left-[calc(50%+3rem)] hidden h-px w-[calc(100%-6rem)] border-t-2 border-dashed border-brand/30 md:block" aria-hidden="true" />
+              )}
+              <span className="relative flex size-16 items-center justify-center rounded-2xl bg-secondary text-primary">
+                <s.icon className="size-7" aria-hidden="true" />
+                <span className="absolute -top-2 -left-2 flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  {i + 1}
+                </span>
+              </span>
+              <h3 className="mt-5 text-lg font-semibold">{s.title}</h3>
+              <p className="mt-2 max-w-56 leading-relaxed text-muted-foreground">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
+export function Testimonial() {
+  return (
+    <section className="bg-card pb-20">
+      <div className="mx-auto max-w-7xl px-5 md:px-8">
+        <div className="grid overflow-hidden rounded-3xl border bg-secondary lg:grid-cols-2">
+          <Image
+            src="/images/team-review.png"
+            alt="A client and a freelancer reviewing a project brief together on a laptop"
+            width={1200}
+            height={800}
+            className="h-full min-h-72 w-full object-cover"
+          />
+          <div className="flex flex-col justify-center gap-6 p-8 md:p-12">
+            <Quote className="size-10 text-brand" aria-hidden="true" />
+            <blockquote className="text-2xl leading-snug font-semibold text-balance">
+              &ldquo;We used to discover missing requirements halfway through a build. Now the gaps show up before we quote.&rdquo;
+            </blockquote>
+            <div>
+              <p className="font-semibold">Priya Menon</p>
+              <p className="text-sm text-muted-foreground">Founder, Northline Studio</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const PLANS = [
+  { name: 'Starter', price: '$0', note: 'For trying it out', features: ['5 briefs per month', 'Evidence linking', 'Copy as Markdown'], featured: false },
+  { name: 'Pro', price: '$19', note: 'For active freelancers', features: ['Unlimited briefs', 'Client approval flow', 'Deliverable tracking', 'Priority support'], featured: true },
+  { name: 'Studio', price: '$49', note: 'For agencies & teams', features: ['Everything in Pro', 'Shared workspace', 'Role-based views', 'Brief analytics'], featured: false },
+]
+
+export function Pricing() {
+  return (
+    <section id="pricing" className="scroll-mt-20 bg-background py-20">
+      <div className="mx-auto max-w-6xl px-5 md:px-8">
+        <SectionHead eyebrow="Pricing" title="Simple, transparent pricing" />
+        <div className="mt-14 grid gap-6 md:grid-cols-3 md:items-center">
+          {PLANS.map((p) => (
+            <article
+              key={p.name}
+              className={cn(
+                'flex flex-col gap-6 rounded-2xl border p-7',
+                p.featured ? 'bg-primary text-primary-foreground shadow-xl md:py-10' : 'bg-card',
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold">{p.name}</h3>
+                {p.featured && <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-primary">Popular</span>}
+              </div>
+              <p>
+                <span className="text-4xl font-bold">{p.price}</span>
+                <span className={cn('text-sm', p.featured ? 'text-primary-foreground/70' : 'text-muted-foreground')}> /mo</span>
+              </p>
+              <p className={cn('-mt-4 text-sm', p.featured ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{p.note}</p>
+              <ul className="flex flex-col gap-3 text-sm">
+                {p.features.map((f) => (
+                  <li key={f} className="flex items-center gap-2">
+                    <Check className={cn('size-4', p.featured ? 'text-chart-4' : 'text-brand')} aria-hidden="true" /> {f}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/dashboard/new"
+                className={cn(
+                  'mt-2 rounded-xl px-4 py-3 text-center font-semibold',
+                  p.featured ? 'bg-card text-primary hover:opacity-90' : 'border hover:bg-muted',
+                )}
+              >
+                Get started
+              </Link>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const FAQS = [
+  { q: 'Does BriefReady invent requirements?', a: 'No. Confirmed and unclear requirements always quote the client’s own words. Anything not in the request is marked as missing, never filled in.' },
+  { q: 'Who is it for — clients or freelancers?', a: 'Both. Clients describe and approve scope; freelancers audit requests and send clarification questions. Switch roles anytime.' },
+  { q: 'Can I edit the generated brief?', a: 'Yes. Title, summary, answers, and deliverables are all editable inline, and you can copy the final brief as Markdown.' },
+  { q: 'Where is my data stored?', a: 'In this demo, everything stays in your browser. Nothing is sent to a server.' },
+  { q: 'What counts as an unclear requirement?', a: 'Subjective words like “modern”, “fast”, or “simple” that need a measurable definition before work starts.' },
+  { q: 'Can I cancel anytime?', a: 'Yes. Plans are month-to-month and the Starter tier is free forever.' },
+]
+
+export function Faq() {
+  return (
+    <section id="faq" className="scroll-mt-20 bg-card py-20">
+      <div className="mx-auto max-w-5xl px-5 md:px-8">
+        <SectionHead eyebrow="FAQ" title="Frequently asked questions" />
+        <div className="mt-12 grid gap-4 md:grid-cols-2">
+          {FAQS.map((f) => (
+            <details key={f.q} className="group rounded-xl border bg-background/50 p-5 open:bg-card open:shadow-sm">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+                {f.q}
+                <span className="text-xl text-brand transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+              </summary>
+              <p className="mt-3 leading-relaxed text-muted-foreground">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function CtaFooter() {
+  return (
+    <footer className="bg-primary text-primary-foreground">
+      <div className="mx-auto max-w-7xl px-5 py-16 md:px-8">
+        <div className="flex flex-col items-start justify-between gap-6 border-b border-primary-foreground/15 pb-12 md:flex-row md:items-center">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight text-balance">Ready to scope your next project?</h2>
+            <p className="mt-2 text-primary-foreground/75">Paste a client request and get a structured brief in seconds.</p>
+          </div>
+          <Link href="/dashboard/new" className="inline-flex items-center gap-2 rounded-full bg-card px-6 py-3.5 font-semibold text-primary hover:opacity-90">
+            Generate a brief <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="grid gap-10 pt-12 sm:grid-cols-2 md:grid-cols-4">
+          <div className="flex flex-col gap-3">
+            <span className="flex items-center gap-3">
+              <LogoMark className="bg-card text-primary" />
+              <span className="text-lg font-bold tracking-tight">BriefReady</span>
+            </span>
+            <p className="text-sm leading-relaxed text-primary-foreground/70">Evidence-backed scoping for clients and the people who build for them.</p>
+          </div>
+          {[
+            { h: 'Product', l: [['Features', '#features'], ['How it works', '#process'], ['Pricing', '#pricing']] },
+            { h: 'Workspace', l: [['Overview', '/dashboard'], ['New brief', '/dashboard/new'], ['My briefs', '/dashboard/briefs']] },
+            { h: 'Support', l: [['Help center', '/dashboard/help'], ['FAQ', '#faq'], ['Settings', '/dashboard/settings']] },
+          ].map((col) => (
+            <div key={col.h}>
+              <h3 className="font-semibold">{col.h}</h3>
+              <ul className="mt-3 flex flex-col gap-2 text-sm text-primary-foreground/70">
+                {col.l.map(([label, href]) => (
+                  <li key={label}><Link href={href} className="hover:text-primary-foreground">{label}</Link></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="mt-12 text-sm text-primary-foreground/60">© 2026 BriefReady. All rights reserved.</p>
+      </div>
+    </footer>
+  )
+}
