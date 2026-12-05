@@ -1,8 +1,10 @@
 'use client'
 
+import { motion } from 'framer-motion'
 import { Link } from '@/components/navigation/link'
 import { useState } from 'react'
 import { ArrowLeft, Check, CheckCircle2, ClipboardCopy, Quote, RotateCcw, Send } from 'lucide-react'
+import { AnimatedCounter, EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { clarityScore } from '@/lib/brief-engine'
 import { actions, openClarifications, useAppState } from '@/lib/store'
 import type { Brief, Clarification, RequirementStatus } from '@/lib/types'
@@ -34,7 +36,7 @@ function ScoreRing({ value }: { value: number }) {
     <div className="relative size-18 shrink-0" role="img" aria-label={`Clarity score ${value} out of 100`}>
       <svg viewBox="0 0 80 80" className="size-full -rotate-90">
         <circle cx="40" cy="40" r={r} fill="none" stroke="var(--muted)" strokeWidth="8" />
-        <circle
+        <motion.circle
           cx="40"
           cy="40"
           r={r}
@@ -43,12 +45,13 @@ function ScoreRing({ value }: { value: number }) {
           strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={c}
-          strokeDashoffset={c - (value / 100) * c}
-          className="transition-[stroke-dashoffset] duration-700"
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c - (value / 100) * c }}
+          transition={{ duration: 0.9, ease: EASE_OUT }}
         />
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-lg font-bold">{value}</span>
+        <span className="text-lg font-bold"><AnimatedCounter value={value} duration={0.85} /></span>
         <span className="text-[9px] font-semibold tracking-wider text-muted-foreground uppercase">Clarity</span>
       </span>
     </div>
@@ -119,7 +122,12 @@ export function BriefDetail({ id }: { id: string }) {
         <ArrowLeft className="size-3.5" aria-hidden="true" /> All briefs
       </Link>
 
-      <section className="animate-rise flex flex-col gap-4 rounded-xl border bg-card p-4 md:flex-row md:items-start md:justify-between md:p-5">
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.38, ease: EASE_OUT }}
+        className="glass-panel flex flex-col gap-4 rounded-2xl border p-4 md:flex-row md:items-start md:justify-between md:p-5"
+      >
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <BriefId id={brief.id} />
@@ -169,10 +177,16 @@ export function BriefDetail({ id }: { id: string }) {
             <p className="text-xs text-warning-foreground">{open} open question{open === 1 ? '' : 's'} before approval</p>
           )}
         </div>
-      </section>
+      </motion.section>
 
       <div className="grid gap-4 xl:grid-cols-5">
-        <section aria-labelledby="req-heading" className="flex flex-col gap-4 rounded-xl border bg-card p-4 xl:col-span-3">
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.08, ease: EASE_OUT }}
+          aria-labelledby="req-heading"
+          className="glass-panel flex flex-col gap-4 rounded-2xl border p-4 xl:col-span-3"
+        >
           <h2 id="req-heading" className="text-base font-semibold">Requirements</h2>
           {GROUPS.map((g) => {
             const items = brief.requirements.filter((r) => r.status === g.status)
@@ -182,9 +196,19 @@ export function BriefDetail({ id }: { id: string }) {
                 <p className="text-sm font-semibold text-foreground/80">
                   {g.label} · <span className="font-normal text-muted-foreground">{g.hint}</span>
                 </p>
-                <ul className="flex flex-col gap-3">
+                <motion.ul
+                  variants={staggerContainer}
+                  initial="hidden"
+                  animate="visible"
+                  className="flex flex-col gap-3"
+                >
                   {items.map((r) => (
-                    <li key={r.id} className="rounded-xl border p-4">
+                    <motion.li
+                      key={r.id}
+                      variants={staggerItem}
+                      whileHover={{ y: -2, transition: { duration: 0.16 } }}
+                      className="rounded-xl border bg-white/75 p-4 backdrop-blur-xs transition-shadow hover:shadow-sm"
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <p className="font-medium">{r.text}</p>
                         <RequirementBadge status={r.status} />
@@ -198,16 +222,21 @@ export function BriefDetail({ id }: { id: string }) {
                       ) : (
                         <p className="mt-3 rounded-lg bg-muted p-3 text-sm text-muted-foreground">No source evidence available</p>
                       )}
-                    </li>
+                    </motion.li>
                   ))}
-                </ul>
+                </motion.ul>
               </div>
             )
           })}
-        </section>
+        </motion.section>
 
-        <div className="flex flex-col gap-4 xl:col-span-2">
-          <section aria-labelledby="clr-heading" className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.14, ease: EASE_OUT }}
+          className="flex flex-col gap-4 xl:col-span-2"
+        >
+          <section aria-labelledby="clr-heading" className="glass-panel flex flex-col gap-3 rounded-2xl border p-4">
             <div className="flex items-center justify-between">
               <h2 id="clr-heading" className="text-base font-semibold">Clarifications</h2>
               <span className="text-xs text-muted-foreground">{brief.clarifications.length - open}/{brief.clarifications.length} answered</span>
@@ -221,18 +250,22 @@ export function BriefDetail({ id }: { id: string }) {
             )}
           </section>
 
-          <section aria-labelledby="del-heading" className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+          <section aria-labelledby="del-heading" className="glass-panel flex flex-col gap-3 rounded-2xl border p-4">
             <div className="flex items-center justify-between">
               <h2 id="del-heading" className="text-base font-semibold">Deliverables</h2>
               <span className="text-xs text-muted-foreground">{done}/{brief.deliverables.length} done</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-              <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${brief.deliverables.length ? (done / brief.deliverables.length) * 100 : 0}%` }} />
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-primary to-brand"
+                animate={{ width: `${brief.deliverables.length ? (done / brief.deliverables.length) * 100 : 0}%` }}
+                transition={{ duration: 0.45, ease: EASE_OUT }}
+              />
             </div>
             <ul className="flex flex-col gap-0.5">
               {brief.deliverables.map((d) => (
                 <li key={d.id}>
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-sm hover:bg-muted/60">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-sm hover:bg-white/65">
                     <input type="checkbox" checked={d.done} onChange={() => actions.toggleDeliverable(brief.id, d.id)} className="size-3.5 accent-[var(--brand)]" />
                     <span className={cn(d.done && 'text-muted-foreground line-through')}>{d.label}</span>
                   </label>
@@ -241,11 +274,11 @@ export function BriefDetail({ id }: { id: string }) {
             </ul>
           </section>
 
-          <section className="rounded-xl border bg-card p-4">
+          <section className="glass-panel rounded-2xl border p-4">
             <h2 className="text-base font-semibold">Original request</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{brief.description}</p>
           </section>
-        </div>
+        </motion.div>
       </div>
     </div>
   )

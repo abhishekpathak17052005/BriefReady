@@ -1,7 +1,9 @@
 'use client'
 
+import { motion } from 'framer-motion'
 import { useState } from 'react'
 import { Briefcase, Check, FlaskConical, RotateCcw, Save, User, UserCheck } from 'lucide-react'
+import { EASE_OUT } from '@/components/motion/primitives'
 import { actions, useAppState } from '@/lib/store'
 import type { Role } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -26,7 +28,13 @@ export function SettingsPanel() {
 
   return (
     <div className="grid w-full gap-4 lg:grid-cols-3">
-      <form onSubmit={save} className="animate-rise rounded-xl border bg-card p-5 lg:col-span-2">
+      <motion.form
+        onSubmit={save}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: EASE_OUT }}
+        className="glass-panel rounded-2xl border p-5 lg:col-span-2"
+      >
         <h2 className="flex items-center gap-2 border-b pb-3.5 text-base font-semibold">
           <User className="size-4 text-primary" aria-hidden="true" /> Workspace Profile &amp; Role
         </h2>
@@ -66,9 +74,14 @@ export function SettingsPanel() {
             {saved ? 'Saved' : 'Save Settings'}
           </button>
         </div>
-      </form>
+      </motion.form>
 
-      <section className="rounded-xl border bg-card p-5">
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: 0.08, ease: EASE_OUT }}
+        className="glass-panel rounded-2xl border p-5"
+      >
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <FlaskConical className="size-4 text-primary" aria-hidden="true" /> Frontend Demo Mode
         </h2>
@@ -78,9 +91,14 @@ export function SettingsPanel() {
         <span className="mt-3 inline-block rounded-full border border-brand/30 bg-secondary px-2.5 py-1 text-xs font-semibold text-primary">
           Active · Frontend only
         </span>
-      </section>
+      </motion.section>
 
-      <section className="rounded-2xl border bg-card p-6 md:p-8">
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: 0.14, ease: EASE_OUT }}
+        className="glass-panel rounded-2xl border p-6 md:p-8"
+      >
         <h2 className="text-xl font-semibold">Sample &amp; Session Data</h2>
         <p className="mt-3 leading-relaxed text-muted-foreground">
           {briefs.length} brief{briefs.length === 1 ? '' : 's'} stored in this browser. Resetting restores the three sample briefs and the default profile.
@@ -98,7 +116,7 @@ export function SettingsPanel() {
         >
           <RotateCcw className="size-4" aria-hidden="true" /> Reset demo data
         </button>
-      </section>
+      </motion.section>
     </div>
   )
 }

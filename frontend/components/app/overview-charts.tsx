@@ -40,7 +40,7 @@ const tooltipStyle = {
 
 function ChartCard({ title, description, children, className }: { title: string; description: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`@container flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-xs ${className ?? ''}`}>
+    <section className={`glass-panel @container flex min-w-0 flex-col rounded-2xl border p-4 ${className ?? ''}`}>
       <h2 className="text-sm font-semibold">{title}</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
       <div className="mt-3 flex-1">{children}</div>
