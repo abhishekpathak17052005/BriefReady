@@ -156,6 +156,15 @@
   }
 }
 
+@keyframes shimmer-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
 @utility animate-rise {
   animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -164,9 +173,37 @@
   animation: float-y 6s ease-in-out infinite;
 }
 
+@utility glass-panel {
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 8px 30px -8px rgba(11, 93, 69, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+@utility glass-chrome {
+  background-color: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+@utility shimmer-surface {
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.55) 20%,
+    rgba(227, 244, 235, 0.85) 38%,
+    rgba(255, 255, 255, 0.55) 55%
+  );
+  background-size: 220% 100%;
+  animation: shimmer-sweep 1.35s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
-  .animate-float {
+  .animate-float,
+  .shimmer-surface {
     animation: none;
   }
 }
