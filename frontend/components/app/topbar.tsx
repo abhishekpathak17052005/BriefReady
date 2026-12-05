@@ -1,5 +1,6 @@
 'use client'
 
+import { AnimatePresence, motion } from 'framer-motion'
 import { useLocation } from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
 import { useEffect, useRef, useState } from 'react'
@@ -64,7 +65,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
     }))
 
   return (
-    <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-border bg-card/95 px-5 backdrop-blur md:px-7">
+    <header className="glass-chrome sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-white/75 px-5 shadow-[0_2px_16px_rgba(11,93,69,0.04)] md:px-7">
       <button type="button" onClick={onOpenMobile} className="rounded-lg p-2 hover:bg-muted lg:hidden" aria-label="Open menu">
         <Menu className="size-5" />
       </button>
@@ -103,26 +104,36 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
             {PERIODS.find((p) => p.value === period)?.label}
             <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
           </button>
-          {menu === 'period' && (
-            <ul role="listbox" aria-label="Reporting period" className="absolute right-0 top-full mt-2 w-44 rounded-xl border border-border bg-popover p-1 shadow-lg">
-              {PERIODS.map((p) => (
-                <li key={p.value}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={p.value === period}
-                    onClick={() => {
-                      actions.setPeriod(p.value)
-                      close()
-                    }}
-                    className={cn('w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted', p.value === period && 'bg-secondary font-semibold text-primary')}
-                  >
-                    {p.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <AnimatePresence>
+            {menu === 'period' && (
+              <motion.ul
+                initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                transition={{ duration: 0.16 }}
+                role="listbox"
+                aria-label="Reporting period"
+                className="glass-panel absolute right-0 top-full mt-2 w-44 rounded-xl border p-1 shadow-xl"
+              >
+                {PERIODS.map((p) => (
+                  <li key={p.value}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={p.value === period}
+                      onClick={() => {
+                        actions.setPeriod(p.value)
+                        close()
+                      }}
+                      className={cn('w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/70', p.value === period && 'bg-secondary font-semibold text-primary')}
+                    >
+                      {p.label}
+                    </button>
+                  </li>
+                ))}
+              </motion.ul>
+            )}
+          </AnimatePresence>
         </div>
 
         <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
@@ -142,21 +153,29 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
               </span>
             )}
           </button>
-          {menu === 'notifications' && (
-            <div className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-border bg-popover p-2 shadow-lg">
-              <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notifications</p>
-              <ul className="flex flex-col">
-                {notifications.map((n) => (
-                  <li key={n.id}>
-                    <Link href={`/dashboard/briefs/${n.id}`} onClick={close} className="block rounded-lg px-3 py-2.5 text-sm leading-relaxed hover:bg-muted">
-                      {n.text}
-                    </Link>
-                  </li>
-                ))}
-                {notifications.length === 0 && <li className="px-3 py-2.5 text-sm text-muted-foreground">You&apos;re all caught up.</li>}
-              </ul>
-            </div>
-          )}
+          <AnimatePresence>
+            {menu === 'notifications' && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                transition={{ duration: 0.16 }}
+                className="glass-panel absolute right-0 top-full mt-2 w-80 rounded-xl border p-2 shadow-xl"
+              >
+                <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notifications</p>
+                <ul className="flex flex-col">
+                  {notifications.map((n) => (
+                    <li key={n.id}>
+                      <Link href={`/dashboard/briefs/${n.id}`} onClick={close} className="block rounded-lg px-3 py-2.5 text-sm leading-relaxed hover:bg-white/70">
+                        {n.text}
+                      </Link>
+                    </li>
+                  ))}
+                  {notifications.length === 0 && <li className="px-3 py-2.5 text-sm text-muted-foreground">You&apos;re all caught up.</li>}
+                </ul>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <Link href="/" className="hidden items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted sm:flex">
@@ -182,25 +201,33 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
             </span>
             <ChevronDown className="hidden size-4 text-muted-foreground xl:block" aria-hidden="true" />
           </button>
-          {menu === 'profile' && (
-            <ul className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-border bg-popover p-1 shadow-lg">
-              <li>
-                <Link href="/dashboard/settings" onClick={close} className="block rounded-lg px-3 py-2 text-sm hover:bg-muted">
-                  Settings
-                </Link>
-              </li>
-              <li>
-                <Link href="/dashboard/help" onClick={close} className="block rounded-lg px-3 py-2 text-sm hover:bg-muted">
-                  Help & Support
-                </Link>
-              </li>
-              <li>
-                <Link href="/" className="block rounded-lg px-3 py-2 text-sm hover:bg-muted">
-                  Log out
-                </Link>
-              </li>
-            </ul>
-          )}
+          <AnimatePresence>
+            {menu === 'profile' && (
+              <motion.ul
+                initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                transition={{ duration: 0.16 }}
+                className="glass-panel absolute right-0 top-full mt-2 w-48 rounded-xl border p-1 shadow-xl"
+              >
+                <li>
+                  <Link href="/dashboard/settings" onClick={close} className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70">
+                    Settings
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/dashboard/help" onClick={close} className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70">
+                    Help & Support
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/" className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70">
+                    Log out
+                  </Link>
+                </li>
+              </motion.ul>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </header>

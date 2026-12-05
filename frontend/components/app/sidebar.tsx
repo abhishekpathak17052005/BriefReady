@@ -1,5 +1,6 @@
 'use client'
 
+import { motion } from 'framer-motion'
 import { useLocation } from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
 import { PanelLeftClose, X } from 'lucide-react'
@@ -52,17 +53,24 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           aria-current={active ? 'page' : undefined}
           title={collapsed ? label : undefined}
           className={cn(
-            'flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors',
-            active ? 'bg-sidebar-accent font-semibold text-primary' : 'text-foreground/85 hover:bg-muted',
+            'relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors',
+            active ? 'font-semibold text-primary' : 'text-foreground/85 hover:bg-white/60',
             collapsed && 'lg:justify-center lg:px-0',
           )}
         >
-          <Icon className="size-4 shrink-0" aria-hidden="true" />
-          <span className={cn('flex-1 truncate', collapsed && 'lg:sr-only')}>{label}</span>
+          {active && (
+            <motion.span
+              layoutId="sidebar-active-pill"
+              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+              className="absolute inset-0 rounded-lg border border-brand/20 bg-sidebar-accent/90 shadow-xs"
+            />
+          )}
+          <Icon className="relative z-10 size-4 shrink-0" aria-hidden="true" />
+          <span className={cn('relative z-10 flex-1 truncate', collapsed && 'lg:sr-only')}>{label}</span>
           {item.count && (
             <span
               className={cn(
-                'flex size-5 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-foreground/80',
+                'relative z-10 flex size-5 items-center justify-center rounded-full bg-white/80 text-[11px] font-semibold text-foreground/80',
                 collapsed && 'lg:hidden',
               )}
             >
@@ -83,7 +91,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       />
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[240px] flex-col border-r border-sidebar-border bg-sidebar transition-transform lg:sticky lg:top-0 lg:w-[238px] lg:h-dvh lg:translate-x-0',
+          'glass-chrome fixed inset-y-0 left-0 z-50 flex w-[240px] flex-col border-r border-white/75 shadow-[4px_0_24px_rgba(11,93,69,0.04)] transition-transform lg:sticky lg:top-0 lg:w-[238px] lg:h-dvh lg:translate-x-0',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
           collapsed && 'lg:w-[68px]',
         )}
