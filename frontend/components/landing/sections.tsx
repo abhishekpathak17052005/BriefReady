@@ -1,3 +1,6 @@
+'use client'
+
+import { motion } from 'framer-motion'
 import Image from '@/components/ui/image'
 import { Link } from '@/components/navigation/link'
 import {
@@ -15,16 +18,23 @@ import {
   Users,
 } from 'lucide-react'
 import { LogoMark } from '@/components/brand/logo'
+import {
+  AnimatedCounter,
+  EASE_OUT,
+  ScrollReveal,
+  staggerContainer,
+  staggerItem,
+} from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
 import { ResultsChart } from './results-chart'
 
 function SectionHead({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) {
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
+    <ScrollReveal className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
       <span className="text-xs font-semibold tracking-widest text-brand uppercase">{eyebrow}</span>
       <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">{title}</h2>
       {body && <p className="leading-relaxed text-muted-foreground text-pretty">{body}</p>}
-    </div>
+    </ScrollReveal>
   )
 }
 
@@ -42,34 +52,38 @@ export function Features() {
     <section id="features" className="scroll-mt-20 bg-background py-20">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <SectionHead eyebrow="Features" title="Everything you need to scope with confidence" body="From first message to signed-off brief, without guessing what the client meant." />
-        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <motion.div
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+          className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+        >
           {FEATURES.map((f) => (
-            <article key={f.title} className="group rounded-2xl border bg-card p-6 transition-all hover:-translate-y-1 hover:border-brand/40 hover:shadow-lg">
-              <span className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+            <motion.article
+              key={f.title}
+              variants={staggerItem}
+              whileHover={{ y: -5, transition: { duration: 0.2, ease: EASE_OUT } }}
+              className="glass-panel group rounded-2xl border p-6 transition-shadow hover:border-brand/40 hover:shadow-lg"
+            >
+              <span className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary transition-all duration-200 group-hover:scale-105 group-hover:bg-primary group-hover:text-primary-foreground">
                 <f.icon className="size-6" aria-hidden="true" />
               </span>
               <h3 className="mt-5 text-lg font-semibold">{f.title}</h3>
               <p className="mt-2 leading-relaxed text-muted-foreground">{f.body}</p>
-            </article>
+            </motion.article>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
   )
 }
 
-const STATS = [
-  { value: '3×', label: 'Fewer scope revisions' },
-  { value: '96', label: 'Avg. clarity at approval' },
-  { value: '100%', label: 'Quotes traced to source' },
-  { value: '< 1 min', label: 'From request to brief' },
-]
-
 export function ResultsBand() {
   return (
     <section id="results" className="scroll-mt-20 bg-background pb-20">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
-        <div className="grid gap-10 overflow-hidden rounded-3xl bg-primary p-8 text-primary-foreground md:p-12 lg:grid-cols-2 lg:items-center">
+        <ScrollReveal className="grid gap-10 overflow-hidden rounded-3xl bg-primary p-8 text-primary-foreground md:p-12 lg:grid-cols-2 lg:items-center">
           <div className="flex flex-col gap-6">
             <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
               Clarity that climbs with <span className="text-chart-4">every step</span>
@@ -78,18 +92,28 @@ export function ResultsBand() {
               Average clarity score across demo briefs, from the client&apos;s raw message to final approval.
             </p>
             <dl className="grid grid-cols-2 gap-6">
-              {STATS.map((s) => (
-                <div key={s.label} className="border-l-2 border-chart-4/50 pl-4">
-                  <dt className="text-sm text-primary-foreground/70">{s.label}</dt>
-                  <dd className="text-3xl font-bold">{s.value}</dd>
-                </div>
-              ))}
+              <div className="border-l-2 border-chart-4/50 pl-4">
+                <dt className="text-sm text-primary-foreground/70">Fewer scope revisions</dt>
+                <dd className="text-3xl font-bold"><AnimatedCounter value={3} suffix="×" /></dd>
+              </div>
+              <div className="border-l-2 border-chart-4/50 pl-4">
+                <dt className="text-sm text-primary-foreground/70">Avg. clarity at approval</dt>
+                <dd className="text-3xl font-bold"><AnimatedCounter value={96} /></dd>
+              </div>
+              <div className="border-l-2 border-chart-4/50 pl-4">
+                <dt className="text-sm text-primary-foreground/70">Quotes traced to source</dt>
+                <dd className="text-3xl font-bold"><AnimatedCounter value={100} suffix="%" /></dd>
+              </div>
+              <div className="border-l-2 border-chart-4/50 pl-4">
+                <dt className="text-sm text-primary-foreground/70">From request to brief</dt>
+                <dd className="text-3xl font-bold">&lt; 1 min</dd>
+              </div>
             </dl>
           </div>
           <div className="rounded-2xl bg-primary-foreground/5 p-4 ring-1 ring-primary-foreground/10">
             <ResultsChart />
           </div>
-        </div>
+        </ScrollReveal>
       </div>
     </section>
   )
@@ -107,13 +131,24 @@ export function Process() {
     <section id="process" className="scroll-mt-20 bg-card py-20">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <SectionHead eyebrow="Our process" title="A simple 4-step workflow" body="The same path every time, so nothing slips through between kickoff and delivery." />
-        <ol className="mt-14 grid gap-8 md:grid-cols-4">
+        <motion.ol
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.2 }}
+          className="mt-14 grid gap-8 md:grid-cols-4"
+        >
           {STEPS.map((s, i) => (
-            <li key={s.title} className="relative flex flex-col items-center text-center">
+            <motion.li
+              key={s.title}
+              variants={staggerItem}
+              whileHover={{ y: -4 }}
+              className="relative flex flex-col items-center text-center"
+            >
               {i < STEPS.length - 1 && (
                 <span className="absolute top-8 left-[calc(50%+3rem)] hidden h-px w-[calc(100%-6rem)] border-t-2 border-dashed border-brand/30 md:block" aria-hidden="true" />
               )}
-              <span className="relative flex size-16 items-center justify-center rounded-2xl bg-secondary text-primary">
+              <span className="relative flex size-16 items-center justify-center rounded-2xl bg-secondary text-primary transition-transform">
                 <s.icon className="size-7" aria-hidden="true" />
                 <span className="absolute -top-2 -left-2 flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                   {i + 1}
@@ -121,9 +156,9 @@ export function Process() {
               </span>
               <h3 className="mt-5 text-lg font-semibold">{s.title}</h3>
               <p className="mt-2 max-w-56 leading-relaxed text-muted-foreground">{s.body}</p>
-            </li>
+            </motion.li>
           ))}
-        </ol>
+        </motion.ol>
       </div>
     </section>
   )
@@ -133,7 +168,7 @@ export function Testimonial() {
   return (
     <section className="bg-card pb-20">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
-        <div className="grid overflow-hidden rounded-3xl border bg-secondary lg:grid-cols-2">
+        <ScrollReveal className="grid overflow-hidden rounded-3xl border bg-secondary lg:grid-cols-2">
           <Image
             src="/images/team-review.png"
             alt="A client and a freelancer reviewing a project brief together on a laptop"
@@ -151,7 +186,7 @@ export function Testimonial() {
               <p className="text-sm text-muted-foreground">Founder, Northline Studio</p>
             </div>
           </div>
-        </div>
+        </ScrollReveal>
       </div>
     </section>
   )
@@ -168,13 +203,21 @@ export function Pricing() {
     <section id="pricing" className="scroll-mt-20 bg-background py-20">
       <div className="mx-auto max-w-6xl px-5 md:px-8">
         <SectionHead eyebrow="Pricing" title="Simple, transparent pricing" />
-        <div className="mt-14 grid gap-6 md:grid-cols-3 md:items-center">
+        <motion.div
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+          className="mt-14 grid gap-6 md:grid-cols-3 md:items-center"
+        >
           {PLANS.map((p) => (
-            <article
+            <motion.article
               key={p.name}
+              variants={staggerItem}
+              whileHover={{ y: -5, transition: { duration: 0.2, ease: EASE_OUT } }}
               className={cn(
-                'flex flex-col gap-6 rounded-2xl border p-7',
-                p.featured ? 'bg-primary text-primary-foreground shadow-xl md:py-10' : 'bg-card',
+                'flex flex-col gap-6 rounded-2xl border p-7 transition-shadow',
+                p.featured ? 'bg-primary text-primary-foreground shadow-xl md:py-10' : 'glass-panel hover:shadow-md',
               )}
             >
               <div className="flex items-center justify-between">
@@ -196,15 +239,15 @@ export function Pricing() {
               <Link
                 href="/dashboard/new"
                 className={cn(
-                  'mt-2 rounded-xl px-4 py-3 text-center font-semibold',
+                  'mt-2 rounded-xl px-4 py-3 text-center font-semibold transition-transform active:scale-[0.98]',
                   p.featured ? 'bg-card text-primary hover:opacity-90' : 'border hover:bg-muted',
                 )}
               >
                 Get started
               </Link>
-            </article>
+            </motion.article>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
   )
@@ -224,17 +267,27 @@ export function Faq() {
     <section id="faq" className="scroll-mt-20 bg-card py-20">
       <div className="mx-auto max-w-5xl px-5 md:px-8">
         <SectionHead eyebrow="FAQ" title="Frequently asked questions" />
-        <div className="mt-12 grid gap-4 md:grid-cols-2">
+        <motion.div
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+          className="mt-12 grid gap-4 md:grid-cols-2"
+        >
           {FAQS.map((f) => (
-            <details key={f.q} className="group rounded-xl border bg-background/50 p-5 open:bg-card open:shadow-sm">
+            <motion.details
+              key={f.q}
+              variants={staggerItem}
+              className="glass-panel group rounded-xl border p-5 transition-shadow open:shadow-sm"
+            >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
                 {f.q}
                 <span className="text-xl text-brand transition-transform group-open:rotate-45" aria-hidden="true">+</span>
               </summary>
               <p className="mt-3 leading-relaxed text-muted-foreground">{f.a}</p>
-            </details>
+            </motion.details>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
   )
@@ -244,15 +297,17 @@ export function CtaFooter() {
   return (
     <footer className="bg-primary text-primary-foreground">
       <div className="mx-auto max-w-7xl px-5 py-16 md:px-8">
-        <div className="flex flex-col items-start justify-between gap-6 border-b border-primary-foreground/15 pb-12 md:flex-row md:items-center">
+        <ScrollReveal className="flex flex-col items-start justify-between gap-6 border-b border-primary-foreground/15 pb-12 md:flex-row md:items-center">
           <div>
             <h2 className="text-3xl font-bold tracking-tight text-balance">Ready to scope your next project?</h2>
             <p className="mt-2 text-primary-foreground/75">Paste a client request and get a structured brief in seconds.</p>
           </div>
-          <Link href="/dashboard/new" className="inline-flex items-center gap-2 rounded-full bg-card px-6 py-3.5 font-semibold text-primary hover:opacity-90">
-            Generate a brief <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
+          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+            <Link href="/dashboard/new" className="inline-flex items-center gap-2 rounded-full bg-card px-6 py-3.5 font-semibold text-primary shadow-sm hover:opacity-95">
+              Generate a brief <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </motion.div>
+        </ScrollReveal>
         <div className="grid gap-10 pt-12 sm:grid-cols-2 md:grid-cols-4">
           <div className="flex flex-col gap-3">
             <span className="flex items-center gap-3">
