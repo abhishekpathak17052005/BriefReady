@@ -1,55 +1,89 @@
+<div align="center">
+
 # BriefReady AI
 
-**Turn messy client ideas into evidence-backed, build-ready project briefs.**
+### Turn messy client messages into evidence-backed, build-ready project briefs.
 
-BriefReady converts unstructured client project descriptions into structured, editable project briefs. Every confirmed or unclear requirement is deterministically verified against the client's exact source wording, while missing decisions and vague expectations are surfaced as focused clarification questions before scope or pricing is finalized.
+[![React 19](https://img.shields.io/badge/React-19-16a673?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-0b5d45?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-16a673?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.13-0b5d45?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Gemini AI](https://img.shields.io/badge/Gemini-2.5_Flash-16a673?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-0b5d45?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+
+<br />
+
+<img src="frontend/public/images/hero-brief.png" alt="BriefReady AI project brief clipboard with verified checkmarks and evidence inspection" width="760" />
+
+</div>
 
 ---
 
-## Core Features
+## Why BriefReady?
 
-- **Evidence-Backed Requirement Extraction** — Breaks raw client requests into atomic requirements classified as `confirmed`, `unclear`, or `missing` with explicit reasoning.
-- **Deterministic Source Quote Verification** — Verifies quoted evidence against the original request (`exact_substring` and `normalized_substring` matching with word-boundary and minimum-length guards), preserves exact original spans, enforces `null` quotes on `missing` items, and downgrades unverified `confirmed` claims to `unclear`.
-- **Interactive Clarification Sessions** — Identifies unresolved decisions, collects client answers question-by-question (`POST /api/v1/clarification-sessions`, `PUT .../answers/{question_id}`), and compiles an editable final brief (`POST .../generate-brief`, `PUT .../brief`).
-- **Dual Client & Freelancer Workspace** — Role-tailored views for **Clients** (submit ideas, answer clarifications, approve scope) and **Freelancers** (audit requests, inspect source evidence, track deliverables).
-- **Frosted Glass UI & Motion** — React 19 + Vite + Tailwind CSS v4 interface with Framer Motion shimmer-skeleton transitions, Recharts analytics, 3D parallax landing hero, and Sign In / Sign Up flows.
-- **Resilient Persistence & Service Health** — MongoDB Atlas storage for briefs and clarification sessions, optional Qdrant Cloud vector initialization, and isolated startup with `/api/v1/health/services` diagnostics.
+Freelancers, agencies, and product teams lose weeks to **ambiguous client requests** (*"Make it modern, fast, and scalable"*), **hidden scope gaps** (missing payment providers, deadlines, or user roles), and **AI tools that hallucinate requirements** the client never actually asked for.
+
+**BriefReady AI** solves scoping before a single line of code is written:
+
+| Without BriefReady | With BriefReady AI |
+| --- | --- |
+| Guesswork hidden inside vague prose | Every requirement classified as **Confirmed**, **Unclear**, or **Missing** |
+| AI tools invent unsupported scope | **Deterministic quote verification** checks every claim against the client's exact words |
+| Endless back-and-forth emails | **Interactive Clarification Sessions** resolve open decisions step-by-step |
+| One-sided static documents | **Client & Freelancer Workspace** with editable briefs, deliverables, and clarity scoring |
 
 ---
 
-## Architecture Overview
+## End-to-End Architecture & Workflow
 
-```text
-BriefReady/
-├── backend/
-│   ├── ai_engine/                  # Gemini workflow controller & Pydantic schemas
-│   │   └── app/
-│   │       ├── config/settings.py  # AI model & token configuration
-│   │       ├── llm/gemini.py       # langchain-google-genai client wrapper
-│   │       ├── nodes/analysis.py   # Extraction, classification, clarifications, validation
-│   │       ├── schemas.py          # Structured LLM output contracts
-│   │       ├── services/           # Public AI service entry points
-│   │       └── workflows/          # Sequential workflow orchestration
-│   ├── app/
-│   │   ├── api/routes/             # FastAPI routers (health, briefs, clarification sessions)
-│   │   ├── core/config.py          # Pydantic settings (.env loader & CORS)
-│   │   ├── database/mongodb.py     # MongoDB Atlas client & collection helpers
-│   │   ├── integrations/           # AI loader, deterministic evidence validator, Qdrant client
-│   │   ├── schemas/                # Request & response API models
-│   │   ├── services/               # Brief & clarification session business logic
-│   │   ├── utils/exceptions.py     # Uniform JSON error handlers
-│   │   └── main.py                 # FastAPI app & lifespan initialization
-│   ├── tests/                      # Unit & integration test suite
-│   ├── .env.example                # Environment variable template
-│   └── requirements.txt            # Python dependencies
-├── frontend/
-│   ├── app/                        # Pages & routes (/, /sign-in, /sign-up, /dashboard/*)
-│   ├── components/                 # App shell, landing sections, auth, motion primitives
-│   ├── lib/                        # Types, store, sample data, local analysis utilities
-│   ├── package.json                # Node dependencies & scripts
-│   └── vite.config.ts              # Vite + React configuration
-└── prd.md                          # Product requirements document
+```mermaid
+flowchart LR
+    A["Client Request<br/>(10 - 20,000 chars)"] --> B["Input Validation<br/>(Pydantic + BriefState)"]
+    B --> C["Gemini Extraction<br/>(Atomic Requirements + Quotes)"]
+    C --> D["Gemini Classification<br/>(confirmed / unclear / missing)"]
+    D --> E{"Workflow Mode"}
+    E -- "Direct Brief" --> F["Deliverables, Questions<br/>& Draft Brief Generation"]
+    E -- "Clarification Session" --> G["Interactive Q&A Session<br/>& Client Answers"]
+    G --> F
+    F --> H["Deterministic Evidence Validator<br/>(Exact + Normalized Span Guard)"]
+    H --> I["MongoDB Atlas<br/>(Briefs & Sessions)"]
+    I --> J["Frosted Glass React UI<br/>(Clarity Score, Quotes & Deliverables)"]
 ```
+
+---
+
+## UI & Visual Design Showcase
+
+BriefReady pairs a calm **emerald & mint frosted-glass design system** (`#0b5d45`, `#16a673`, `#f3f7f5`) with **Framer Motion** choreography so every scoping workflow feels crisp, responsive, and audit-ready.
+
+### Visual & Motion System
+- **Frosted Glassmorphism (`glass-panel` & `glass-chrome`)**: Translucent layered cards, sticky glass navigation, and ambient radial mint/emerald blur orbs defined in [`frontend/app/globals.css`](frontend/app/globals.css).
+- **Shimmer-to-Staggered Reveal**: Dashboard views display diagonal shimmer skeleton cards (`SkeletonGlassCard` + `shimmer-surface`) on load/refresh before crossfading into staggered rising KPI cards and animated counters (`AnimatedCounter` in [`frontend/components/motion/primitives.tsx`](frontend/components/motion/primitives.tsx)).
+- **Interactive 3D Parallax & Micro-Interactions**: Cursor-reactive `Tilt3DStage` hero stage, sliding `layoutId` pill indicators in the sidebar/auth tabs/filters, SVG stroke-drawn Clarity Score Ring, and `MotionConfig reducedMotion="user"` accessibility support.
+
+### Screens & User Experience
+
+| Screen | Route | What's Inside |
+| --- | --- | --- |
+| **Landing Page** | `/` | Sticky glass navbar, 3D parallax hero with floating `+64% Scope clarity`, `"pay online with a card" · Confirmed`, and `3 Questions found` cards, Feature grid, 3-step How-it-Works, Results chart, Pricing tiers, and expandable FAQ. |
+| **Sign In & Sign Up** | `/sign-in`, `/sign-up` | Split frosted-glass authentication shell with animated Sign In / Sign Up mode pill, **Client vs Freelancer** role cards on signup, password visibility toggle, inline validation, and 1-click demo login (`abhishek@briefready.ai` / `demo1234`). |
+| **Workspace Overview** | `/dashboard` | Personalized greeting banner with live Refresh animation, 6 shimmer-revealed KPI cards, period filter (`This month`, `Last 30 days`, `All time`), and 4 Recharts cards (**Clarity Chart**, **Requirement Mix**, **Deliverable Progress**, **Scope Timeline**). |
+| **New Project Brief** | `/dashboard/new` | Guided brief creator with 3 one-click sample requests (*E-Commerce Storefront*, *SaaS Booking Portal*, *Portfolio & Agency Site*), live character count, and a multi-step AI analysis progress overlay. |
+| **Briefs Directory** | `/dashboard/briefs`, `/dashboard/pending`, `/dashboard/approved` | Searchable, filterable brief table with animated status filter tabs (`All`, `Draft`, `Approved`), per-brief clarity score indicators, and quick actions. |
+| **Brief Audit & Detail** | `/dashboard/briefs/:id` | Animated SVG Clarity Score Ring, grouped **Confirmed / Unclear / Missing** requirement cards with verbatim quoted client evidence, inline title/summary editing, Markdown export, interactive Deliverables progress bar, and one-click Brief Approval. |
+| **Clarification Hub & Sessions** | `/dashboard/clarifications`, `/dashboard/clarification-sessions/:sessionId` | Dedicated question-answering workspace where open decisions (`REQ-XXX`) are resolved interactively and compiled into a finalized editable brief. |
+| **Settings & Help** | `/dashboard/settings`, `/dashboard/help` | Display name profile editor, instant **Client / Freelancer** role switcher (adapting sidebar navigation labels across the app), Demo Mode indicator, browser demo reset, and workspace guide. |
+
+---
+
+## Deterministic Evidence Validation
+
+Unlike standard LLM wrappers that blindly trust model citations, [`backend/app/integrations/evidence_integration.py`](backend/app/integrations/evidence_integration.py) enforces strict source verification after AI generation:
+
+1. **Exact Match First, Safe Normalization Second**: Checks exact substrings first, then falls back to case-insensitive and whitespace-collapsed span mapping while preserving the **exact original text span** from the client's request in `source_quote`.
+2. **Word-Boundary & Short-Quote Guards**: Rejects partial-word matches (e.g., `"point"` inside `"appointment"`) and short/low-signal tokens (`< 5` characters or `< 4` alphanumeric characters such as `"a"` or `"app"`).
+3. **Zero Ungrounded Confirmations**: If a `confirmed` requirement's quote cannot be verified in the source request, its `source_quote` is cleared to `null`, `evidence.verified` is set to `false`, and its `status` is automatically downgraded to `unclear`—never fabricated.
+4. **Clean `missing` Representation**: Requirements classified as `missing` always enforce `source_quote = null` and `evidence = null`, even if the AI erroneously attached a quote.
 
 ---
 
@@ -57,22 +91,70 @@ BriefReady/
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 19, TypeScript, Vite 6, React Router 7, Tailwind CSS v4, Framer Motion, Recharts, Lucide Icons |
+| **Frontend** | React 19, TypeScript 5.7, Vite 6, React Router 7, Tailwind CSS v4, Framer Motion 15, Recharts, Lucide Icons, Fontsource (`Inter`, `JetBrains Mono`) |
 | **Backend API** | Python 3.13, FastAPI, Uvicorn, Pydantic v2, `pydantic-settings` |
-| **AI Engine** | Google Gemini (`gemini-2.5-flash`), `langchain-google-genai`, structured output + deterministic validation |
-| **Databases** | MongoDB Atlas (`pymongo[srv]`), Qdrant Cloud (`qdrant-client`, optional) |
+| **AI Engine** | Google Gemini (`gemini-2.5-flash`), `langchain-google-genai`, sequential workflow controller (`ai_engine/`) |
+| **Storage & Vector (Optional)** | MongoDB Atlas (`pymongo[srv]`), Qdrant Cloud (`qdrant-client`) |
 
 ---
 
-## Getting Started
+## Repository Structure
+
+```text
+BriefReady/
+├── backend/
+│   ├── ai_engine/
+│   │   └── app/
+│   │       ├── config/settings.py      # Gemini model, temperature & token settings
+│   │       ├── llm/gemini.py           # ChatGoogleGenerativeAI structured output wrapper
+│   │       ├── nodes/analysis.py       # Extraction, classification, clarifications, validation
+│   │       ├── schemas.py              # Pydantic contracts for LLM stages
+│   │       ├── services/ai_service.py  # Public AI workflow functions
+│   │       └── workflows/              # Sequential brief & clarification workflows
+│   ├── app/
+│   │   ├── api/routes/
+│   │   │   ├── brief_routes.py                 # POST /api/v1/briefs/generate
+│   │   │   ├── clarification_session_routes.py # Clarification session lifecycle endpoints
+│   │   │   └── health_routes.py                # Health & dependency diagnostics
+│   │   ├── core/config.py              # Environment settings & CORS origins
+│   │   ├── database/mongodb.py         # MongoDB Atlas connection & collections
+│   │   ├── integrations/
+│   │   │   ├── ai_integration.py       # Dynamic AI engine loader
+│   │   │   ├── evidence_integration.py # Deterministic quote verification
+│   │   │   └── qdrant_integration.py   # Optional Qdrant Cloud setup
+│   │   ├── schemas/                    # API request/response Pydantic models
+│   │   ├── services/                   # Brief & clarification session orchestration
+│   │   ├── utils/exceptions.py         # Uniform JSON error formatting
+│   │   └── main.py                     # FastAPI entry point & lifespan manager
+│   ├── tests/                          # Unit & workflow test suites
+│   ├── .env.example
+│   └── requirements.txt
+├── frontend/
+│   ├── app/                            # Landing, Auth (/sign-in, /sign-up) & Dashboard pages
+│   ├── components/
+│   │   ├── app/                        # Sidebar, Topbar, Overview, Charts, Briefs, Sessions
+│   │   ├── auth/                       # Frosted-glass AuthShell
+│   │   ├── brand/                      # BriefReady AI Logo & LogoMark
+│   │   ├── landing/                    # Hero, Features, Process, Results, Pricing, FAQ
+│   │   └── motion/                     # Shimmer skeletons, counters, 3D tilt, stagger presets
+│   ├── lib/                            # Types, local demo store, sample briefs, brief utilities
+│   ├── public/images/                  # Product artwork (hero-brief.png, team-review.png)
+│   ├── package.json
+│   └── vite.config.ts
+└── prd.md                              # Product Requirements Document
+```
+
+---
+
+## Quick Start
 
 ### Prerequisites
 
 - **Python** 3.11+
-- **Node.js** 20+ & **pnpm** (`pnpm@12.3.4` configured in `frontend/package.json`)
-- A **Google Gemini API key** (and optionally MongoDB Atlas / Qdrant Cloud credentials)
+- **Node.js** 20+ and **pnpm** (`pnpm@12.3.4`)
+- **Google Gemini API key** (plus MongoDB Atlas URI for database persistence)
 
-### 1. Backend Setup
+### 1. Start the Backend (`http://localhost:8000`)
 
 ```powershell
 cd backend
@@ -80,20 +162,15 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-```
-
-Edit `backend/.env` with your credentials, then start the API server:
-
-```powershell
+# Add your GEMINI_API_KEY and MONGODB_URI to backend/.env
 uvicorn app.main:app --reload
 ```
 
-- API Base URL: `http://localhost:8000`
-- Swagger UI: `http://localhost:8000/docs`
+Interactive Swagger docs are served at `http://localhost:8000/docs`.
 
-### 2. Frontend Setup
+### 2. Start the Frontend (`http://localhost:5173`)
 
-In a separate terminal:
+In a second terminal:
 
 ```powershell
 cd frontend
@@ -101,63 +178,59 @@ pnpm install
 pnpm dev
 ```
 
-- Frontend URL: `http://localhost:5173`
+Open `http://localhost:5173` in your browser.
 
-Available frontend scripts in `frontend/package.json`:
-
-| Command | Purpose |
+| Script | Description |
 | --- | --- |
-| `pnpm dev` | Start Vite development server on port `5173` |
-| `pnpm build` | Run `tsc --noEmit` and build production assets to `frontend/dist/` |
-| `pnpm start` | Preview the production Vite build |
+| `pnpm dev` | Run Vite dev server at `http://localhost:5173` |
+| `pnpm build` | Type-check (`tsc --noEmit`) and build production bundle into `frontend/dist/` |
+| `pnpm start` | Preview the production Vite build locally |
 
 ---
 
-## Environment Variables (`backend/.env`)
+## Environment Configuration (`backend/.env`)
 
-Copy `backend/.env.example` to `backend/.env`. Never commit `.env` files or secrets.
+Template provided in [`backend/.env.example`](backend/.env.example). Never commit `.env` files or secrets.
 
-| Variable | Default / Example | Purpose |
+| Variable | Default | Purpose |
 | --- | --- | --- |
 | `APP_NAME` | `BriefReady` | FastAPI application title |
-| `APP_ENV` | `development` | Runtime environment (`development`, `test`, `production`) |
-| `DEBUG` | `true` | Debug mode flag |
+| `APP_ENV` | `development` | Environment (`development`, `test`, `production`) |
+| `DEBUG` | `true` | Debug flag |
 | `API_V1_PREFIX` | `/api/v1` | Versioned API route prefix |
-| `GEMINI_API_KEY` | — | Google Gemini API key |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model identifier |
-| `AI_TEMPERATURE` | `0.2` | LLM sampling temperature |
-| `AI_MAX_OUTPUT_TOKENS` | `8192` | Maximum output tokens per generation call |
-| `MONGODB_URI` | — | MongoDB Atlas connection URI |
+| `GEMINI_API_KEY` | — | Google Gemini API credential |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model name |
+| `AI_TEMPERATURE` | `0.2` | Generation temperature |
+| `AI_MAX_OUTPUT_TOKENS` | `8192` | Max output tokens per LLM stage |
+| `MONGODB_URI` | — | MongoDB Atlas connection string |
 | `MONGODB_DATABASE` | `briefready` | MongoDB database name |
-| `QDRANT_URL` | — | Qdrant Cloud HTTPS endpoint (optional) |
+| `QDRANT_URL` | — | Qdrant Cloud HTTPS URL (optional) |
 | `QDRANT_API_KEY` | — | Qdrant Cloud API key (optional) |
 | `QDRANT_COLLECTION` | `briefready_knowledge` | Qdrant collection name |
-| `GEMINI_EMBEDDING_MODEL` | — | Optional embedding model (required with dimension to init collection) |
-| `EMBEDDING_DIMENSION` | — | Optional embedding vector size |
-| `FRONTEND_URL` | `http://localhost:5173` | Allowed CORS origin for the frontend |
-| `LOG_LEVEL` | `INFO` | Application logging level |
+| `GEMINI_EMBEDDING_MODEL` | — | Optional embedding model name |
+| `EMBEDDING_DIMENSION` | — | Optional embedding dimension (set with model to auto-create collection) |
+| `FRONTEND_URL` | `http://localhost:5173` | Allowed frontend origin for CORS |
+| `LOG_LEVEL` | `INFO` | Logging level |
 
-> **Note:** MongoDB, Qdrant, and Gemini initialize independently on startup. If a service is temporarily unreachable, the API continues in degraded mode and reports status via `/api/v1/health/services`.
+> **Degraded-Mode Resilience:** MongoDB, Qdrant, and Gemini initialize independently during FastAPI lifespan startup. Outages do not crash the server and are surfaced via `GET /api/v1/health/services`.
 
 ---
 
-## API Reference
+## API Endpoints
 
-### Health
+### Health & Diagnostics
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Basic backend liveness check |
 | `GET` | `/api/v1/health` | Versioned health check |
-| `GET` | `/api/v1/health/services` | Dependency status for MongoDB, Qdrant, and Gemini |
+| `GET` | `/api/v1/health/services` | Reports live MongoDB, Qdrant, and Gemini status without exposing credentials |
 
-### Brief Generation
+### Direct Brief Generation
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `POST` | `/api/v1/briefs/generate` | Generate a structured brief with deterministic evidence verification |
-
-Example request:
+| `POST` | `/api/v1/briefs/generate` | Extract requirements, classify scope, verify source quotes, and persist brief |
 
 ```json
 {
@@ -165,67 +238,48 @@ Example request:
 }
 ```
 
-### Clarification Sessions
+### Interactive Clarification Sessions
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `POST` | `/api/v1/clarification-sessions` | Analyze a project description and create an interactive clarification session |
-| `GET` | `/api/v1/clarification-sessions/{session_id}` | Retrieve an existing clarification session |
-| `PUT` | `/api/v1/clarification-sessions/{session_id}/answers/{question_id}` | Submit or update an answer for a clarification question |
-| `POST` | `/api/v1/clarification-sessions/{session_id}/generate-brief` | Generate a structured brief from the session and client answers |
-| `PUT` | `/api/v1/clarification-sessions/{session_id}/brief` | Save edits to a session's generated brief |
+| `POST` | `/api/v1/clarification-sessions` | Analyze request and create a clarification session with open questions |
+| `GET` | `/api/v1/clarification-sessions/{session_id}` | Fetch current session state, questions, and answers |
+| `PUT` | `/api/v1/clarification-sessions/{session_id}/answers/{question_id}` | Save or update a client's answer to a clarification question |
+| `POST` | `/api/v1/clarification-sessions/{session_id}/generate-brief` | Compile an evidence-backed structured brief from the session |
+| `PUT` | `/api/v1/clarification-sessions/{session_id}/brief` | Update the generated brief content |
 
 ---
 
-## Frontend Routes
+## Testing & Verification
 
-| Route | View |
-| --- | --- |
-| `/` | Landing page (features, workflow, results, pricing, FAQ) |
-| `/sign-in` | Workspace Sign In page (includes quick demo access) |
-| `/sign-up` | Workspace Sign Up page with Client / Freelancer role selection |
-| `/dashboard` | Workspace overview & analytics charts |
-| `/dashboard/new` | Create a new project brief (with sample client requests) |
-| `/dashboard/briefs` | All project briefs with filter tabs and search |
-| `/dashboard/briefs/:id` | Detailed brief view (requirements, source quotes, deliverables, clarity score) |
-| `/dashboard/pending` | Draft briefs awaiting approval |
-| `/dashboard/approved` | Approved briefs ready to share |
-| `/dashboard/clarifications` | Open clarification questions across briefs |
-| `/dashboard/clarification-sessions/:sessionId` | Interactive clarification session flow |
-| `/dashboard/settings` | Profile, workspace role toggle, and demo data reset |
-| `/dashboard/help` | Workspace documentation and support |
-
----
-
-## Running Tests & Checks
-
-### Backend Tests
-
-From `backend/` (using your configured Python environment):
+### Backend Tests (`backend/tests/`)
 
 ```powershell
+cd backend
 python -m unittest discover -s tests -v
 ```
 
-Or run individual modules with `pytest` (if installed in your active environment):
+Or with `pytest`:
 
 ```powershell
+cd backend
 python -m pytest tests/ -v
 ```
 
+Covers API health & CORS (`test_module1.py`), workflow stages (`test_brief_workflow.py`), requirement identity & classification (`test_ai_requirement_identity.py`), deterministic quote verification (`test_evidence_validation.py`), clarification validation (`test_clarification_validation.py`), clarification sessions & brief generation (`test_clarification_sessions.py`, `test_clarification_brief_generation.py`), service persistence (`test_brief_service.py`), and redacting error logs (`test_brief_route_logging.py`).
+
 ### Frontend Type Check & Production Build
 
-From `frontend/`:
-
 ```powershell
+cd frontend
 pnpm exec tsc --noEmit
 pnpm build
 ```
 
 ---
 
-## Additional Documentation
+## Related Docs
 
-- [Backend Guide](backend/README.md) — Dependency troubleshooting, health diagnostics, and AI pipeline notes
-- [Frontend Guide](frontend/README.md) — Vite scripts and SPA overview
-- [Product Requirements](prd.md) — Full product specification and design goals
+- [Backend Architecture & Troubleshooting](backend/README.md)
+- [Frontend SPA Guide](frontend/README.md)
+- [Product Requirements Document](prd.md)
