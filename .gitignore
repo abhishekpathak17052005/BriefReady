@@ -26,3 +26,11 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local backend diagnostics
+backend/logs/
