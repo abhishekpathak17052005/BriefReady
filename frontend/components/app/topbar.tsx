@@ -178,7 +178,11 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
           </AnimatePresence>
         </div>
 
-        <Link href="/" className="hidden items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted sm:flex">
+        <Link
+          href="/sign-in"
+          onClick={() => actions.signOut()}
+          className="hidden items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted sm:flex"
+        >
           <LogOut className="size-4" aria-hidden="true" />
           Log out
         </Link>
@@ -221,7 +225,14 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/" className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70">
+                  <Link
+                    href="/sign-in"
+                    onClick={() => {
+                      actions.signOut()
+                      close()
+                    }}
+                    className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70"
+                  >
                     Log out
                   </Link>
                 </li>

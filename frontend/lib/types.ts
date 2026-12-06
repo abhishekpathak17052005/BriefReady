@@ -44,4 +44,12 @@ export interface Brief {
 export interface Profile {
   name: string
   role: Role
+  email?: string
+}
+
+export interface DemoAccount {
+  name: string
+  email: string
+  password: string
+  role: Role
 }

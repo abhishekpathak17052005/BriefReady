@@ -33,7 +33,7 @@ export function LandingNav() {
           ))}
         </nav>
         <div className="flex items-center gap-3">
-          <Link href="/dashboard" className="hidden text-sm font-semibold text-foreground/80 transition-colors hover:text-primary sm:block">
+          <Link href="/sign-in" className="hidden text-sm font-semibold text-foreground/80 transition-colors hover:text-primary sm:block">
             Sign in
           </Link>
           <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>

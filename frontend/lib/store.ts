@@ -3,16 +3,31 @@
 import { useSyncExternalStore } from 'react'
 import { createBrief } from './brief-engine'
 import { DEFAULT_PROFILE, SEED_BRIEFS } from './sample-data'
-import type { Brief, Period, Profile, Role } from './types'
+import type { Brief, DemoAccount, Period, Profile, Role } from './types'
 
 interface State {
   briefs: Brief[]
   profile: Profile
   period: Period
+  accounts: DemoAccount[]
+  authenticated: boolean
 }
 
 const STORAGE_KEY = 'briefready:demo:v1'
-const initialState: State = { briefs: SEED_BRIEFS, profile: DEFAULT_PROFILE, period: 'this-month' }
+export const DEMO_ACCOUNT: DemoAccount = {
+  name: DEFAULT_PROFILE.name,
+  email: 'abhishek@briefready.ai',
+  password: 'demo1234',
+  role: DEFAULT_PROFILE.role,
+}
+
+const initialState: State = {
+  briefs: SEED_BRIEFS,
+  profile: { ...DEFAULT_PROFILE, email: DEMO_ACCOUNT.email },
+  period: 'this-month',
+  accounts: [DEMO_ACCOUNT],
+  authenticated: true,
+}
 
 let state: State = initialState
 let loaded = false
@@ -23,7 +38,15 @@ function load() {
   loaded = true
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (raw) state = { ...initialState, ...JSON.parse(raw) }
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<State>
+      state = {
+        ...initialState,
+        ...parsed,
+        profile: { ...initialState.profile, ...(parsed.profile ?? {}) },
+        accounts: Array.isArray(parsed.accounts) && parsed.accounts.length > 0 ? parsed.accounts : initialState.accounts,
+      }
+    }
   } catch {
     state = initialState
   }
@@ -61,7 +84,47 @@ export const actions = {
     setState((s) => ({ ...s, profile: { ...s.profile, role } }))
   },
   saveProfile(profile: Profile) {
-    setState((s) => ({ ...s, profile }))
+    setState((s) => ({ ...s, profile: { ...s.profile, ...profile } }))
+  },
+  signIn(email: string, password: string): { ok: true } | { ok: false; error: string } {
+    load()
+    const normalized = email.trim().toLowerCase()
+    const match = state.accounts.find((a) => a.email.toLowerCase() === normalized)
+    if (!match) {
+      return { ok: false, error: 'No account found with that email. Create one or use the demo account.' }
+    }
+    if (match.password !== password) {
+      return { ok: false, error: 'Incorrect password. Please try again.' }
+    }
+    setState((s) => ({
+      ...s,
+      authenticated: true,
+      profile: { name: match.name, email: match.email, role: match.role },
+    }))
+    return { ok: true }
+  },
+  signUp(input: { name: string; email: string; password: string; role: Role }): { ok: true } | { ok: false; error: string } {
+    load()
+    const normalized = input.email.trim().toLowerCase()
+    if (state.accounts.some((a) => a.email.toLowerCase() === normalized)) {
+      return { ok: false, error: 'An account with this email already exists. Try signing in instead.' }
+    }
+    const account: DemoAccount = {
+      name: input.name.trim(),
+      email: normalized,
+      password: input.password,
+      role: input.role,
+    }
+    setState((s) => ({
+      ...s,
+      authenticated: true,
+      accounts: [...s.accounts, account],
+      profile: { name: account.name, email: account.email, role: account.role },
+    }))
+    return { ok: true }
+  },
+  signOut() {
+    setState((s) => ({ ...s, authenticated: false }))
   },
   setPeriod(period: Period) {
     setState((s) => ({ ...s, period }))
