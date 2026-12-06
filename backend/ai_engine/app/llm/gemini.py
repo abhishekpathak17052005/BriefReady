@@ -13,7 +13,8 @@ def get_gemini_model() -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(
         model=settings.gemini_model,
         google_api_key=settings.gemini_api_key.get_secret_value(),
-        temperature=0,
+        temperature=settings.ai_temperature,
+        max_tokens=settings.ai_max_output_tokens,
         max_retries=2,
     )
 
