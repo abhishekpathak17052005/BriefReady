@@ -13,7 +13,7 @@
 
 <br />
 
-<img src="frontend/public/images/hero-brief.png" alt="BriefReady AI project brief clipboard with verified checkmarks and evidence inspection" width="760" />
+<img src="frontend/public/images/briefready-showcase.jpg" alt="BriefReady AI end-to-end showcase: unstructured client request verified into Confirmed, Unclear, and Missing requirements with +64% Clarity and Deliverables" width="860" />
 
 </div>
 
