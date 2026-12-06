@@ -19,10 +19,15 @@ async def create_brief(project_description: str) -> BriefResponse:
     payload = generated.model_dump()
     payload["requirements"] = await validate_requirements(project_description, payload["requirements"])
     now = datetime.now(timezone.utc)
-    response = BriefResponse(
-        brief_id=f"BR-{uuid4().hex[:12].upper()}", original_request=project_description,
-        created_at=now, updated_at=now, **payload,
+    payload.update(
+        {
+            "brief_id": f"BR-{uuid4().hex[:12].upper()}",
+            "original_request": project_description,
+            "created_at": now,
+            "updated_at": now,
+        }
     )
+    response = BriefResponse.model_validate(payload)
     collection = briefs_collection()
     if collection is not None:
         try:

@@ -10,3 +10,4 @@ class BriefState(TypedDict, total=False):
     deliverables: list[str]
     clarification_questions: list[dict]
     brief: dict
+    clarification_decisions: list[dict]

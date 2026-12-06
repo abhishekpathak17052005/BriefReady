@@ -1,1 +1,1 @@
-"""BriefReady Gemini and LangGraph workflow."""
+"""BriefReady Gemini-powered brief generation workflow."""

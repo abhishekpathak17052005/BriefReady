@@ -1,6 +1,6 @@
 # BriefReady backend
 
-FastAPI API and Gemini/LangGraph engine for brief generation. It validates generated schemas, checks source quotes, persists briefs to MongoDB Atlas, and prepares Qdrant Cloud for tenant-filtered semantic retrieval.
+FastAPI API and Gemini-powered Python workflow controller for brief generation. It validates generated schemas, checks source quotes, persists briefs to MongoDB Atlas, and prepares Qdrant Cloud for tenant-filtered semantic retrieval.
 
 ## Run locally
 
@@ -39,7 +39,7 @@ Never commit `.env` or paste credentials into logs, issues, or source files.
 
 MongoDB, Qdrant, and Gemini initialize independently. Temporary outages keep the API running in degraded mode, while service health reports the exact dependency state.
 
-The included AI module is `ai_engine.app.services.ai_service.generate_project_brief`. It calls Gemini through LangChain and runs extraction, classification, clarification, deliverables, and brief stages in LangGraph. Requirement statuses are `confirmed`, `unclear`, or `missing`, each with a reason.
+The included AI module is `ai_engine.app.services.ai_service.generate_project_brief`. It calls Gemini through `langchain-google-genai` and runs these stages sequentially in a Python workflow controller: input validation, requirement extraction, requirement classification, clarification and deliverables generation, and output validation. Requirement statuses are `confirmed`, `unclear`, or `missing`, each with a reason.
 
 The API returns an error if Gemini is missing or cannot generate a valid response; it does not fabricate an AI response.
 

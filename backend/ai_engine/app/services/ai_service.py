@@ -1,14 +1,21 @@
 import logging
 
-from ai_engine.app.workflows.brief_workflow import build_brief_workflow
+from ai_engine.app.nodes.analysis import (
+    generate_clarification_followups as _generate_followups,
+    generate_clarification_project_plan as _generate_clarification_plan,
+)
+from ai_engine.app.workflows.brief_workflow import (
+    build_brief_workflow,
+    build_clarification_workflow,
+)
 
 logger = logging.getLogger(__name__)
 
 
 async def generate_project_brief(project_description: str) -> dict:
-    """Run the Gemini/LangGraph workflow and return the shared backend contract."""
+    """Run the Gemini workflow and return the shared backend contract."""
     try:
-        state = await build_brief_workflow().ainvoke({"project_description": project_description})
+        state = await build_brief_workflow({"project_description": project_description})
     except Exception:
         logger.exception("Brief generation workflow failed")
         raise
@@ -19,3 +26,36 @@ async def generate_project_brief(project_description: str) -> dict:
         "clarification_questions": state["clarification_questions"],
         "brief": state["brief"],
     }
+
+
+async def analyze_clarification_session(project_description: str) -> dict:
+    """Run extraction, classification, and focused decision discovery."""
+    try:
+        state = await build_clarification_workflow({"project_description": project_description})
+    except Exception:
+        logger.exception("Clarification analysis workflow failed")
+        raise
+    return {
+        "project_description": state["project_description"],
+        "extracted_requirements": state["extracted_requirements"],
+        "requirements": [item.model_dump() for item in state["requirements"]],
+        "decisions": state["clarification_decisions"],
+    }
+
+
+async def generate_clarification_followups(context: dict) -> list[dict]:
+    """Analyze one submitted answer for new ambiguities without changing status."""
+    try:
+        return await _generate_followups(context)
+    except Exception:
+        logger.exception("Clarification follow-up generation failed")
+        raise
+
+
+async def generate_clarification_project_brief(context: dict) -> dict:
+    """Generate only narrative brief sections from an existing validated session."""
+    try:
+        return await _generate_clarification_plan(context)
+    except Exception:
+        logger.exception("Clarification project brief generation failed")
+        raise
