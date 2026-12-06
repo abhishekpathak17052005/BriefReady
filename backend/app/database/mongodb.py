@@ -45,3 +45,9 @@ def briefs_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["briefs"]
+
+
+def clarification_sessions_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["clarification_sessions"]

@@ -16,12 +16,15 @@ class Settings(BaseSettings):
     cors_origins: str | None = None
     ai_module: str = "ai_engine.app.services.ai_service"
     ai_function: str = "generate_project_brief"
+    clarification_ai_function: str = "analyze_clarification_session"
+    clarification_followup_ai_function: str = "generate_clarification_followups"
+    clarification_brief_ai_function: str = "generate_clarification_project_brief"
     evidence_module: str = "evidence_module"
     evidence_function: str = "validate_requirements"
     mongodb_uri: str | None = None
     mongodb_database: str = "briefready"
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     ai_temperature: float = 0.2
     ai_max_output_tokens: int = 8192
     qdrant_url: str | None = None

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.brief_routes import router as brief_router
+from app.api.routes.clarification_session_routes import router as clarification_sessions_router
 from app.api.routes.health_routes import router as health_router
 from app.core.config import get_settings
 from app.database.mongodb import close, connect
@@ -60,4 +61,5 @@ async def health() -> dict[str, str]:
 
 
 app.include_router(brief_router, prefix=settings.api_v1_prefix)
+app.include_router(clarification_sessions_router, prefix=settings.api_v1_prefix)
 app.include_router(health_router, prefix=settings.api_v1_prefix)
