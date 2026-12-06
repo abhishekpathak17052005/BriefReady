@@ -1,12 +1,16 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 from app.api.routes.brief_routes import router as brief_router
+from app.api.routes.health_routes import router as health_router
 from app.core.config import get_settings
 from app.database.mongodb import close, connect
+from app.integrations.qdrant_integration import close as close_qdrant
+from app.integrations.qdrant_integration import connect as connect_qdrant
+from app.utils.exceptions import register_exception_handlers
+from ai_engine.app.llm.gemini import get_gemini_model
 
 settings = get_settings()
 
@@ -15,9 +19,26 @@ settings = get_settings()
 async def lifespan(_: FastAPI):
     try:
         connect()
-    except Exception as exc:
-        raise RuntimeError("MongoDB connection failed; check MONGODB_URI") from exc
+    except Exception:
+        import logging
+        logging.getLogger("briefready").warning(
+            "MongoDB unavailable; the API will continue in degraded mode"
+        )
+    try:
+        connect_qdrant()
+    except Exception:
+        import logging
+        logging.getLogger("briefready").warning(
+            "Qdrant unavailable; the API will continue in degraded mode"
+        )
+    if settings.gemini_api_key:
+        try:
+            get_gemini_model()
+        except Exception as exc:
+            import logging
+            logging.getLogger("briefready").warning("Gemini unavailable: %s", type(exc).__name__)
     yield
+    close_qdrant()
     close()
 
 
@@ -30,15 +51,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+register_exception_handlers(app)
+
 
 @app.get("/health", tags=["health"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "message": "BriefReady backend is running"}
 
 
-@app.exception_handler(Exception)
-async def unexpected_error_handler(_: Request, exc: Exception) -> JSONResponse:
-    return JSONResponse(status_code=500, content={"detail": "An unexpected server error occurred"})
-
-
 app.include_router(brief_router, prefix=settings.api_v1_prefix)
+app.include_router(health_router, prefix=settings.api_v1_prefix)
