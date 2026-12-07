@@ -63,11 +63,17 @@ class DatabaseError(BriefReadyException):
     code = "DATABASE_ERROR"
 
 
-def _error_response(status_code: int, code: str, message: str, details: Any = None) -> JSONResponse:
+def _error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    details: Any = None,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
     body: dict[str, Any] = {"error": {"code": code, "message": message}}
     if details is not None:
         body["error"]["details"] = details
-    return JSONResponse(status_code=status_code, content=body)
+    return JSONResponse(status_code=status_code, content=body, headers=headers)
 
 
 async def briefready_exception_handler(request: Request, exc: BriefReadyException) -> JSONResponse:
@@ -76,8 +82,12 @@ async def briefready_exception_handler(request: Request, exc: BriefReadyExceptio
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-    code = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}.get(exc.status_code, "HTTP_ERROR")
-    return _error_response(exc.status_code, code, str(exc.detail))
+    code = {
+        404: "NOT_FOUND",
+        405: "METHOD_NOT_ALLOWED",
+        429: "RATE_LIMITED",
+    }.get(exc.status_code, "HTTP_ERROR")
+    return _error_response(exc.status_code, code, str(exc.detail), headers=exc.headers)
 
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:

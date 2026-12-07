@@ -1,17 +1,22 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Literal
 
 from app.integrations.ai_integration import IntegrationUnavailable
 from app.schemas.clarification_session_schema import (
     ClarificationSessionResponse,
     CreateClarificationSessionRequest,
+    ExplainClarificationRequest,
+    PlainLanguageExplanation,
     SubmitClarificationAnswerRequest,
     UpdateClarificationBriefRequest,
+    ProjectListResponse,
 )
 from app.schemas.clarification_brief_schema import ClarificationBriefResponse
 from app.services.clarification_brief_service import (
     generate_brief_from_clarification_session,
+    get_generated_clarification_brief,
     update_generated_clarification_brief,
 )
 from app.services.clarification_session_service import (
@@ -19,15 +24,55 @@ from app.services.clarification_session_service import (
     create_clarification_session,
     get_clarification_session,
     submit_clarification_answer,
+    list_clarification_sessions,
 )
+from app.services.clarification_explanation_service import explain_session_term
+from app.api.dependencies import (
+    require_csrf,
+    require_client_or_admin,
+    require_project_owner_or_admin,
+    require_project_read_access,
+)
+from app.schemas.auth_schema import (
+    AuthUser,
+    FreelancerAssignmentsRequest,
+    MessageResponse,
+    ProjectAssignmentsResponse,
+)
+from app.services.clarification_session_service import (
+    get_session_freelancer_assignments,
+    update_session_freelancer_assignments,
+)
+from app.security.authentication import current_user
 
 router = APIRouter(prefix="/clarification-sessions", tags=["clarification sessions"])
 
 
+@router.get("", response_model=ProjectListResponse)
+def list_sessions(
+    offset: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=20, ge=1, le=100),
+    project_status: Literal["in_progress", "complete"] | None = Query(default=None, alias="status"),
+    scope: Literal["all", "legacy", "owned"] = "all",
+    actor: AuthUser = Depends(current_user),
+) -> ProjectListResponse:
+    return list_clarification_sessions(
+        actor,
+        offset=offset,
+        limit=limit,
+        status_filter=project_status,
+        scope=scope,
+    )
+
+
 @router.post("", response_model=ClarificationSessionResponse, status_code=status.HTTP_201_CREATED)
-async def create_session(request: CreateClarificationSessionRequest) -> ClarificationSessionResponse:
+async def create_session(
+    request: CreateClarificationSessionRequest,
+    actor: AuthUser = Depends(require_client_or_admin),
+    _: None = Depends(require_csrf),
+) -> ClarificationSessionResponse:
     try:
-        return await create_clarification_session(request.project_description)
+        return await create_clarification_session(request.project_description, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI clarification service is unavailable") from exc
 
@@ -37,9 +82,11 @@ async def update_answer(
     session_id: UUID,
     question_id: str,
     request: SubmitClarificationAnswerRequest,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
 ) -> ClarificationSessionResponse:
     try:
-        return await submit_clarification_answer(session_id, question_id, request)
+        return await submit_clarification_answer(session_id, question_id, request, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI clarification service is unavailable") from exc
     except SessionConflictError as exc:
@@ -47,14 +94,42 @@ async def update_answer(
 
 
 @router.get("/{session_id}", response_model=ClarificationSessionResponse)
-async def retrieve_session(session_id: UUID) -> ClarificationSessionResponse:
-    return await get_clarification_session(session_id)
+async def retrieve_session(
+    session_id: UUID,
+    actor: AuthUser = Depends(require_project_read_access),
+) -> ClarificationSessionResponse:
+    return await get_clarification_session(session_id, actor)
+
+
+@router.post("/{session_id}/explain", response_model=PlainLanguageExplanation)
+async def explain_session_term_route(
+    session_id: UUID,
+    request: ExplainClarificationRequest,
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> PlainLanguageExplanation:
+    try:
+        return await explain_session_term(session_id, request, actor)
+    except IntegrationUnavailable as exc:
+        raise HTTPException(status_code=503, detail="AI explanation service is unavailable") from exc
+
+
+@router.get("/{session_id}/brief", response_model=ClarificationBriefResponse)
+async def retrieve_session_brief(
+    session_id: UUID,
+    actor: AuthUser = Depends(require_project_read_access),
+) -> ClarificationBriefResponse:
+    return await get_generated_clarification_brief(session_id, actor)
 
 
 @router.post("/{session_id}/generate-brief", response_model=ClarificationBriefResponse)
-async def generate_session_brief(session_id: UUID) -> ClarificationBriefResponse:
+async def generate_session_brief(
+    session_id: UUID,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
+) -> ClarificationBriefResponse:
     try:
-        return await generate_brief_from_clarification_session(session_id)
+        return await generate_brief_from_clarification_session(session_id, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI clarification service is unavailable") from exc
     except SessionConflictError as exc:
@@ -65,5 +140,29 @@ async def generate_session_brief(session_id: UUID) -> ClarificationBriefResponse
 async def update_session_brief(
     session_id: UUID,
     request: UpdateClarificationBriefRequest,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
 ) -> ClarificationBriefResponse:
-    return await update_generated_clarification_brief(session_id, request)
+    return await update_generated_clarification_brief(session_id, request, actor)
+
+
+@router.put("/{session_id}/assignments", response_model=MessageResponse)
+async def update_assignments(
+    session_id: UUID,
+    request: FreelancerAssignmentsRequest,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
+) -> MessageResponse:
+    try:
+        update_session_freelancer_assignments(session_id, request.assigned_freelancer_ids, actor)
+    except SessionConflictError as exc:
+        raise HTTPException(status_code=409, detail="Project assignments changed; retrieve the project and retry") from exc
+    return MessageResponse(message="Project assignments updated")
+
+
+@router.get("/{session_id}/assignments", response_model=ProjectAssignmentsResponse)
+def retrieve_assignments(
+    session_id: UUID,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+) -> ProjectAssignmentsResponse:
+    return get_session_freelancer_assignments(session_id, actor)

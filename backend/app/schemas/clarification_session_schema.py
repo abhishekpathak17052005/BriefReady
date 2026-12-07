@@ -41,6 +41,32 @@ class UpdateClarificationBriefRequest(BaseModel):
     out_of_scope: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]] = Field(max_length=30)
 
 
+class ExplainClarificationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    term: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
+    question_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)] | None = None
+    requirement_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)] | None = None
+
+    @model_validator(mode="after")
+    def require_session_context(self):
+        if self.question_id is None and self.requirement_id is None:
+            raise ValueError("A question_id or requirement_id is required")
+        return self
+
+
+class PlainLanguageExplanation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    meaning: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+    example: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+    why_it_matters: Annotated[str, StringConstraints(strip_whitespace=True, max_length=400)] = ""
+
+    @model_validator(mode="after")
+    def limit_total_output(self):
+        if sum(map(len, (self.meaning, self.example, self.why_it_matters))) > 1000:
+            raise ValueError("Explanation must not exceed 1,000 characters")
+        return self
+
+
 class AnswerRevision(BaseModel):
     previous_answer: str | None
     previous_skipped: bool
@@ -154,6 +180,24 @@ class ClarificationSessionResponse(BaseModel):
         if self.current_question != expected_current:
             raise ValueError("Clarification session current question is inconsistent")
         return self
+
+
+class ProjectListItem(BaseModel):
+    session_id: str
+    original_request: str
+    status: SessionStatus
+    created_at: datetime
+    updated_at: datetime
+    revision: int = 0
+    has_brief: bool = False
+    progress: SessionProgress
+
+
+class ProjectListResponse(BaseModel):
+    items: list[ProjectListItem]
+    total: int
+    offset: int
+    limit: int
 
 
 def _expected_progress(questions: list[SessionQuestion]) -> dict[str, Any]:

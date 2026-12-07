@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,12 +13,15 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     frontend_origins: list[str] = ["http://localhost:5173"]
     frontend_url: str = "http://localhost:5173"
+    app_url: str | None = None
     cors_origins: str | None = None
     ai_module: str = "ai_engine.app.services.ai_service"
     ai_function: str = "generate_project_brief"
     clarification_ai_function: str = "analyze_clarification_session"
     clarification_followup_ai_function: str = "generate_clarification_followups"
     clarification_brief_ai_function: str = "generate_clarification_project_brief"
+    clarification_explanation_ai_function: str = "explain_clarification_term"
+    feasibility_ai_function: str = "assess_project_feasibility"
     evidence_module: str = "evidence_module"
     evidence_function: str = "validate_requirements"
     mongodb_uri: str | None = None
@@ -30,13 +33,21 @@ class Settings(BaseSettings):
     qdrant_url: str | None = None
     qdrant_api_key: SecretStr | None = None
     qdrant_collection: str = "briefready_knowledge"
-    gemini_embedding_model: str | None = None
-    embedding_dimension: int | None = None
+    gemini_embedding_model: str = "gemini-embedding-001"
+    embedding_dimension: int = 768
+    knowledge_retrieval_top_k: int = Field(default=4, ge=1, le=20)
+    knowledge_similarity_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    auth_session_ttl_hours: int = Field(default=12, ge=1, le=720)
+    auth_cookie_secure: bool | None = None
+    auth_cookie_domain: str | None = None
+    auth_csrf_samesite: Literal["strict", "lax", "none"] = "strict"
+    auth_csrf_secret: SecretStr | None = None
     log_level: str = "INFO"
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[2] / ".env",
         env_file_encoding="utf-8",
+        env_ignore_empty=True,
         extra="ignore",
     )
 
@@ -55,6 +66,146 @@ def get_settings() -> Settings:
         settings.frontend_origins = [
             origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()
         ]
+    elif "frontend_origins" in settings.model_fields_set:
+        settings.frontend_origins = list(settings.frontend_origins)
+    elif (
+        settings.app_url
+        and settings.app_url.strip()
+        and (
+            "frontend_url" not in settings.model_fields_set
+            or (
+                settings.app_env == "production"
+                and settings.frontend_url.startswith(("http://localhost", "http://127.0.0.1"))
+            )
+        )
+    ):
+        settings.frontend_origins = [settings.app_url.strip().rstrip("/")]
     elif settings.frontend_url:
         settings.frontend_origins = [settings.frontend_url]
     return settings
+
+
+def _has_nonempty_secret(value: object) -> bool:
+    if value is None:
+        return False
+    if hasattr(value, "get_secret_value"):
+        return bool(str(value.get_secret_value()).strip())
+    return bool(str(value).strip())
+
+
+def evaluate_production_readiness(settings: Settings | None = None) -> dict[str, object]:
+    """Return sanitized configuration readiness status without exposing secrets."""
+    from urllib.parse import urlparse
+
+    cfg = settings or get_settings()
+    env = (cfg.app_env or "").strip().lower()
+    is_production = env in {"prod", "production"}
+    cookie_secure_effective = (
+        cfg.auth_cookie_secure if cfg.auth_cookie_secure is not None else is_production
+    )
+
+    csrf_secret_val = ""
+    if cfg.auth_csrf_secret is not None:
+        csrf_secret_val = cfg.auth_csrf_secret.get_secret_value().strip()
+    csrf_secret_ok = len(csrf_secret_val) >= 32
+
+    origins = list(cfg.frontend_origins or [])
+    mongodb_ok = _has_nonempty_secret(getattr(cfg, "mongodb_uri", None))
+    gemini_ok = _has_nonempty_secret(getattr(cfg, "gemini_api_key", None))
+
+    common_issues: list[str] = []
+    warnings: list[str] = []
+
+    if cfg.auth_csrf_samesite == "none" and not cookie_secure_effective:
+        common_issues.append(
+            "AUTH_CSRF_SAMESITE='none' requires AUTH_COOKIE_SECURE=true."
+        )
+    if any("*" in origin for origin in origins):
+        common_issues.append(
+            "Wildcard '*' in FRONTEND_ORIGINS/CORS_ORIGINS is unsafe with credentialed cookies."
+        )
+    if cfg.auth_cookie_domain:
+        domain = cfg.auth_cookie_domain.strip()
+        if "://" in domain or "/" in domain or ":" in domain:
+            common_issues.append(
+                "AUTH_COOKIE_DOMAIN must be a bare hostname without scheme, port, or path."
+            )
+
+    production_issues: list[str] = list(common_issues)
+    if cfg.debug:
+        production_issues.append("DEBUG must be false in production.")
+    if not csrf_secret_ok:
+        production_issues.append(
+            "AUTH_CSRF_SECRET must be configured with at least 32 characters in production."
+        )
+    if cfg.auth_cookie_secure is False:
+        production_issues.append(
+            "AUTH_COOKIE_SECURE must not be false in production (HTTPS Secure cookies required)."
+        )
+    if not origins:
+        production_issues.append(
+            "FRONTEND_ORIGINS or CORS_ORIGINS must specify at least one explicit HTTPS origin in production."
+        )
+    else:
+        for origin in origins:
+            if "*" in origin:
+                continue
+            parsed = urlparse(origin)
+            if parsed.scheme != "https":
+                production_issues.append(
+                    f"Origin '{origin}' must use https:// in production."
+                )
+            if (parsed.hostname or "").lower() in {
+                "localhost",
+                "127.0.0.1",
+                "0.0.0.0",
+                "::1",
+            }:
+                production_issues.append(
+                    f"Origin '{origin}' references localhost/loopback and is invalid in production."
+                )
+    if not mongodb_ok:
+        production_issues.append("MONGODB_URI must be configured in production.")
+    if not gemini_ok:
+        production_issues.append("GEMINI_API_KEY must be configured in production.")
+
+    if cfg.auth_session_ttl_hours > 168:
+        warnings.append(
+            "AUTH_SESSION_TTL_HOURS exceeds 168h (7 days); shorter TTLs are recommended in production."
+        )
+    if cfg.auth_cookie_secure is None and is_production:
+        warnings.append(
+            "AUTH_COOKIE_SECURE is unset; explicitly set AUTH_COOKIE_SECURE=true in production."
+        )
+
+    active_issues = production_issues if is_production else common_issues
+
+    return {
+        "environment": cfg.app_env,
+        "is_production": is_production,
+        "ready": len(active_issues) == 0,
+        "production_ready": len(production_issues) == 0,
+        "issues": active_issues,
+        "production_issues": production_issues,
+        "warnings": warnings,
+        "checks": {
+            "debug": bool(cfg.debug),
+            "cookie_secure_effective": bool(cookie_secure_effective),
+            "cookie_domain_configured": bool(cfg.auth_cookie_domain),
+            "csrf_samesite": cfg.auth_csrf_samesite,
+            "csrf_secret_configured": csrf_secret_ok,
+            "session_ttl_hours": cfg.auth_session_ttl_hours,
+            "origins_count": len(origins),
+            "mongodb_configured": mongodb_ok,
+            "gemini_configured": gemini_ok,
+        },
+    }
+
+
+def production_readiness_issues(
+    settings: Settings | None = None, *, require_production: bool = False
+) -> list[str]:
+    report = evaluate_production_readiness(settings)
+    if require_production:
+        return list(report["production_issues"])  # type: ignore[arg-type]
+    return list(report["issues"])  # type: ignore[arg-type]

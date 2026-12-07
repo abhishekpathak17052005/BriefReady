@@ -19,6 +19,7 @@ from app.schemas.clarification_session_schema import (
     SubmitClarificationAnswerRequest,
     UpdateClarificationBriefRequest,
 )
+from tests.auth_test_helpers import TEST_CLIENT
 from app.services.clarification_brief_service import (
     generate_brief_from_clarification_session,
     update_generated_clarification_brief,
@@ -99,6 +100,11 @@ def make_session() -> dict:
         revision=4,
     ).model_dump()
     session["_id"] = SESSION_ID
+    session["owner_id"] = TEST_CLIENT.id
+    session["assigned_freelancer_ids"] = []
+    session["_source_evidence_support"] = {
+        "REQ-001": "supports_entire_requirement",
+    }
     return session
 
 
@@ -150,6 +156,10 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
                 return_value=self.session_collection,
             ),
             patch(
+                "app.services.clarification_session_service.clarification_sessions_collection",
+                return_value=self.session_collection,
+            ),
+            patch(
                 "app.services.clarification_brief_service.briefs_collection",
                 return_value=self.brief_collection,
             ),
@@ -169,7 +179,12 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
     async def _verify_source_requirements(self, project_description, requirements):
         self.assertEqual(project_description, REQUEST)
         self.assertEqual([item["id"] for item in requirements], ["REQ-001"])
+        self.assertEqual(
+            requirements[0]["evidence_support"],
+            "supports_entire_requirement",
+        )
         result = deepcopy(requirements)
+        result[0].pop("evidence_support")
         result[0]["evidence"] = {"verified": True, "method": "exact_substring"}
         return result
 
@@ -178,7 +193,7 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
             "app.services.clarification_brief_service.generate_clarification_project_brief",
             new=AsyncMock(return_value=plan()),
         ) as generate:
-            result = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+            result = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
 
         context = generate.await_args.args[0]
         self.assertEqual(context["original_request"], REQUEST)
@@ -190,7 +205,7 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(result.requirements[1].source_quote)
 
     async def test_skipped_decision_stays_missing_and_is_reported_unresolved(self):
-        result = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+        result = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         skipped = next(item for item in result.requirements if item.id == "DEC-002")
         self.assertEqual(skipped.status, "missing")
         self.assertIsNone(skipped.client_answer)
@@ -201,13 +216,13 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item.requirement_id for item in result.missing_information], ["DEC-002"])
 
     async def test_original_request_and_verified_quote_are_preserved(self):
-        result = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+        result = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         self.assertEqual(result.original_request, REQUEST)
         self.assertEqual(result.requirements[0].source_quote, "clinic website")
         self.assertEqual(result.requirements[0].evidence["verified"], True)
 
     async def test_brief_is_persisted_and_linked_to_session(self):
-        result = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+        result = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         storage_id = f"clarification-session:{SESSION_ID}:brief:v1"
         saved = self.brief_collection.find_one({"_id": storage_id})
         updated_session = self.session_collection.find_one({"_id": SESSION_ID})
@@ -220,8 +235,8 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
             "app.services.clarification_brief_service.generate_clarification_project_brief",
             new=AsyncMock(return_value=plan()),
         ) as generate:
-            first = await generate_brief_from_clarification_session(UUID(SESSION_ID))
-            second = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+            first = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
+            second = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
 
         self.assertEqual(first.brief_id, second.brief_id)
         self.assertEqual(len(self.brief_collection.documents), 1)
@@ -229,7 +244,7 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
 
     async def test_unknown_session_is_rejected(self):
         with self.assertRaises(NotFoundError):
-            await generate_brief_from_clarification_session(UUID("00000000-0000-0000-0000-000000000001"))
+            await generate_brief_from_clarification_session(UUID("00000000-0000-0000-0000-000000000001"), TEST_CLIENT)
 
     async def test_incomplete_session_is_rejected(self):
         document = make_session()
@@ -239,7 +254,7 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
         document["questions"][1]["skipped"] = False
         self.session_collection.documents[SESSION_ID] = document
         with self.assertRaises(InvalidInputError):
-            await generate_brief_from_clarification_session(UUID(SESSION_ID))
+            await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
 
     async def test_invalid_ai_output_is_rejected_without_persisting(self):
         with patch(
@@ -247,21 +262,21 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
             new=AsyncMock(return_value={"title": "Missing fields"}),
         ):
             with self.assertRaises(AIProcessingError):
-                await generate_brief_from_clarification_session(UUID(SESSION_ID))
+                await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         self.assertEqual(self.brief_collection.documents, {})
         self.assertIsNone(self.session_collection.find_one({"_id": SESSION_ID}).get("generated_brief_id"))
 
     async def test_duplicate_generation_does_not_mutate_existing_brief(self):
-        existing = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+        existing = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         prior = self.brief_collection.find_one({"brief_id": existing.brief_id})
         prior["brief"]["title"] = "Client-edited title"
         self.brief_collection.documents[prior["_id"]] = prior
 
-        returned = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+        returned = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         self.assertEqual(returned.brief.title, "Client-edited title")
 
     async def test_editing_answers_keeps_the_previous_brief_and_regeneration_creates_a_version(self):
-        first = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+        first = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         with patch(
             "app.services.clarification_session_service.generate_clarification_followups",
             new=AsyncMock(return_value=[]),
@@ -270,18 +285,30 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
                 UUID(SESSION_ID),
                 "Q-001",
                 SubmitClarificationAnswerRequest(answer="Patients can request visits online."),
+                TEST_CLIENT,
             )
 
         self.assertIsNone(edited_session.generated_brief_id)
         self.assertEqual(edited_session.generated_brief_history, [first.brief_id])
-        second = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+        stored_after_edit = self.session_collection.find_one({"_id": SESSION_ID})
+        self.assertNotIn("generated_brief_id", stored_after_edit)
+        self.assertEqual(stored_after_edit["generated_brief_history"], [first.brief_id])
+        second = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         self.assertEqual(second.brief_version, 2)
         self.assertNotEqual(first.brief_id, second.brief_id)
         self.assertEqual(len(self.brief_collection.documents), 2)
         self.assertIsNotNone(self.brief_collection.find_one({"brief_id": first.brief_id}))
+        self.assertEqual(second.original_request, REQUEST)
+        self.assertEqual(second.requirements[0].source_quote, "clinic website")
+        self.assertTrue(second.requirements[0].evidence["verified"])
+        self.assertEqual(
+            second.requirements[1].client_answer,
+            "Patients can request visits online.",
+        )
+        self.assertIsNone(second.requirements[1].source_quote)
 
     async def test_editable_brief_sections_are_saved_without_rewriting_requirements(self):
-        generated = await generate_brief_from_clarification_session(UUID(SESSION_ID))
+        generated = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         edited = await update_generated_clarification_brief(
             UUID(SESSION_ID),
             UpdateClarificationBriefRequest(
@@ -292,10 +319,80 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
                 acceptance_criteria=["Appointment form accepts requests."],
                 out_of_scope=[],
             ),
+            TEST_CLIENT,
         )
         self.assertEqual(edited.brief_id, generated.brief_id)
         self.assertEqual(edited.brief.title, "Client-edited clinic brief")
         self.assertEqual(edited.requirements[1].client_answer, "Patients can request appointments online.")
+
+    async def test_persisted_session_without_current_question_generates_brief(self):
+        # Construct a raw persisted MongoDB document directly (matching create_clarification_session
+        # + submit_clarification_answer storage without response-only current_question).
+        persisted_doc = {
+            "_id": SESSION_ID,
+            "owner_id": TEST_CLIENT.id,
+            "assigned_freelancer_ids": [],
+            "session_id": SESSION_ID,
+            "original_request": REQUEST,
+            "requirements": [
+                {
+                    "id": "REQ-001",
+                    "requirement": "A clinic website",
+                    "status": "confirmed",
+                    "reason": "The client requested a clinic website.",
+                    "source_quote": "clinic website",
+                    "evidence": {"verified": True, "method": "exact_substring"},
+                    "client_answer": None,
+                    "information_source": "original_request",
+                    "active": True,
+                },
+                {
+                    "id": "DEC-001",
+                    "requirement": "Appointment request details",
+                    "status": "confirmed",
+                    "reason": "The client explicitly supplied this answer.",
+                    "source_quote": None,
+                    "evidence": None,
+                    "client_answer": "Patients can request appointments online.",
+                    "information_source": "client_answer",
+                    "active": True,
+                },
+            ],
+            "_source_evidence_support": {"REQ-001": "supports_entire_requirement"},
+            "questions": [
+                {
+                    "id": "Q-001",
+                    "requirement_id": "DEC-001",
+                    "question": "How should patients request appointments?",
+                    "why_needed": "Defines appointment workflow.",
+                    "suggested_options": ["Online form", "Phone", "Other"],
+                    "required": True,
+                    "answer": "Patients can request appointments online.",
+                    "skipped": False,
+                    "active": True,
+                    "history": [],
+                }
+            ],
+            "progress": {
+                "total_questions": 1,
+                "answered_questions": 1,
+                "skipped_questions": 0,
+                "remaining_questions": 0,
+                "completion_status": "complete",
+            },
+            "status": "complete",
+            "created_at": datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc),
+            "updated_at": datetime(2026, 12, 7, 10, 5, tzinfo=timezone.utc),
+            "revision": 1,
+        }
+        self.session_collection.documents[SESSION_ID] = persisted_doc
+
+        generated = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
+        self.assertEqual(generated.brief_id, f"BR-CS-{SESSION_ID.replace('-', '').upper()}-V001")
+        self.assertEqual(generated.requirements[0].source_quote, "clinic website")
+        self.assertTrue(generated.requirements[0].evidence["verified"])
+        self.assertEqual(generated.requirements[1].client_answer, "Patients can request appointments online.")
+        self.assertNotIn("current_question", self.session_collection.documents[SESSION_ID])
 
 
 class TestClarificationBriefPrompt(unittest.IsolatedAsyncioTestCase):

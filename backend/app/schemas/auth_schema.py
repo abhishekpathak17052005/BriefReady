@@ -1,0 +1,150 @@
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+from typing_extensions import Annotated
+
+
+PublicRole = Literal["CLIENT", "FREELANCER"]
+UserRole = Literal["CLIENT", "FREELANCER", "ADMIN"]
+UserAccountStatus = Literal["ACTIVE", "INACTIVE"]
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    account_type: PublicRole
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if len(stripped) < 2:
+            raise ValueError("Full name must contain at least 2 non-whitespace characters")
+        return stripped
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, value: str) -> str:
+        if not value.strip() or len(value.strip()) < 8:
+            raise ValueError("Password must contain at least 8 non-whitespace characters")
+        if len(set(value)) < 3:
+            raise ValueError("Password is too weak")
+        return value
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+class AuthUser(BaseModel):
+    id: str
+    full_name: str
+    email: EmailStr
+    role: UserRole
+    status: Literal["ACTIVE"]
+
+
+class AuthUserResponse(BaseModel):
+    user: AuthUser
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+class CsrfResponse(BaseModel):
+    csrf_token: str
+
+
+class FreelancerAssignmentsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assigned_freelancer_ids: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("assigned_freelancer_ids")
+    def unique_freelancer_ids(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("Freelancer assignments must not contain duplicate user IDs")
+        if any(not item.strip() for item in value):
+            raise ValueError("Freelancer user IDs must not be empty")
+        return value
+
+
+class FreelancerPublicProfile(BaseModel):
+    id: str
+    full_name: str
+
+
+class FreelancerDirectoryResponse(BaseModel):
+    items: list[FreelancerPublicProfile]
+    total: int
+    offset: int
+    limit: int
+
+
+class ProjectAssignedFreelancer(FreelancerPublicProfile):
+    active: bool
+
+
+class ProjectAssignmentsResponse(BaseModel):
+    assigned_freelancers: list[ProjectAssignedFreelancer]
+
+
+class AdminUserItem(BaseModel):
+    id: str
+    full_name: str
+    email: EmailStr
+    role: UserRole
+    status: UserAccountStatus
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+    assigned_project_count: int = 0
+    owned_project_count: int = 0
+
+
+class AdminUserDirectoryResponse(BaseModel):
+    items: list[AdminUserItem]
+    total: int
+    offset: int
+    limit: int
+
+
+class AccountStatusUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: UserAccountStatus
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+
+
+class LegacyOwnerAdoptionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    owner_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
+
+
+class SecurityAuditEvent(BaseModel):
+    audit_id: str
+    event: str
+    actor_id: str
+    actor_role: str | None = None
+    session_id: str | None = None
+    target_user_id: str | None = None
+    outcome: str | None = None
+    reason: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+    timestamp: datetime
+
+
+class SecurityAuditResponse(BaseModel):
+    items: list[SecurityAuditEvent]
+    total: int
+    offset: int
+    limit: int

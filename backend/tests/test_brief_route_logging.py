@@ -13,8 +13,10 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.api.routes import brief_routes
+from app.api.dependencies import require_client_or_admin, require_csrf
 from app.main import app
 from app.schemas.brief_schema import GeneratedBrief
+from tests.auth_test_helpers import TEST_CLIENT
 
 client = TestClient(app, raise_server_exceptions=False)
 
@@ -46,7 +48,10 @@ def test_unexpected_generation_error_is_logged_and_response_stays_safe(tmp_path:
     log_path = tmp_path / "new" / "logs" / "briefready-errors.log"
     fake_sensitive_error = "API_KEY=fake-secret request body=private project details"
     with temporary_error_log(log_path):
-        with patch(
+        with patch.dict(app.dependency_overrides, {
+            require_client_or_admin: lambda: TEST_CLIENT,
+            require_csrf: lambda: None,
+        }), patch(
             "app.api.routes.brief_routes.create_brief",
             new=AsyncMock(side_effect=RuntimeError(fake_sensitive_error)),
         ):
@@ -85,7 +90,10 @@ def test_schema_validation_traceback_is_logged_without_input_values(tmp_path: Pa
 
     log_path = tmp_path / "logs" / "briefready-errors.log"
     with temporary_error_log(log_path):
-        with patch(
+        with patch.dict(app.dependency_overrides, {
+            require_client_or_admin: lambda: TEST_CLIENT,
+            require_csrf: lambda: None,
+        }), patch(
             "app.api.routes.brief_routes.create_brief",
             new=AsyncMock(side_effect=validation_error),
         ):

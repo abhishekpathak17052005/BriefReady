@@ -5,13 +5,14 @@ from app.database.mongodb import briefs_collection
 from app.integrations.ai_integration import generate_brief
 from app.integrations.evidence_integration import validate_requirements
 from app.schemas.brief_schema import BriefResponse, GeneratedBrief
+from app.schemas.auth_schema import AuthUser
 
 
 class BriefPersistenceError(RuntimeError):
     pass
 
 
-async def create_brief(project_description: str) -> BriefResponse:
+async def create_brief(project_description: str, actor: AuthUser) -> BriefResponse:
     generated = await generate_brief(project_description)
     if hasattr(generated, "model_dump"):
         generated = generated.model_dump()
@@ -31,7 +32,9 @@ async def create_brief(project_description: str) -> BriefResponse:
     collection = briefs_collection()
     if collection is not None:
         try:
-            collection.insert_one(response.model_dump())
+            stored = response.model_dump()
+            stored["owner_id"] = actor.id
+            collection.insert_one(stored)
         except Exception as exc:
             raise BriefPersistenceError("Generated brief could not be saved") from exc
     return response

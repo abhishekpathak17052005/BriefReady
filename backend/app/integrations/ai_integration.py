@@ -50,8 +50,17 @@ async def _invoke_configured_ai(function_name: str, *args: Any) -> Any:
     return result
 
 
-async def analyze_clarification_session(project_description: str) -> Any:
+async def analyze_clarification_session(
+    project_description: str,
+    reference_knowledge: list[dict[str, Any]] | None = None,
+) -> Any:
     settings = get_settings()
+    if reference_knowledge:
+        return await _invoke_configured_ai(
+            settings.clarification_ai_function,
+            project_description,
+            reference_knowledge,
+        )
     return await _invoke_configured_ai(
         settings.clarification_ai_function,
         project_description,
@@ -70,5 +79,21 @@ async def generate_clarification_project_brief(context: dict) -> Any:
     settings = get_settings()
     return await _invoke_configured_ai(
         settings.clarification_brief_ai_function,
+        context,
+    )
+
+
+async def explain_clarification_term(context: dict) -> Any:
+    settings = get_settings()
+    return await _invoke_configured_ai(
+        settings.clarification_explanation_ai_function,
+        context,
+    )
+
+
+async def assess_project_feasibility(context: dict) -> Any:
+    settings = get_settings()
+    return await _invoke_configured_ai(
+        settings.feasibility_ai_function,
         context,
     )

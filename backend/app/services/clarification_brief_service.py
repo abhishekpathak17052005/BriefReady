@@ -1,7 +1,10 @@
 from copy import deepcopy
 from datetime import datetime, timezone
+import logging
 from typing import Any
 from uuid import UUID
+
+from pydantic import ValidationError
 
 from app.database.mongodb import briefs_collection, clarification_sessions_collection
 from ai_engine.app.schemas import ClarificationProjectPlan
@@ -11,6 +14,8 @@ from app.integrations.ai_integration import (
 )
 from app.integrations.evidence_integration import validate_requirements
 from app.schemas.brief_schema import GeneratedBrief, Requirement
+from app.schemas.auth_schema import AuthUser
+from app.security.resource_access import project_session_query
 from app.schemas.clarification_brief_schema import (
     BriefUnresolvedDecision,
     ClarificationBriefResponse,
@@ -19,12 +24,21 @@ from app.schemas.clarification_session_schema import (
     ClarificationSessionResponse,
     UpdateClarificationBriefRequest,
 )
-from app.services.clarification_session_service import SessionConflictError
+from app.services.clarification_session_service import (
+    SessionConflictError,
+    session_response_from_document,
+)
 from app.utils.exceptions import AIProcessingError, DatabaseError, EvidenceValidationError, InvalidInputError, NotFoundError
 
 
+logger = logging.getLogger("briefready")
+
+
 def _without_mongo_id(document: dict[str, Any]) -> dict[str, Any]:
-    return {key: value for key, value in document.items() if key != "_id"}
+    internal_fields = {
+        "_id", "owner_id", "assigned_freelancer_ids", "authorization_revision",
+    }
+    return {key: value for key, value in document.items() if key not in internal_fields}
 
 
 def _response_payload(session: ClarificationSessionResponse) -> dict[str, Any]:
@@ -73,9 +87,11 @@ def _unresolved_decisions(
     return unresolved
 
 
-async def _existing_brief(collection, brief_id: str) -> ClarificationBriefResponse | None:
+async def _existing_brief(
+    collection, brief_id: str, session_id: str
+) -> ClarificationBriefResponse | None:
     try:
-        existing = collection.find_one({"brief_id": brief_id})
+        existing = collection.find_one({"brief_id": brief_id, "clarification_session_id": session_id})
         if existing is None:
             return None
         return ClarificationBriefResponse.model_validate(_without_mongo_id(existing))
@@ -83,27 +99,64 @@ async def _existing_brief(collection, brief_id: str) -> ClarificationBriefRespon
         raise DatabaseError("Generated brief could not be retrieved") from exc
 
 
+async def get_generated_clarification_brief(
+    session_id: UUID,
+    actor: AuthUser,
+) -> ClarificationBriefResponse:
+    """Return an existing generated brief for any authorized project reader (owner, assigned freelancer, or admin)."""
+    sessions = clarification_sessions_collection()
+    briefs = briefs_collection()
+    if sessions is None or briefs is None:
+        raise DatabaseError("Clarification sessions and briefs require an active MongoDB connection")
+    try:
+        raw_session = sessions.find_one(project_session_query(session_id, actor, "read"))
+    except Exception as exc:
+        raise DatabaseError("Clarification session could not be retrieved") from exc
+    if raw_session is None:
+        raise NotFoundError("Clarification session was not found")
+    brief_id = raw_session.get("generated_brief_id")
+    if not brief_id:
+        raise NotFoundError("No generated brief is linked to this clarification session")
+    existing = await _existing_brief(briefs, brief_id, str(session_id))
+    if existing is None:
+        raise NotFoundError("Generated brief was not found")
+    return existing
+
+
 async def generate_brief_from_clarification_session(
     session_id: UUID,
+    actor: AuthUser,
 ) -> ClarificationBriefResponse:
     sessions = clarification_sessions_collection()
     briefs = briefs_collection()
     if sessions is None or briefs is None:
         raise DatabaseError("Clarification sessions and briefs require an active MongoDB connection")
     try:
-        raw_session = sessions.find_one({"_id": str(session_id)})
+        raw_session = sessions.find_one(project_session_query(session_id, actor, "owner"))
     except Exception as exc:
         raise DatabaseError("Clarification session could not be retrieved") from exc
     if raw_session is None:
         raise NotFoundError("Clarification session was not found")
 
     try:
-        session = ClarificationSessionResponse.model_validate(_without_mongo_id(raw_session))
+        session = session_response_from_document(raw_session)
+    except ValidationError as exc:
+        field_paths = [
+            ".".join(str(part) for part in err.get("loc", ()))
+            for err in exc.errors()
+        ]
+        logger.warning(
+            "Invalid persisted clarification session %s (%s)",
+            session_id,
+            field_paths,
+        )
+        raise InvalidInputError("Clarification session data is invalid") from exc
     except Exception as exc:
+        logger.warning("Invalid persisted clarification session %s (%s)", session_id, type(exc).__name__)
         raise InvalidInputError("Clarification session data is invalid") from exc
 
     if session.generated_brief_id:
-        existing = await _existing_brief(briefs, session.generated_brief_id)
+        existing = await _existing_brief(briefs, session.generated_brief_id, session.session_id)
         if existing is not None:
             return existing
 
@@ -150,6 +203,15 @@ async def generate_brief_from_clarification_session(
         item for item in context["requirements"]
         if item.get("information_source") == "original_request"
     ]
+    # Restore the private semantic assessments captured during initial
+    # classification. They are intentionally absent from the public session
+    # schema, but the deterministic evidence validator needs them to retain a
+    # confirmed status after rechecking the exact source quote.
+    evidence_support_by_id = raw_session.get("_source_evidence_support", {})
+    for item in source_requirements:
+        assessment = evidence_support_by_id.get(item["id"])
+        if assessment is not None:
+            item["evidence_support"] = assessment
     try:
         verified_source = await validate_requirements(session.original_request, source_requirements)
     except Exception as exc:
@@ -218,13 +280,16 @@ async def generate_brief_from_clarification_session(
     updated_session["updated_at"] = now
     try:
         linked = sessions.replace_one(
-            {"_id": str(session_id), "revision": session.revision},
+            {
+                **project_session_query(session_id, actor, "owner"),
+                "revision": session.revision,
+            },
             updated_session,
             upsert=False,
         )
     except Exception as exc:
         try:
-            latest = sessions.find_one({"_id": str(session_id)})
+            latest = sessions.find_one(project_session_query(session_id, actor, "owner"))
             if latest and latest.get("generated_brief_id") == result.brief_id:
                 return result
             briefs.delete_one({"_id": storage_id})
@@ -232,7 +297,7 @@ async def generate_brief_from_clarification_session(
             pass
         raise DatabaseError("Generated brief was saved but could not be linked to its session") from exc
     if linked.matched_count != 1:
-        latest = sessions.find_one({"_id": str(session_id)})
+        latest = sessions.find_one(project_session_query(session_id, actor, "owner"))
         if latest and latest.get("generated_brief_id") == result.brief_id:
             return result
         try:
@@ -246,13 +311,14 @@ async def generate_brief_from_clarification_session(
 async def update_generated_clarification_brief(
     session_id: UUID,
     changes: UpdateClarificationBriefRequest,
+    actor: AuthUser,
 ) -> ClarificationBriefResponse:
     sessions = clarification_sessions_collection()
     briefs = briefs_collection()
     if sessions is None or briefs is None:
         raise DatabaseError("Clarification sessions and briefs require an active MongoDB connection")
     try:
-        session = sessions.find_one({"_id": str(session_id)})
+        session = sessions.find_one(project_session_query(session_id, actor, "owner"))
     except Exception as exc:
         raise DatabaseError("Clarification session could not be retrieved") from exc
     if session is None:
@@ -261,7 +327,7 @@ async def update_generated_clarification_brief(
     if not brief_id:
         raise NotFoundError("No generated brief is linked to this clarification session")
     try:
-        existing = briefs.find_one({"brief_id": brief_id})
+        existing = briefs.find_one({"brief_id": brief_id, "clarification_session_id": str(session_id)})
         if existing is None:
             raise NotFoundError("Generated brief was not found")
         updated = _without_mongo_id(existing)
@@ -278,7 +344,11 @@ async def update_generated_clarification_brief(
         result = ClarificationBriefResponse.model_validate(updated)
         stored = result.model_dump()
         stored["_id"] = existing.get("_id", f"clarification-session:{session_id}")
-        saved = briefs.replace_one({"_id": stored["_id"]}, stored, upsert=False)
+        saved = briefs.replace_one(
+            {"_id": stored["_id"], "brief_id": brief_id, "clarification_session_id": str(session_id)},
+            stored,
+            upsert=False,
+        )
         if saved.matched_count != 1:
             raise DatabaseError("Generated brief could not be updated")
         return result

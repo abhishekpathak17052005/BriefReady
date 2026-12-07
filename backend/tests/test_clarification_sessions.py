@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.auth_test_helpers import TEST_CLIENT, clear_route_auth_overrides, override_route_auth
 from app.schemas.clarification_session_schema import (
     ClarificationSessionResponse,
     SessionProgress,
@@ -99,11 +100,20 @@ class FakeCollection:
 
     def find_one(self, query: dict) -> dict | None:
         document = self.documents.get(query["_id"])
-        return deepcopy(document) if document is not None else None
+        if document is None or any(
+            key != "_id" and document.get(key) != value
+            and not (isinstance(document.get(key), list) and value in document.get(key, []))
+            for key, value in query.items()
+        ):
+            return None
+        return deepcopy(document)
 
     def replace_one(self, query: dict, document: dict, upsert: bool = False):
         current = self.documents.get(query["_id"])
-        if current is None or current.get("revision", 0) != query["revision"]:
+        if current is None or current.get("revision", 0) != query["revision"] or any(
+            key not in {"_id", "revision"} and current.get(key) != value
+            for key, value in query.items()
+        ):
             return SimpleNamespace(matched_count=0)
         self.documents[query["_id"]] = deepcopy(document)
         return SimpleNamespace(matched_count=1)
@@ -134,7 +144,10 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
     async def _create(self, proposals: list[dict] | None = None) -> ClarificationSessionResponse:
         ai_patch, evidence_patch = self._initial_ai_patches(initial_analysis(proposals))
         with ai_patch, evidence_patch:
-            return await create_clarification_session(PROJECT_DESCRIPTION)
+            return await create_clarification_session(PROJECT_DESCRIPTION, TEST_CLIENT)
+
+    async def _submit(self, session_id, question_id, submission):
+        return await submit_clarification_answer(session_id, question_id, submission, TEST_CLIENT)
 
     async def test_session_creation_assigns_deterministic_ids_and_progress(self) -> None:
         first = await self._create()
@@ -160,6 +173,20 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first.requirements[1].id, second.requirements[1].id)
         self.assertEqual(first.questions[0].id, second.questions[0].id)
 
+    async def test_semantic_evidence_assessment_is_private_session_metadata(self) -> None:
+        response = await self._create()
+        stored = self.collection.find_one({"_id": response.session_id})
+
+        self.assertEqual(
+            stored["_source_evidence_support"],
+            {"REQ-001": "supports_entire_requirement"},
+        )
+        self.assertNotIn("_source_evidence_support", response.model_dump())
+        self.assertEqual(stored["owner_id"], TEST_CLIENT.id)
+        self.assertEqual(stored["assigned_freelancer_ids"], [])
+        self.assertNotIn("owner_id", response.model_dump())
+        self.assertNotIn("assigned_freelancer_ids", response.model_dump())
+
     async def test_answer_is_preserved_and_followup_decision_is_created(self) -> None:
         session = await self._create()
         exact_answer = "  Clothing and shoes  "
@@ -174,7 +201,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
             new=AsyncMock(return_value=[followup]),
         )
         with followup_patch as generate_followups:
-            updated = await submit_clarification_answer(
+            updated = await self._submit(
                 UUID(session.session_id),
                 "Q-001",
                 SubmitClarificationAnswerRequest(answer=exact_answer),
@@ -204,7 +231,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
             "app.services.clarification_session_service.generate_clarification_followups",
             new=AsyncMock(return_value=[first_followup]),
         ):
-            await submit_clarification_answer(
+            await self._submit(
                 UUID(session.session_id), "Q-001", SubmitClarificationAnswerRequest(answer="Clothing")
             )
 
@@ -212,7 +239,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
             "app.services.clarification_session_service.generate_clarification_followups",
             new=AsyncMock(return_value=[]),
         ):
-            edited = await submit_clarification_answer(
+            edited = await self._submit(
                 UUID(session.session_id), "Q-001", SubmitClarificationAnswerRequest(answer="Footwear")
             )
 
@@ -233,7 +260,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
             "app.services.clarification_session_service.generate_clarification_followups",
             new=generate_followups,
         ):
-            result = await submit_clarification_answer(
+            result = await self._submit(
                 UUID(session.session_id), "Q-001", SubmitClarificationAnswerRequest(skipped=True)
             )
 
@@ -247,7 +274,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
     async def test_required_question_cannot_be_skipped(self) -> None:
         session = await self._create()
         with self.assertRaisesRegex(InvalidInputError, "cannot be skipped"):
-            await submit_clarification_answer(
+            await self._submit(
                 UUID(session.session_id), "Q-001", SubmitClarificationAnswerRequest(skipped=True)
             )
         stored = self.collection.find_one({"_id": session.session_id})
@@ -255,10 +282,10 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
 
     async def test_unknown_session_and_question_are_rejected(self) -> None:
         with self.assertRaises(NotFoundError):
-            await get_clarification_session(UUID("00000000-0000-0000-0000-000000000001"))
+            await get_clarification_session(UUID("00000000-0000-0000-0000-000000000001"), TEST_CLIENT)
         session = await self._create()
         with self.assertRaises(NotFoundError):
-            await submit_clarification_answer(
+            await self._submit(
                 UUID(session.session_id), "Q-999", SubmitClarificationAnswerRequest(answer="Clothing")
             )
 
@@ -267,7 +294,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
         ai_patch, evidence_patch = self._initial_ai_patches(malformed)
         with ai_patch, evidence_patch:
             with self.assertRaises(AIProcessingError):
-                await create_clarification_session(PROJECT_DESCRIPTION)
+                await create_clarification_session(PROJECT_DESCRIPTION, TEST_CLIENT)
         self.assertEqual(self.collection.documents, {})
 
     async def test_ai_cannot_replace_the_original_project_description(self) -> None:
@@ -276,7 +303,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
         ai_patch, evidence_patch = self._initial_ai_patches(changed_request)
         with ai_patch, evidence_patch:
             with self.assertRaises(AIProcessingError):
-                await create_clarification_session(PROJECT_DESCRIPTION)
+                await create_clarification_session(PROJECT_DESCRIPTION, TEST_CLIENT)
         self.assertEqual(self.collection.documents, {})
 
     async def test_mongodb_unavailable_prevents_session_ai_generation(self) -> None:
@@ -285,11 +312,17 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
             patch("app.services.clarification_session_service.analyze_clarification_session", new=AsyncMock()) as analyze,
         ):
             with self.assertRaises(DatabaseError):
-                await create_clarification_session(PROJECT_DESCRIPTION)
+                await create_clarification_session(PROJECT_DESCRIPTION, TEST_CLIENT)
         analyze.assert_not_awaited()
 
 
 class TestClarificationSessionRoutes(unittest.TestCase):
+    def setUp(self) -> None:
+        override_route_auth(TEST_CLIENT)
+
+    def tearDown(self) -> None:
+        clear_route_auth_overrides()
+
     def test_create_session_api_returns_the_session_shape(self) -> None:
         response_model = ClarificationSessionResponse(
             session_id="00000000-0000-0000-0000-000000000001",

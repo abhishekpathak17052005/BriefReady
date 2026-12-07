@@ -1,6 +1,6 @@
 # BriefReady backend
 
-FastAPI API and Gemini-powered Python workflow controller for brief generation. It validates generated schemas, checks source quotes, persists briefs to MongoDB Atlas, and prepares Qdrant Cloud for tenant-filtered semantic retrieval.
+FastAPI API and Gemini-powered Python workflow controller for brief generation. It validates generated schemas, checks source quotes, persists briefs to MongoDB Atlas, and uses Qdrant Cloud for approved knowledge storage and semantic retrieval.
 
 ## Run locally
 
@@ -30,8 +30,10 @@ Swagger UI: `http://localhost:8000/docs`.
 | `QDRANT_URL` | Qdrant Cloud HTTPS URL |
 | `QDRANT_API_KEY` | Qdrant Cloud API key |
 | `QDRANT_COLLECTION` | Collection name, default `briefready_knowledge` |
-| `GEMINI_EMBEDDING_MODEL` | Optional configured embedding model name |
-| `EMBEDDING_DIMENSION` | Optional matching output-vector dimension |
+| `GEMINI_EMBEDDING_MODEL` | Embedding model, default `gemini-embedding-001` |
+| `EMBEDDING_DIMENSION` | Output-vector dimension, default `768` |
+| `KNOWLEDGE_RETRIEVAL_TOP_K` | Maximum approved chunks considered per search, default `4` |
+| `KNOWLEDGE_SIMILARITY_THRESHOLD` | Required minimum cosine similarity (0–1); set after evaluating representative queries |
 | `FRONTEND_URL` | Allowed frontend origin, default `http://localhost:5173` |
 | `LOG_LEVEL` | Application logging level |
 
@@ -43,7 +45,9 @@ The included AI module is `ai_engine.app.services.ai_service.generate_project_br
 
 The API returns an error if Gemini is missing or cannot generate a valid response; it does not fabricate an AI response.
 
-Qdrant does not create or modify a collection until `GEMINI_EMBEDDING_MODEL` and `EMBEDDING_DIMENSION` are both configured. This prevents the application from guessing a vector size. Existing collections are never recreated or deleted.
+Qdrant creates the configured collection with cosine distance and the configured embedding dimension when the service starts. The model and dimension default to Google's text embedding model and a documented recommended 768-dimensional output; both can be overridden through environment settings. An existing collection with a different vector dimension is left untouched and retrieval/ingestion is marked unavailable until a matching collection is configured. Startup idempotently checks the six approved internal templates/references in `app/data/knowledge_seed.py`; private client sessions and briefs are never ingested automatically. The ingestion service supports plain text, Markdown, and JSON content, plus UTF-8 `.txt`, `.md`, `.markdown`, and `.json` files through `ingest_knowledge_file()`.
+
+Semantic retrieval uses only `approval_status=approved` chunks by default. Retrieval stays explicitly unconfigured until `KNOWLEDGE_SIMILARITY_THRESHOLD` is set; evaluate representative relevant and irrelevant queries before choosing that cutoff. Retrieved excerpts are optional background for clarification and feasibility prompts; they cannot change confirmed requirements, source quotes, client answers, or deterministic validation.
 
 ## Health checks
 

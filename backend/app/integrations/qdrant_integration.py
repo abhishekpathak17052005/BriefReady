@@ -12,6 +12,34 @@ _collection_status = "uninitialized"
 _error_status = "not_checked"
 
 
+_INDEXED_PAYLOAD_FIELDS = (
+    "doc_id",
+    "category",
+    "source_type",
+    "approval_status",
+    "content_hash",
+)
+
+
+def _ensure_payload_indexes(client: Any, collection_name: str) -> None:
+    """Create keyword payload indexes idempotently for filtered Qdrant Cloud queries."""
+    from qdrant_client.http.models import PayloadSchemaType
+
+    for field_name in _INDEXED_PAYLOAD_FIELDS:
+        try:
+            client.create_payload_index(
+                collection_name=collection_name,
+                field_name=field_name,
+                field_schema=PayloadSchemaType.KEYWORD,
+            )
+        except Exception as exc:
+            logger.warning(
+                "Could not ensure Qdrant payload index '%s': %s",
+                field_name,
+                type(exc).__name__,
+            )
+
+
 def _is_placeholder_url(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower()
     return (
@@ -58,6 +86,13 @@ def connect() -> None:
                 "set GEMINI_EMBEDDING_MODEL and EMBEDDING_DIMENSION"
             )
             return
+        if not 128 <= settings.embedding_dimension <= 3072:
+            _collection_status = "invalid_embedding_configuration"
+            logger.warning(
+                "Qdrant connected, but collection initialization skipped: "
+                "EMBEDDING_DIMENSION must be between 128 and 3072"
+            )
+            return
 
         exists = _client.collection_exists(settings.qdrant_collection)
         if exists:
@@ -65,9 +100,11 @@ def connect() -> None:
             _collection_status = "exists"
             vectors = getattr(info.config.params, "vectors", None)
             size = getattr(vectors, "size", None)
-            if size is not None and size != settings.embedding_dimension:
+            if size != settings.embedding_dimension:
                 _collection_status = "dimension_mismatch"
                 logger.warning("Existing Qdrant collection has a different vector dimension")
+            else:
+                _ensure_payload_indexes(_client, settings.qdrant_collection)
             return
 
         _client.create_collection(
@@ -77,6 +114,7 @@ def connect() -> None:
                 distance=Distance.COSINE,
             ),
         )
+        _ensure_payload_indexes(_client, settings.qdrant_collection)
         _collection_status = "created"
     except Exception as exc:
         _status = "disconnected"
@@ -119,3 +157,32 @@ def error_status() -> str:
 
 def get_client() -> Any:
     return _client
+
+
+def ensure_knowledge_collection() -> tuple[Any, str]:
+    """Verify Qdrant client, collection, dimension match, and payload indexes."""
+    settings = get_settings()
+    if not settings.gemini_embedding_model or not settings.embedding_dimension:
+        raise RuntimeError("GEMINI_EMBEDDING_MODEL and EMBEDDING_DIMENSION must both be configured")
+    if not 128 <= settings.embedding_dimension <= 3072:
+        raise RuntimeError("EMBEDDING_DIMENSION must be between 128 and 3072 for Gemini embeddings")
+    if _client is None:
+        connect()
+    if _client is None:
+        raise RuntimeError(f"Qdrant client is unavailable ({_error_status})")
+    if _collection_status == "dimension_mismatch":
+        raise RuntimeError(
+            f"Collection '{settings.qdrant_collection}' has a vector dimension mismatch"
+        )
+    if not _client.collection_exists(settings.qdrant_collection):
+        from qdrant_client.http.models import Distance, VectorParams
+
+        _client.create_collection(
+            collection_name=settings.qdrant_collection,
+            vectors_config=VectorParams(
+                size=settings.embedding_dimension,
+                distance=Distance.COSINE,
+            ),
+        )
+    _ensure_payload_indexes(_client, settings.qdrant_collection)
+    return _client, settings.qdrant_collection

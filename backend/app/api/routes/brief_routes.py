@@ -2,12 +2,14 @@ import logging
 import traceback
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import ValidationError
 
 from app.integrations.ai_integration import IntegrationUnavailable
 from app.schemas.brief_schema import BriefGenerationRequest, BriefResponse
 from app.services.brief_service import BriefPersistenceError, create_brief
+from app.api.dependencies import require_client_or_admin, require_csrf
+from app.schemas.auth_schema import AuthUser
 
 ERROR_LOG_PATH = Path(__file__).resolve().parents[3] / "logs" / "briefready-errors.log"
 
@@ -52,9 +54,13 @@ router = APIRouter(prefix="/briefs", tags=["briefs"])
 
 
 @router.post("/generate", response_model=BriefResponse, status_code=201)
-async def generate_project_brief(request: BriefGenerationRequest) -> BriefResponse:
+async def generate_project_brief(
+    request: BriefGenerationRequest,
+    actor: AuthUser = Depends(require_client_or_admin),
+    _: None = Depends(require_csrf),
+) -> BriefResponse:
     try:
-        return await create_brief(request.project_description)
+        return await create_brief(request.project_description, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValidationError as exc:

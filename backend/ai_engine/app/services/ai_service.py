@@ -3,6 +3,10 @@ import logging
 from ai_engine.app.nodes.analysis import (
     generate_clarification_followups as _generate_followups,
     generate_clarification_project_plan as _generate_clarification_plan,
+    explain_clarification_term as _explain_clarification_term,
+)
+from ai_engine.app.nodes.feasibility import (
+    assess_project_feasibility as _assess_project_feasibility,
 )
 from ai_engine.app.workflows.brief_workflow import (
     build_brief_workflow,
@@ -28,10 +32,16 @@ async def generate_project_brief(project_description: str) -> dict:
     }
 
 
-async def analyze_clarification_session(project_description: str) -> dict:
+async def analyze_clarification_session(
+    project_description: str,
+    reference_knowledge: list[dict] | None = None,
+) -> dict:
     """Run extraction, classification, and focused decision discovery."""
+    initial_state: dict = {"project_description": project_description}
+    if reference_knowledge:
+        initial_state["reference_knowledge"] = reference_knowledge
     try:
-        state = await build_clarification_workflow({"project_description": project_description})
+        state = await build_clarification_workflow(initial_state)
     except Exception:
         logger.exception("Clarification analysis workflow failed")
         raise
@@ -58,4 +68,22 @@ async def generate_clarification_project_brief(context: dict) -> dict:
         return await _generate_clarification_plan(context)
     except Exception:
         logger.exception("Clarification project brief generation failed")
+        raise
+
+
+async def explain_clarification_term(context: dict) -> dict:
+    """Explain a selected term in the context of a saved clarification session."""
+    try:
+        return await _explain_clarification_term(context)
+    except Exception:
+        logger.exception("Clarification term explanation failed")
+        raise
+
+
+async def assess_project_feasibility(context: dict) -> dict:
+    """Assess technical, budget, timeline, dependency, and conflict feasibility."""
+    try:
+        return await _assess_project_feasibility(context)
+    except Exception:
+        logger.exception("Project feasibility assessment failed")
         raise

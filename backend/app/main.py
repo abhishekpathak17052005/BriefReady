@@ -1,19 +1,30 @@
 from contextlib import asynccontextmanager
+import logging
+import os
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
+from app.api.routes.admin_routes import router as admin_router
 from app.api.routes.brief_routes import router as brief_router
+from app.api.routes.auth_routes import router as auth_router
 from app.api.routes.clarification_session_routes import router as clarification_sessions_router
+from app.api.routes.feasibility_routes import router as feasibility_router
+from app.api.routes.freelancer_routes import router as freelancer_router
 from app.api.routes.health_routes import router as health_router
 from app.core.config import get_settings
 from app.database.mongodb import close, connect
+from app.data.knowledge_seed import seed_approved_knowledge
 from app.integrations.qdrant_integration import close as close_qdrant
 from app.integrations.qdrant_integration import connect as connect_qdrant
+from app.integrations.qdrant_integration import status as qdrant_status
 from app.utils.exceptions import register_exception_handlers
 from ai_engine.app.llm.gemini import get_gemini_model
 
 settings = get_settings()
+logger = logging.getLogger("briefready")
 
 
 @asynccontextmanager
@@ -21,23 +32,26 @@ async def lifespan(_: FastAPI):
     try:
         connect()
     except Exception:
-        import logging
-        logging.getLogger("briefready").warning(
-            "MongoDB unavailable; the API will continue in degraded mode"
-        )
+        logger.warning("MongoDB unavailable; the API will continue in degraded mode")
     try:
         connect_qdrant()
     except Exception:
-        import logging
-        logging.getLogger("briefready").warning(
-            "Qdrant unavailable; the API will continue in degraded mode"
-        )
+        logger.warning("Qdrant unavailable; the API will continue in degraded mode")
+    if qdrant_status() == "connected":
+        try:
+            seeded = seed_approved_knowledge()
+            logger.info(
+                "Approved knowledge seed checked: %d documents, %d chunks",
+                len(seeded),
+                sum(item.chunks_count for item in seeded),
+            )
+        except Exception as exc:
+            logger.warning("Approved knowledge initialization unavailable: %s", type(exc).__name__)
     if settings.gemini_api_key:
         try:
             get_gemini_model()
         except Exception as exc:
-            import logging
-            logging.getLogger("briefready").warning("Gemini unavailable: %s", type(exc).__name__)
+            logger.warning("Gemini unavailable: %s", type(exc).__name__)
     yield
     close_qdrant()
     close()
@@ -55,11 +69,67 @@ app.add_middleware(
 register_exception_handlers(app)
 
 
+def _configured_frontend_dist() -> Path | None:
+    raw = os.getenv("FRONTEND_DIST_DIR", "").strip()
+    if not raw:
+        return None
+    root = Path(raw).resolve()
+    if root.is_dir() and (root / "index.html").is_file():
+        return root
+    return None
+
+
+def _resolve_spa_response(url_path: str) -> FileResponse | None:
+    dist_root = _configured_frontend_dist()
+    if dist_root is None:
+        return None
+    normalized = url_path.lstrip("/")
+    if (
+        normalized == "api"
+        or normalized.startswith("api/")
+        or normalized in {"health", "docs", "openapi.json", "redoc"}
+    ):
+        return None
+    rel_path = Path(normalized) if normalized else Path("index.html")
+    if any(part.startswith(".") for part in rel_path.parts):
+        return None
+    candidate = (dist_root / rel_path).resolve()
+    if not candidate.is_relative_to(dist_root):
+        return None
+    if candidate.is_file():
+        cache_control = (
+            "public, max-age=31536000, immutable"
+            if rel_path.parts and rel_path.parts[0] == "assets"
+            else "no-cache"
+        )
+        return FileResponse(candidate, headers={"Cache-Control": cache_control})
+    return FileResponse(dist_root / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    if response.status_code == 404 and request.method in {"GET", "HEAD"}:
+        spa_response = _resolve_spa_response(request.url.path)
+        if spa_response is not None:
+            response = spa_response
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.url.path.startswith(f"{settings.api_v1_prefix}/auth"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 @app.get("/health", tags=["health"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "message": "BriefReady backend is running"}
 
 
+app.include_router(admin_router, prefix=settings.api_v1_prefix)
 app.include_router(brief_router, prefix=settings.api_v1_prefix)
+app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(clarification_sessions_router, prefix=settings.api_v1_prefix)
+app.include_router(feasibility_router, prefix=settings.api_v1_prefix)
+app.include_router(freelancer_router, prefix=settings.api_v1_prefix)
 app.include_router(health_router, prefix=settings.api_v1_prefix)

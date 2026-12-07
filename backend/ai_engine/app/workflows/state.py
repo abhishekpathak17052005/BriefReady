@@ -11,3 +11,4 @@ class BriefState(TypedDict, total=False):
     clarification_questions: list[dict]
     brief: dict
     clarification_decisions: list[dict]
+    reference_knowledge: list[dict]

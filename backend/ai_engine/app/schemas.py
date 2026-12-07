@@ -81,6 +81,15 @@ class ClarificationProjectPlan(BaseModel):
     out_of_scope: list[str] = Field(default_factory=list, max_length=30)
 
 
+class PlainLanguageExplanationDraft(BaseModel):
+    """Short educational explanation that cannot mutate project/session facts."""
+
+    model_config = ConfigDict(extra="forbid")
+    meaning: str = Field(min_length=1, max_length=400)
+    example: str = Field(min_length=1, max_length=400)
+    why_it_matters: str = Field(default="", max_length=400)
+
+
 class ClarificationDecisionDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision: str = Field(min_length=3, max_length=240)
@@ -94,3 +103,258 @@ class ClarificationDecisionDraft(BaseModel):
 
 class ClarificationDecisionResult(BaseModel):
     decisions: list[ClarificationDecisionDraft] = Field(max_length=12)
+
+
+FeasibilityVerdict = Literal[
+    "feasible",
+    "feasible_with_risks",
+    "at_risk",
+    "infeasible",
+    "insufficient_information",
+]
+
+DimensionStatus = Literal[
+    "feasible",
+    "risk_identified",
+    "infeasible",
+    "insufficient_information",
+]
+
+RiskSeverity = Literal["low", "medium", "high", "critical"]
+FeasibilityEvidenceSource = Literal["original_request", "client_answer", "brief_scope", "none"]
+
+
+class FeasibilityEvidenceRefDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requirement_id: str | None = None
+    question_id: str | None = None
+    information_source: FeasibilityEvidenceSource
+    source_quote: str | None = None
+    answer_excerpt: str | None = None
+
+
+class TechnicalFeasibilityDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: DimensionStatus
+    complexity_level: Literal["low", "medium", "high", "very_high", "insufficient_information"]
+    risk_severity: RiskSeverity | None = None
+    summary: str = Field(min_length=5, max_length=1200)
+    technical_constraints: list[str] = Field(default_factory=list, max_length=15)
+    implementation_challenges: list[str] = Field(default_factory=list, max_length=15)
+    evidence_refs: list[FeasibilityEvidenceRefDraft] = Field(default_factory=list, max_length=20)
+
+
+class BudgetFeasibilityDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: DimensionStatus
+    budget_provided: bool
+    stated_budget: str | None = Field(default=None, max_length=200)
+    vague_preference_noted: str | None = Field(default=None, max_length=240)
+    budget_evidence: FeasibilityEvidenceRefDraft | None = None
+    summary: str = Field(min_length=5, max_length=1200)
+    cost_drivers: list[str] = Field(default_factory=list, max_length=15)
+    risks: list[str] = Field(default_factory=list, max_length=15)
+
+
+class TimelineFeasibilityDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: DimensionStatus
+    deadline_provided: bool
+    stated_deadline: str | None = Field(default=None, max_length=200)
+    vague_preference_noted: str | None = Field(default=None, max_length=240)
+    deadline_evidence: FeasibilityEvidenceRefDraft | None = None
+    summary: str = Field(min_length=5, max_length=1200)
+    critical_path_risks: list[str] = Field(default_factory=list, max_length=15)
+
+
+class DependencyItemDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=2, max_length=160)
+    category: Literal[
+        "external_api",
+        "third_party_service",
+        "hosting_infrastructure",
+        "data_compliance",
+        "integration",
+    ]
+    necessity: Literal["required_by_scope", "conditional_on_unresolved_decision", "optional"]
+    reason: str = Field(min_length=5, max_length=600)
+    evidence_refs: list[FeasibilityEvidenceRefDraft] = Field(default_factory=list, max_length=10)
+
+
+class DependencyAnalysisDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: DimensionStatus
+    assessment_completeness: Literal["complete", "partial"] | None = None
+    risk_severity: RiskSeverity | None = None
+    summary: str = Field(min_length=5, max_length=1200)
+    dependencies: list[DependencyItemDraft] = Field(default_factory=list, max_length=20)
+
+
+class RequirementConflictDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    conflict_type: Literal[
+        "contradictory_requirements",
+        "scope_vs_budget",
+        "scope_vs_timeline",
+        "incompatible_expectation",
+        "scope_vs_out_of_scope",
+    ]
+    severity: RiskSeverity
+    description: str = Field(min_length=5, max_length=800)
+    plain_language_impact: str = Field(min_length=5, max_length=800)
+    related_requirement_ids: list[str] = Field(min_length=1, max_length=10)
+    evidence_refs: list[FeasibilityEvidenceRefDraft] = Field(default_factory=list, max_length=10)
+
+
+class ConflictDetectionDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: DimensionStatus
+    summary: str = Field(min_length=5, max_length=1200)
+    conflicts: list[RequirementConflictDraft] = Field(default_factory=list, max_length=15)
+
+
+class KnowledgeSourceRefDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    doc_id: str = Field(min_length=1, max_length=120)
+    title: str = Field(min_length=1, max_length=200)
+    source: str = Field(min_length=1, max_length=240)
+    source_type: str | None = Field(default=None, max_length=80)
+
+
+class AdvisoryRecommendationDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    category: Literal[
+        "simpler_alternative",
+        "scope_reduction",
+        "phased_delivery",
+        "risk_mitigation",
+        "clarification_needed",
+        "scope_management",
+    ]
+    title: str = Field(min_length=3, max_length=160)
+    recommendation: str = Field(min_length=5, max_length=1000)
+    plain_language_risk_addressed: str = Field(min_length=5, max_length=800)
+    target_dimension: Literal[
+        "technical",
+        "budget",
+        "timeline",
+        "dependencies",
+        "conflicts",
+        "budget_and_timeline",
+    ]
+    related_requirement_ids: list[str] = Field(default_factory=list, max_length=10)
+    source_references: list[KnowledgeSourceRefDraft] = Field(default_factory=list, max_length=5)
+
+
+class FeasibilityDraft(BaseModel):
+    """Structured LLM feasibility draft validated deterministically before returning."""
+
+    model_config = ConfigDict(extra="forbid")
+    overall_verdict: FeasibilityVerdict
+    verdict_summary: str = Field(min_length=5, max_length=1200)
+    information_gaps: list[str] = Field(default_factory=list, max_length=20)
+    technical_feasibility: TechnicalFeasibilityDraft
+    budget_feasibility: BudgetFeasibilityDraft
+    timeline_feasibility: TimelineFeasibilityDraft
+    dependency_analysis: DependencyAnalysisDraft
+    conflict_detection: ConflictDetectionDraft
+    recommendations: list[AdvisoryRecommendationDraft] = Field(default_factory=list, max_length=12)
+
+
+# Keep this provider-facing schema deliberately simple. Gemini's constrained
+# decoder can reject the strict model above because its many bounded arrays
+# and strings multiply into a very large constraint space. The node validates
+# its result with FeasibilityDraft immediately after generation, and the
+# deterministic report validator continues to use FeasibilityDraft too.
+class GeminiEvidenceRefDraft(BaseModel):
+    requirement_id: str | None = None
+    question_id: str | None = None
+    information_source: str
+    source_quote: str | None = None
+    answer_excerpt: str | None = None
+
+
+class GeminiTechnicalFeasibilityDraft(BaseModel):
+    status: str
+    complexity_level: str
+    risk_severity: str | None = None
+    summary: str
+    technical_constraints: list[str] = Field(default_factory=list)
+    implementation_challenges: list[str] = Field(default_factory=list)
+    evidence_refs: list[GeminiEvidenceRefDraft] = Field(default_factory=list)
+
+
+class GeminiBudgetFeasibilityDraft(BaseModel):
+    status: str
+    budget_provided: bool
+    stated_budget: str | None = None
+    vague_preference_noted: str | None = None
+    budget_evidence: GeminiEvidenceRefDraft | None = None
+    summary: str
+    cost_drivers: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+
+
+class GeminiTimelineFeasibilityDraft(BaseModel):
+    status: str
+    deadline_provided: bool
+    stated_deadline: str | None = None
+    vague_preference_noted: str | None = None
+    deadline_evidence: GeminiEvidenceRefDraft | None = None
+    summary: str
+    critical_path_risks: list[str] = Field(default_factory=list)
+
+
+class GeminiDependencyItemDraft(BaseModel):
+    name: str
+    category: str
+    necessity: str
+    reason: str
+    evidence_refs: list[GeminiEvidenceRefDraft] = Field(default_factory=list)
+
+
+class GeminiDependencyAnalysisDraft(BaseModel):
+    status: str
+    assessment_completeness: str | None = None
+    risk_severity: str | None = None
+    summary: str
+    dependencies: list[GeminiDependencyItemDraft] = Field(default_factory=list)
+
+
+class GeminiRequirementConflictDraft(BaseModel):
+    conflict_type: str
+    severity: str
+    description: str
+    plain_language_impact: str
+    related_requirement_ids: list[str]
+    evidence_refs: list[GeminiEvidenceRefDraft] = Field(default_factory=list)
+
+
+class GeminiConflictDetectionDraft(BaseModel):
+    status: str
+    summary: str
+    conflicts: list[GeminiRequirementConflictDraft] = Field(default_factory=list)
+
+
+class GeminiAdvisoryRecommendationDraft(BaseModel):
+    category: str
+    title: str
+    recommendation: str
+    plain_language_risk_addressed: str
+    target_dimension: str
+    related_requirement_ids: list[str] = Field(default_factory=list)
+
+
+class GeminiFeasibilityDraft(BaseModel):
+    """Unconstrained provider schema; output is parsed again with FeasibilityDraft."""
+
+    overall_verdict: str
+    verdict_summary: str
+    information_gaps: list[str] = Field(default_factory=list)
+    technical_feasibility: GeminiTechnicalFeasibilityDraft
+    budget_feasibility: GeminiBudgetFeasibilityDraft
+    timeline_feasibility: GeminiTimelineFeasibilityDraft
+    dependency_analysis: GeminiDependencyAnalysisDraft
+    conflict_detection: GeminiConflictDetectionDraft
+    recommendations: list[GeminiAdvisoryRecommendationDraft] = Field(default_factory=list)

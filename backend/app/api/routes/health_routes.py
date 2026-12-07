@@ -25,6 +25,10 @@ class ServiceHealthResponse(BaseModel):
     qdrant_collection: str | None = None
     qdrant_collection_status: str | None = None
     qdrant_error_status: str | None = None
+    environment: str | None = None
+    config_ready: bool | None = None
+    production_ready: bool | None = None
+    production_issues_count: int | None = None
 
 
 def gemini_status() -> str:
@@ -45,7 +49,11 @@ async def health_check() -> HealthResponse:
 
 @router.get("/health/services", response_model=ServiceHealthResponse)
 async def services_health() -> ServiceHealthResponse:
+    from app.core.config import evaluate_production_readiness
+
     settings = get_settings()
+    readiness = evaluate_production_readiness(settings)
+    prod_issues = readiness.get("production_issues", [])
     response = ServiceHealthResponse(
         mongodb=mongodb_status(),
         qdrant=qdrant_status(),
@@ -53,5 +61,9 @@ async def services_health() -> ServiceHealthResponse:
         qdrant_collection=settings.qdrant_collection if settings.qdrant_collection else None,
         qdrant_collection_status=collection_status(),
         qdrant_error_status=qdrant_error_status(),
+        environment=settings.app_env,
+        config_ready=bool(readiness.get("ready")),
+        production_ready=bool(readiness.get("production_ready")),
+        production_issues_count=len(prod_issues) if isinstance(prod_issues, list) else None,
     )
     return response
