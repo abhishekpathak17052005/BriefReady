@@ -1,0 +1,403 @@
+import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  Activity,
+  CheckCircle2,
+  FileCheck2,
+  FolderKanban,
+  Hourglass,
+  MessageSquareCheck,
+  RefreshCw,
+} from 'lucide-react'
+import { Link } from '@/components/navigation/link'
+import { EASE_OUT, SkeletonGlassCard, staggerContainer, staggerItem } from '@/components/motion/primitives'
+import { KpiCard, type KpiCardProps } from '@/components/app/kpi-card'
+import { useAuth } from '@/components/auth/auth-provider'
+import {
+  AdminUserDirectoryPanel,
+  LegacyOwnerAdoptionControl,
+} from '@/components/app/admin-console'
+import {
+  ApiRequestError,
+  listClarificationSessions,
+  type AdminUserItem,
+  type ProjectListItem,
+  type ProjectListResponse,
+} from '@/lib/clarification-api'
+import type { AuthRole } from '@/lib/auth-api'
+import { projectEmptyState } from '@/lib/project-empty-state'
+
+const PAGE_SIZE = 20
+
+function dashboardGreeting(date: Date): string {
+  const hour = date.getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 18) return 'Good afternoon'
+  return 'Good evening'
+}
+
+function ProjectCard({
+  project,
+  showLegacyAdoption = false,
+  activeClients = [],
+  onAdopted,
+}: {
+  project: ProjectListItem
+  showLegacyAdoption?: boolean
+  activeClients?: AdminUserItem[]
+  onAdopted?: () => void
+}) {
+  const updated = new Date(project.updated_at).toLocaleDateString()
+  return (
+    <motion.article
+      variants={staggerItem}
+      whileHover={{ y: -2, transition: { duration: 0.18, ease: EASE_OUT } }}
+      className="glass-panel rounded-2xl border p-5 transition-shadow hover:shadow-sm"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-muted-foreground">Updated {updated}</span>
+        <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold capitalize text-primary">{project.status.replace('_', ' ')}</span>
+      </div>
+      <h2 className="mt-3 line-clamp-3 font-semibold">{project.original_request}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {project.progress.answered_questions} of {project.progress.total_questions} clarifications answered
+        {project.has_brief ? ' · Brief available' : ''}
+      </p>
+      <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`} className="mt-4 inline-flex rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
+        {project.has_brief ? 'Review project brief' : 'Open project details'}
+      </Link>
+      {showLegacyAdoption && onAdopted && (
+        <LegacyOwnerAdoptionControl
+          sessionId={project.session_id}
+          activeClients={activeClients}
+          onAdopted={onAdopted}
+        />
+      )}
+    </motion.article>
+  )
+}
+
+function ProjectList({ role }: { role: AuthRole }) {
+  const admin = role === 'ADMIN'
+  const { user, refreshSession } = useAuth()
+  const [result, setResult] = useState<ProjectListResponse | null>(null)
+  const [activeClients, setActiveClients] = useState<AdminUserItem[]>([])
+  const [offset, setOffset] = useState(0)
+  const [status, setStatus] = useState<'' | 'in_progress' | 'complete'>('')
+  const [scope, setScope] = useState<'all' | 'legacy' | 'owned'>('all')
+  const [reloadTick, setReloadTick] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [loadedIdentity, setLoadedIdentity] = useState('')
+  const identity = `${role}:${user?.id ?? ''}`
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    setResult(null)
+    listClarificationSessions({
+      offset,
+      limit: PAGE_SIZE,
+      status: status || undefined,
+      scope: admin ? scope : undefined,
+    }).then((page) => {
+      if (active) {
+        setResult(page)
+        setLoadedIdentity(identity)
+      }
+    }).catch((cause) => {
+      if (!active) return
+      if (cause instanceof ApiRequestError && cause.status === 401) {
+        void refreshSession()
+        return
+      }
+      setError(cause instanceof Error ? cause.message : 'Projects could not be loaded.')
+      setLoadedIdentity(identity)
+    }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [admin, offset, scope, status, reloadTick, role, user?.id, refreshSession])
+
+  const currentResult = loadedIdentity === identity ? result : null
+  const pageLoading = loading || loadedIdentity !== identity
+  const emptyState = projectEmptyState(role)
+
+  const title = role === 'CLIENT' ? 'My Projects' : role === 'FREELANCER' ? 'Assigned Projects' : 'Administration & Legacy Review'
+  const description = role === 'CLIENT'
+    ? 'Projects owned by your account.'
+    : role === 'FREELANCER'
+      ? 'Projects explicitly assigned to your account.'
+      : 'Manage user accounts, inspect audit logs, and review ownerless legacy sessions.'
+
+  return (
+    <section className="flex flex-col gap-5">
+      <header>
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">{role === 'ADMIN' ? 'Administration' : role === 'CLIENT' ? 'Client workspace' : 'Freelancer workspace'}</p>
+        <h1 className="mt-1 text-balance text-2xl font-bold tracking-tight md:text-[32px]">{title}</h1>
+        <p className="mt-1 text-pretty text-sm text-muted-foreground">{description}</p>
+      </header>
+
+      {admin && (
+        <AdminUserDirectoryPanel
+          currentAdminId={user?.id}
+          onClientListLoaded={(clients) => setActiveClients(clients)}
+        />
+      )}
+
+      <div id="project-review" className="scroll-mt-24 flex flex-col gap-4">
+        <div className="glass-panel flex flex-wrap items-end gap-3 rounded-2xl border p-3">
+          <label className="flex flex-col gap-1 text-xs font-medium">Project status
+            <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-white/80 px-2.5 text-sm">
+              <option value="">All statuses</option><option value="in_progress">In progress</option><option value="complete">Complete</option>
+            </select>
+          </label>
+          {admin && <label className="flex flex-col gap-1 text-xs font-medium">Project scope
+            <select value={scope} onChange={(event) => { setScope(event.target.value as typeof scope); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-white/80 px-2.5 text-sm">
+              <option value="all">All projects</option><option value="owned">Owned projects</option><option value="legacy">Legacy without owner</option>
+            </select>
+          </label>}
+          {currentResult && <p className="ml-auto text-xs text-muted-foreground">{currentResult.total} project{currentResult.total === 1 ? '' : 's'}</p>}
+        </div>
+        {pageLoading ? <p role="status" className="rounded-xl border bg-white/70 p-5 text-sm text-muted-foreground">Loading projects…</p>
+          : error ? <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><p>{error}</p><button type="button" className="mt-2 font-semibold underline" onClick={() => setReloadTick((tick) => tick + 1)}>Try again</button></div>
+            : currentResult?.items.length ? (
+              <motion.div
+                variants={staggerContainer}
+                initial="hidden"
+                animate="visible"
+                className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+              >
+                {currentResult.items.map((project) => (
+                  <ProjectCard
+                    key={project.session_id}
+                    project={project}
+                    showLegacyAdoption={admin && scope === 'legacy'}
+                    activeClients={activeClients}
+                    onAdopted={() => setReloadTick((tick) => tick + 1)}
+                  />
+                ))}
+              </motion.div>
+            )
+              : <div className="glass-panel rounded-2xl border p-8 text-center"><h2 className="font-semibold">{emptyState.title}</h2><p className="mt-2 text-sm text-muted-foreground">{emptyState.message}</p>{emptyState.action && <Link href="/dashboard/new" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{emptyState.action}</Link>}</div>}
+        <nav aria-label="Project pages" className="flex items-center justify-between">
+          <button type="button" disabled={pageLoading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} className="rounded-lg border bg-white/80 px-3 py-2 text-sm disabled:opacity-40">Previous</button>
+          <span className="text-xs text-muted-foreground">{currentResult && currentResult.total > 0 ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, currentResult.total)} of ${currentResult.total}` : '0 projects'}</span>
+          <button type="button" disabled={pageLoading || !currentResult || offset + PAGE_SIZE >= currentResult.total} onClick={() => setOffset(offset + PAGE_SIZE)} className="rounded-lg border bg-white/80 px-3 py-2 text-sm disabled:opacity-40">Next</button>
+        </nav>
+      </div>
+    </section>
+  )
+}
+
+export function ClientProjectsPage() { return <ProjectList role="CLIENT" /> }
+
+export function WorkspaceOverview({ role }: { role: AuthRole }) {
+  const { user, refreshSession } = useAuth()
+  const [result, setResult] = useState<ProjectListResponse | null>(null)
+  const [reloadTick, setReloadTick] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const identity = `${role}:${user?.id ?? ''}`
+  const [loadedIdentity, setLoadedIdentity] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    setResult(null)
+    listClarificationSessions({ offset: 0, limit: 100 }).then((page) => {
+      if (active) {
+        setResult(page)
+        setLoadedIdentity(identity)
+      }
+    }).catch((cause) => {
+      if (!active) return
+      if (cause instanceof ApiRequestError && cause.status === 401) {
+        void refreshSession()
+        return
+      }
+      setError(cause instanceof Error ? cause.message : 'Workspace overview could not be loaded.')
+      setLoadedIdentity(identity)
+    }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [identity, reloadTick, refreshSession])
+
+  const page = loadedIdentity === identity ? result : null
+  const projects = page?.items ?? []
+  const answered = projects.reduce((sum, project) => sum + project.progress.answered_questions, 0)
+  const questions = projects.reduce((sum, project) => sum + project.progress.total_questions, 0)
+  const briefs = projects.filter((project) => project.has_brief).length
+  const completed = projects.filter((project) => project.status === 'complete').length
+  const activeCount = Math.max(0, (page?.total ?? 0) - completed)
+  const pendingDecisions = Math.max(0, questions - answered)
+  const isPartial = (page?.total ?? 0) > projects.length
+  const now = new Date()
+  const metrics: KpiCardProps[] = [
+    {
+      label: role === 'ADMIN' ? 'Total Projects' : role === 'CLIENT' ? 'My Projects' : 'Assigned Projects',
+      value: page?.total ?? '—',
+      numericValue: page ? page.total : undefined,
+      description: 'Projects accessible in your workspace',
+      footnote: 'Visible to your account',
+      tone: 'brand',
+      icon: FolderKanban,
+    },
+    {
+      label: 'Active Projects',
+      value: page && !isPartial ? activeCount : '—',
+      numericValue: page && !isPartial ? activeCount : undefined,
+      description: 'Ongoing clarification and brief work',
+      footnote: isPartial ? `Latest ${projects.length} only` : 'In progress',
+      tone: 'warning',
+      icon: Activity,
+    },
+    {
+      label: 'Clarifications Complete',
+      value: page && !isPartial ? completed : '—',
+      numericValue: page && !isPartial ? completed : undefined,
+      description: 'Sessions ready for final brief review',
+      footnote: isPartial ? `Latest ${projects.length} only` : 'All current questions answered',
+      tone: 'brand',
+      icon: CheckCircle2,
+    },
+    {
+      label: 'Briefs Available',
+      value: page ? briefs : '—',
+      numericValue: page ? briefs : undefined,
+      description: 'Structured project briefs generated',
+      footnote: isPartial ? `Recent ${projects.length} shown` : 'Generated project briefs',
+      tone: 'brand',
+      icon: FileCheck2,
+    },
+    {
+      label: 'Clarifications Answered',
+      value: page ? answered : '—',
+      numericValue: page ? answered : undefined,
+      valueSuffix: page ? `/ ${questions}` : undefined,
+      description: 'Client answers recorded on sessions',
+      footnote: isPartial ? `Recent ${projects.length} shown` : 'Across visible projects',
+      tone: 'brand',
+      icon: MessageSquareCheck,
+    },
+    {
+      label: 'Waiting for Decisions',
+      value: page ? pendingDecisions : '—',
+      numericValue: page ? pendingDecisions : undefined,
+      description: 'Questions awaiting client confirmation',
+      footnote: isPartial ? `Recent ${projects.length} shown` : 'Unanswered clarification questions',
+      tone: 'warning',
+      icon: Hourglass,
+    },
+  ]
+  const subtitle = role === 'CLIENT'
+    ? 'Your projects, briefs, and client decisions in one place.'
+    : role === 'FREELANCER'
+      ? 'Review your assigned projects and the work waiting for you.'
+      : 'A live view of platform projects and activity.'
+
+  return (
+    <div className="flex w-full flex-col gap-5">
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: EASE_OUT }}
+        className="relative flex min-h-[132px] flex-col justify-center overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-r from-[#094e3a] via-[#0b5d45] to-[#117254] px-6 py-6 text-primary-foreground shadow-[0_14px_34px_rgba(11,93,69,0.2)] md:px-8 md:py-7"
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full border border-white/10" />
+        <motion.div
+          animate={{ scale: [1, 1.04, 1], opacity: [0.1, 0.18, 0.1] }}
+          transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -right-8 top-10 size-56 rounded-full border border-white/15"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary-foreground/80">{role === 'ADMIN' ? 'Platform overview' : 'Operations overview'}<span className="size-1.5 animate-pulse rounded-full bg-chart-4" aria-hidden="true" /></p>
+            <h1 className="mt-2 text-balance text-2xl font-bold tracking-tight md:text-[32px]">{dashboardGreeting(now)}, {user?.full_name?.split(' ')[0] ?? 'there'}</h1>
+            <p className="mt-1.5 text-pretty text-sm text-white/85">{subtitle}</p>
+          </div>
+          <motion.button type="button" onClick={() => setReloadTick((tick) => tick + 1)} disabled={loading} whileHover={{ y: -1, scale: 1.02 }} whileTap={{ scale: 0.96 }} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/60 bg-white/90 px-4 py-2 text-xs font-semibold text-primary shadow-sm transition hover:bg-white disabled:opacity-60">
+            <motion.span
+              key={reloadTick}
+              initial={{ rotate: 0 }}
+              animate={{ rotate: reloadTick > 0 ? 360 : 0 }}
+              transition={{ duration: 0.5, ease: EASE_OUT }}
+            >
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+            </motion.span>
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </motion.button>
+        </div>
+      </motion.section>
+
+      {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><p>{error}</p><button type="button" className="mt-2 font-semibold underline" onClick={() => setReloadTick((tick) => tick + 1)}>Try again</button></div>}
+
+      <AnimatePresence mode="wait">
+        {loading && !page ? (
+          <motion.section key="overview-skeleton" initial={{ opacity: 0.5 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} aria-label="Loading workspace metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }, (_, index) => <SkeletonGlassCard key={`metric-skeleton-${index}`} className="min-h-[142px]" />)}
+          </motion.section>
+        ) : (
+          <motion.section key="overview-metrics" aria-label="Workspace metrics" variants={staggerContainer} initial="hidden" animate="visible" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {metrics.map((metric) => (
+              <KpiCard key={metric.label} {...metric} />
+            ))}
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.12, ease: EASE_OUT }}
+        className="glass-panel rounded-2xl border p-5 md:p-6"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="text-lg font-semibold">Recent Projects</h2><p className="mt-1 text-sm text-muted-foreground">{isPartial ? `Showing the latest ${projects.length} projects available to your account.` : 'Projects loaded from your authenticated workspace.'}</p></div>
+          <div className="flex flex-wrap gap-2">
+            {role === 'CLIENT' && <Link href="/dashboard/new" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create Project</Link>}
+            {role === 'ADMIN' && <Link href="/dashboard/admin#project-review" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Review Projects</Link>}
+            {role === 'FREELANCER' && <Link href="/dashboard/assigned" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">View All</Link>}
+            {role === 'CLIENT' && <Link href="/dashboard/projects" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">View All</Link>}
+          </div>
+        </div>
+        {loading && !page ? <div role="status" aria-label="Loading projects" className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 3 }, (_, index) => <SkeletonGlassCard key={`project-skeleton-${index}`} className="min-h-[150px]" />)}</div>
+          : projects.length ? <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{projects.slice(0, 6).map((project) => (
+            <motion.article key={project.session_id} variants={staggerItem} whileHover={{ y: -2, transition: { duration: 0.18, ease: EASE_OUT } }} className="glass-panel rounded-xl border p-4">
+              <div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">Updated {new Date(project.updated_at).toLocaleDateString()}</span><span className="rounded-full bg-secondary px-2 py-1 text-[11px] font-semibold capitalize text-primary">{project.status.replace('_', ' ')}</span></div>
+              <h3 className="mt-3 line-clamp-2 text-sm font-semibold">{project.original_request}</h3>
+              <p className="mt-2 text-xs text-muted-foreground">{project.progress.answered_questions} of {project.progress.total_questions} clarifications answered{project.has_brief ? ' · Brief available' : ''}</p>
+              <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`} className="mt-3 inline-flex text-sm font-semibold text-primary underline">Open project</Link>
+            </motion.article>
+          ))}</motion.div>
+            : <div className="mt-4 rounded-xl border border-dashed bg-white/50 p-8 text-center"><h3 className="font-semibold">{role === 'CLIENT' ? 'No projects yet' : role === 'FREELANCER' ? 'No projects assigned yet' : 'No projects to review yet'}</h3><p className="mt-2 text-sm text-muted-foreground">{role === 'CLIENT' ? 'Create a project to start building your evidence-backed brief.' : role === 'FREELANCER' ? 'Projects will appear here after a client or administrator assigns them to you.' : 'Projects will appear here as users create them.'}</p>{role === 'CLIENT' && <Link href="/dashboard/new" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create Project</Link>}</div>}
+      </motion.section>
+    </div>
+  )
+}
+
+export function ClientHomePage() {
+  return (
+    <section className="flex flex-col gap-5">
+      <header className="glass-panel rounded-2xl border p-6 md:p-8">
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Client workspace</p>
+        <h1 className="mt-2 text-2xl font-bold">Your projects, briefs, and decisions</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Create a project brief or continue a project you own. Projects are loaded from the server and scoped to your account.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href="/dashboard/new" className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Create Project</Link>
+          <Link href="/dashboard/projects" className="rounded-lg border bg-white/80 px-4 py-2.5 text-sm font-semibold">My Projects</Link>
+          <Link href="/dashboard/briefs" className="rounded-lg border bg-white/80 px-4 py-2.5 text-sm font-semibold">Project Briefs</Link>
+        </div>
+      </header>
+      <ProjectList role="CLIENT" />
+    </section>
+  )
+}
+
+export function ProjectLookupPage({ role }: { role: Extract<AuthRole, 'FREELANCER' | 'ADMIN'> }) {
+  return <ProjectList role={role} />
+}
+
+export function AccessDeniedPage({ role }: { role: AuthRole }) {
+  return <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center px-6 text-center"><h1 className="text-2xl font-bold">Access denied</h1><p className="mt-3 text-sm text-muted-foreground">This page is not available for your {role.toLowerCase()} account.</p><Link href="/dashboard" className="mt-5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Go to your dashboard</Link></main>
+}

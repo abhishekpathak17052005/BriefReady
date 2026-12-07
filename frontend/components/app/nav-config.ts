@@ -7,8 +7,11 @@ import {
   MessageSquareText,
   PlusSquare,
   Settings,
+  Users,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
+import type { AuthRole } from '@/lib/auth-api'
 
 export type CountKey = 'all' | 'pending' | 'clarifications' | 'approved'
 
@@ -34,6 +37,24 @@ export const ACCOUNT_NAV: NavItem[] = [
   { href: '/dashboard/help', label: 'Help & Support', icon: HelpCircle },
 ]
 
+export const ROLE_NAV: Record<AuthRole, NavItem[]> = {
+  CLIENT: [
+    { href: '/dashboard', label: 'Overview', icon: LayoutGrid },
+    { href: '/dashboard/projects', label: 'My Projects', icon: FolderKanban },
+    { href: '/dashboard/new', label: 'Create Project', icon: PlusSquare },
+    { href: '/dashboard/briefs', label: 'Project Briefs', icon: ClipboardCheck },
+  ],
+  FREELANCER: [
+    { href: '/dashboard', label: 'Overview', icon: LayoutGrid },
+    { href: '/dashboard/assigned', label: 'Assigned Projects', icon: FolderKanban },
+  ],
+  ADMIN: [
+    { href: '/dashboard', label: 'Platform Overview', icon: LayoutGrid },
+    { href: '/dashboard/admin#users', label: 'User Overview', icon: Users },
+    { href: '/dashboard/admin#project-review', label: 'Project & Legacy Review', icon: ShieldCheck },
+  ],
+}
+
 export const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Overview',
   '/dashboard/new': 'Create a New Project Brief',
@@ -43,4 +64,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/dashboard/approved': 'Approved Briefs',
   '/dashboard/settings': 'Settings',
   '/dashboard/help': 'Help & Support',
+  '/dashboard/projects': 'My Projects',
+  '/dashboard/assigned': 'Assigned Projects',
+  '/dashboard/admin': 'Platform Administration',
 }

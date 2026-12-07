@@ -7,7 +7,8 @@ import { PanelLeftClose, X } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/brand/logo'
 import { openClarifications, useAppState } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { ACCOUNT_NAV, MAIN_NAV, type CountKey, type NavItem } from './nav-config'
+import { ACCOUNT_NAV, ROLE_NAV, type CountKey, type NavItem } from './nav-config'
+import { useAuth } from '@/components/auth/auth-provider'
 
 export function initials(name: string) {
   return name
@@ -37,12 +38,16 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
   const { profile } = useAppState()
+  const { user } = useAuth()
   const counts = useCounts()
   const pathname = useLocation().pathname
-  const isClient = profile.role === 'client'
+  const role = user?.role ?? 'CLIENT'
+  const isClient = role === 'CLIENT'
+  const navigation = ROLE_NAV[role]
 
   const renderItem = (item: NavItem) => {
-    const active = item.href === '/dashboard' ? pathname === item.href : pathname.startsWith(item.href)
+    const route = item.href.split('#', 1)[0]
+    const active = route === '/dashboard' ? pathname === route : pathname.startsWith(route)
     const Icon = item.icon
     const label = !isClient && item.freelancerLabel ? item.freelancerLabel : item.label
     return (
@@ -121,9 +126,9 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
 
         <nav className="flex-1 overflow-y-auto px-3 py-3.5" aria-label="Main">
           <p className={cn('mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
-            {isClient ? 'Client menu' : 'Freelancer menu'}
+            {role === 'ADMIN' ? 'Admin menu' : isClient ? 'Client menu' : 'Freelancer menu'}
           </p>
-          <ul className="flex flex-col gap-1">{MAIN_NAV.map(renderItem)}</ul>
+          <ul className="flex flex-col gap-1">{navigation.map(renderItem)}</ul>
           <p className={cn('mb-1.5 mt-5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
             Account
           </p>
@@ -132,22 +137,24 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
 
         <div className="border-t border-sidebar-border p-2">
           <div className={cn('rounded-lg border border-border bg-muted/60 p-2.5', collapsed && 'lg:hidden')}>
-            <p className="text-[11px] font-semibold text-primary">{isClient ? 'Client View Active' : 'Freelancer View Active'}</p>
+            <p className="text-[11px] font-semibold text-primary">
+              {role === 'ADMIN' ? 'Admin View Active' : isClient ? 'Client View Active' : 'Freelancer View Active'}
+            </p>
             <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
-              {isClient
-                ? 'Define scope, answer clarifications, and approve briefs.'
-                : 'Audit requests, inspect source quotes, and copy clarification questions.'}
+              {role === 'ADMIN'
+                ? 'Inspect all projects, legacy records, and authorization state.'
+                : isClient
+                  ? 'Define scope, assign freelancers, and manage briefs.'
+                  : 'Review assigned projects, feasibility reports, and PRDs.'}
             </p>
           </div>
           <div className={cn('mt-2 flex items-center gap-2 px-0.5', collapsed && 'lg:justify-center')}>
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground">
-              {initials(profile.name)}
+              {initials(user?.full_name || profile.name)}
             </span>
             <span className={cn('min-w-0', collapsed && 'lg:sr-only')}>
-              <span className="block truncate text-[11px] font-semibold">{profile.name}</span>
-              <span className="block truncate text-[10px] text-muted-foreground">
-                {isClient ? 'Client / Project Owner' : 'Freelancer / Builder'}
-              </span>
+              <span className="block truncate text-[11px] font-semibold">{user?.full_name || profile.name}</span>
+              <span className="block truncate text-[10px] text-muted-foreground">{role === 'ADMIN' ? 'Platform Administrator' : isClient ? 'Client / Project Owner' : 'Freelancer / Builder'}</span>
             </span>
           </div>
         </div>

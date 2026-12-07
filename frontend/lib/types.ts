@@ -1,4 +1,4 @@
-export type Role = 'client' | 'freelancer'
+export type Role = 'CLIENT' | 'FREELANCER' | 'ADMIN'
 
 export type RequirementStatus = 'confirmed' | 'unclear' | 'missing'
 
@@ -45,11 +45,4 @@ export interface Profile {
   name: string
   role: Role
   email?: string
-}
-
-export interface DemoAccount {
-  name: string
-  email: string
-  password: string
-  role: Role
 }

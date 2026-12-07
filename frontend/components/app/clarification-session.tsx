@@ -1,30 +1,166 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, Loader2, MessageCircle, Quote, Save } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, Loader2, MessageCircle, Quote, Sparkles, X } from 'lucide-react'
 import {
+  explainClarificationTerm,
   generateClarificationBrief,
+  getClarificationBrief,
   getClarificationSession,
+  getSessionFeasibility,
   rememberClarificationSession,
   submitClarificationAnswer,
-  updateClarificationBrief,
-  type ClarificationBriefEdits,
   type ClarificationGeneratedBrief,
   type ClarificationQuestion,
   type ClarificationSession,
+  type FeasibilityReport,
+  type PlainLanguageExplanation,
   type RequirementStatus,
 } from '@/lib/clarification-api'
 import { Link } from '@/components/navigation/link'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
+import { safeFeasibilityErrorMessage } from '@/lib/feasibility'
+import { FeasibilityDashboard } from '@/components/app/feasibility-dashboard'
+import { FreelancerAssignmentPanel } from '@/components/app/freelancer-assignment-panel'
+import { PrdBriefEditor } from '@/components/app/prd-brief-editor'
+import { useAuth } from '@/components/auth/auth-provider'
 
 const STATUS_GROUPS: { status: RequirementStatus; label: string; hint: string }[] = [
   { status: 'confirmed', label: 'Confirmed', hint: 'Supported by the original request or a client answer' },
   { status: 'unclear', label: 'Unclear', hint: 'Mentioned, but still needs a decision' },
   { status: 'missing', label: 'Missing', hint: 'Not specified yet' },
 ]
+
+function ExplainButton({
+  sessionId,
+  term,
+  questionId,
+  requirementId,
+}: {
+  sessionId: string
+  term: string
+  questionId?: string
+  requirementId?: string
+}) {
+  const panelId = useId()
+  const triggerRef = useRef<HTMLSpanElement | null>(null)
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [explanation, setExplanation] = useState<PlainLanguageExplanation | null>(null)
+  const [offsetX, setOffsetX] = useState(0)
+  const [openAbove, setOpenAbove] = useState(false)
+
+  useLayoutEffect(() => {
+    if (!open) return
+    function updatePlacement() {
+      const trigger = triggerRef.current
+      if (!trigger) return
+      const rect = trigger.getBoundingClientRect()
+      const panelWidth = Math.min(340, window.innerWidth - 32)
+      const desiredLeft = Math.max(16, Math.min(rect.left, window.innerWidth - panelWidth - 16))
+      setOffsetX(desiredLeft - rect.left)
+      setOpenAbove(window.innerHeight - rect.bottom < 260 && rect.top > 280)
+    }
+    updatePlacement()
+    window.addEventListener('resize', updatePlacement)
+    window.addEventListener('scroll', updatePlacement, true)
+    return () => {
+      window.removeEventListener('resize', updatePlacement)
+      window.removeEventListener('scroll', updatePlacement, true)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    function onPointerDown(event: MouseEvent) {
+      if (triggerRef.current && !triggerRef.current.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    document.addEventListener('mousedown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [open])
+
+  async function loadExplanation() {
+    setOpen(true)
+    if (loading || explanation) return
+    setLoading(true)
+    setError('')
+    try {
+      setExplanation(await explainClarificationTerm(sessionId, term, { questionId, requirementId }))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'An explanation could not be loaded.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <span ref={triggerRef} className="relative inline-flex shrink-0 align-middle">
+      <button
+        type="button"
+        aria-label={`Explain in plain language: ${term}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-haspopup="dialog"
+        onClick={() => open ? setOpen(false) : void loadExplanation()}
+        className="inline-flex size-7 items-center justify-center rounded-full text-primary/75 transition hover:bg-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <Sparkles className="size-3.5" aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          id={panelId}
+          role="dialog"
+          aria-label="Plain-language explanation"
+          style={{ left: `${offsetX}px` }}
+          className={cn(
+            'absolute z-50 w-[min(21.25rem,calc(100vw-2rem))] rounded-2xl border border-border/90 bg-card/98 p-4 text-left text-sm leading-relaxed break-words shadow-2xl backdrop-blur-md',
+            openAbove ? 'bottom-full mb-2' : 'top-full mt-2',
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-semibold">A simpler explanation</h3>
+            <button
+              type="button"
+              aria-label="Close explanation"
+              onClick={() => setOpen(false)}
+              className="-mr-1 -mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            ><X className="size-4" aria-hidden="true" /></button>
+          </div>
+          {loading ? (
+            <p role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Preparing an explanation...
+            </p>
+          ) : error ? (
+            <div className="mt-3" role="alert">
+              <p className="text-destructive">{error}</p>
+              <button type="button" onClick={() => void loadExplanation()} className="mt-2 font-semibold text-primary underline underline-offset-2">Try again</button>
+            </div>
+          ) : explanation ? (
+            <div className="mt-3 space-y-3">
+              <p>{explanation.meaning}</p>
+              <p><span className="font-semibold">Example: </span>{explanation.example}</p>
+              {explanation.why_it_matters && <p><span className="font-semibold">Why we ask: </span>{explanation.why_it_matters}</p>}
+              <p className="border-t pt-2 text-xs text-muted-foreground">For understanding only. This explanation does not change your requirements or decisions.</p>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </span>
+  )
+}
 
 function RequirementReview({ session }: { session: ClarificationSession }) {
   const activeRequirements = session.requirements.filter((item) => item.active)
@@ -48,7 +184,10 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                 {items.map((item) => (
                   <li key={item.id} className="rounded-xl border bg-white/70 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="font-medium">{item.requirement}</p>
+                      <div className="flex min-w-0 items-start gap-1">
+                        <p className="font-medium">{item.requirement}</p>
+                        <ExplainButton key={item.id} sessionId={session.session_id} term={item.requirement} requirementId={item.id} />
+                      </div>
                       <span className={cn(
                         'rounded-full px-2.5 py-1 text-xs font-semibold capitalize',
                         item.status === 'confirmed' && 'bg-secondary text-primary',
@@ -80,142 +219,9 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
   )
 }
 
-function DraftBriefEditor({
-  sessionId,
-  initialBrief,
-  onSaved,
-}: {
-  sessionId: string
-  initialBrief: ClarificationGeneratedBrief
-  onSaved: (brief: ClarificationGeneratedBrief) => void
-}) {
-  const [brief, setBrief] = useState(initialBrief)
-  const [deliverablesText, setDeliverablesText] = useState(initialBrief.deliverables.join('\n'))
-  const [criteriaText, setCriteriaText] = useState(initialBrief.brief.acceptance_criteria.join('\n'))
-  const [outOfScopeText, setOutOfScopeText] = useState(initialBrief.out_of_scope.join('\n'))
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [saved, setSaved] = useState(true)
-
-  useEffect(() => {
-    setBrief(initialBrief)
-    setDeliverablesText(initialBrief.deliverables.join('\n'))
-    setCriteriaText(initialBrief.brief.acceptance_criteria.join('\n'))
-    setOutOfScopeText(initialBrief.out_of_scope.join('\n'))
-    setSaved(true)
-  }, [initialBrief.updated_at])
-
-  function updateNarrative(key: 'title' | 'overview' | 'scope', value: string) {
-    setBrief((current) => ({ ...current, brief: { ...current.brief, [key]: value } }))
-    setSaved(false)
-  }
-
-  async function save() {
-    if (saving) return
-    const lines = (value: string) => value.split('\n').map((item) => item.trim()).filter(Boolean)
-    const changes: ClarificationBriefEdits = {
-      title: brief.brief.title,
-      overview: brief.brief.overview,
-      scope: brief.brief.scope,
-      deliverables: lines(deliverablesText),
-      acceptance_criteria: lines(criteriaText),
-      out_of_scope: lines(outOfScopeText),
-    }
-    setSaving(true)
-    setError('')
-    try {
-      const updated = await updateClarificationBrief(sessionId, changes)
-      setBrief(updated)
-      onSaved(updated)
-      setSaved(true)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The draft could not be saved. Please try again.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const fieldClass = 'w-full rounded-xl border bg-white/80 p-3 text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring'
-  const listClass = 'w-full rounded-xl border bg-white/80 p-3 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
-  return (
-    <section className="glass-panel flex flex-col gap-4 rounded-2xl border p-4 md:p-6" aria-labelledby="generated-brief-heading">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-warning-foreground">Draft · Awaiting client review</p>
-          <h2 id="generated-brief-heading" className="mt-1 text-lg font-semibold">Project brief</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Brief ID: {brief.brief_id}</p>
-        </div>
-        <button type="button" disabled={saving || saved} onClick={() => void save()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-          {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
-          {saving ? 'Saving...' : saved ? 'Saved' : 'Save edits'}
-        </button>
-      </header>
-      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-      <div>
-        <label htmlFor="draft-title" className="mb-1.5 block text-xs font-semibold">Project title</label>
-        <input id="draft-title" maxLength={200} value={brief.brief.title} onChange={(event) => updateNarrative('title', event.target.value)} className={fieldClass} />
-      </div>
-      <div>
-        <label htmlFor="draft-overview" className="mb-1.5 block text-xs font-semibold">Overview</label>
-        <textarea id="draft-overview" maxLength={3000} rows={3} value={brief.brief.overview} onChange={(event) => updateNarrative('overview', event.target.value)} className={fieldClass} />
-      </div>
-      <div>
-        <label htmlFor="draft-scope" className="mb-1.5 block text-xs font-semibold">Scope of work</label>
-        <textarea id="draft-scope" maxLength={8000} rows={5} value={brief.brief.scope} onChange={(event) => updateNarrative('scope', event.target.value)} className={fieldClass} />
-      </div>
-      <div>
-        <label htmlFor="draft-deliverables" className="mb-1.5 block text-xs font-semibold">Deliverables <span className="font-normal text-muted-foreground">(one per line)</span></label>
-        <textarea id="draft-deliverables" rows={4} value={deliverablesText} onChange={(event) => { setDeliverablesText(event.target.value); setSaved(false) }} className={listClass} />
-      </div>
-      <div>
-        <label htmlFor="draft-criteria" className="mb-1.5 block text-xs font-semibold">Acceptance criteria <span className="font-normal text-muted-foreground">(one per line)</span></label>
-        <textarea id="draft-criteria" rows={4} value={criteriaText} onChange={(event) => { setCriteriaText(event.target.value); setSaved(false) }} className={listClass} />
-      </div>
-      <div>
-        <label htmlFor="draft-out-of-scope" className="mb-1.5 block text-xs font-semibold">Explicitly out of scope <span className="font-normal text-muted-foreground">(one per line)</span></label>
-        <textarea id="draft-out-of-scope" rows={3} value={outOfScopeText} onChange={(event) => { setOutOfScopeText(event.target.value); setSaved(false) }} className={listClass} />
-      </div>
-      <section className="rounded-xl border bg-white/60 p-4">
-        <h3 className="text-sm font-semibold">Unresolved decisions and missing information</h3>
-        {brief.unresolved_decisions.length ? (
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-            {brief.unresolved_decisions.map((item) => (
-              <li key={item.requirement_id}>
-                <span className="font-medium">{item.description}</span>
-                <span className="text-muted-foreground"> — {item.status}{item.skipped ? ', skipped and unresolved' : ': ' + item.reason}</span>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="mt-2 text-sm text-muted-foreground">No unresolved decisions.</p>}
-      </section>
-      <section className="rounded-xl border bg-white/60 p-4">
-        <h3 className="text-sm font-semibold">Technical suggestions</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {brief.technical_suggestions.length ? brief.technical_suggestions.join(' · ') : 'No technology choices have been suggested or approved.'}
-        </p>
-      </section>
-      <section className="rounded-xl border bg-white/60 p-4">
-        <h3 className="text-sm font-semibold">Original client request</h3>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{brief.original_request}</p>
-      </section>
-      <section className="rounded-xl border bg-white/60 p-4">
-        <h3 className="text-sm font-semibold">Requirements and evidence</h3>
-        <ul className="mt-2 flex flex-col gap-3">
-          {brief.requirements.map((item) => (
-            <li key={item.id} className="border-t pt-3 first:border-0 first:pt-0">
-              <p className="text-sm font-medium">{item.requirement} <span className="text-xs font-normal capitalize text-muted-foreground">· {item.status}</span></p>
-              {item.source_quote && <blockquote className="mt-1 text-xs text-primary">Original request quote: “{item.source_quote}”</blockquote>}
-              {item.client_answer && <p className="mt-1 text-xs text-foreground">Client answer: {item.client_answer}</p>}
-            </li>
-          ))}
-        </ul>
-      </section>
-    </section>
-  )
-}
-
 export function ClarificationSessionPage() {
+  const { user } = useAuth()
+  const canAnswerClarifications = user?.role === 'CLIENT' || user?.role === 'ADMIN'
   const { sessionId = '' } = useParams()
   const navigate = useNavigate()
   const [session, setSession] = useState<ClarificationSession | null>(null)
@@ -225,19 +231,64 @@ export function ClarificationSessionPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [briefError, setBriefError] = useState('')
   const [generatingBrief, setGeneratingBrief] = useState(false)
   const [generatedBrief, setGeneratedBrief] = useState<ClarificationGeneratedBrief | null>(null)
+  const [feasibilityReport, setFeasibilityReport] = useState<FeasibilityReport | null>(null)
+  const [feasibilityLoading, setFeasibilityLoading] = useState(false)
+  const [feasibilityError, setFeasibilityError] = useState('')
+  const briefSectionRef = useRef<HTMLDivElement | null>(null)
+
+  async function refreshFeasibility(targetSessionId: string) {
+    setFeasibilityLoading(true)
+    setFeasibilityError('')
+    try {
+      const latest = await getSessionFeasibility(targetSessionId)
+      setFeasibilityReport(latest)
+    } catch (cause) {
+      setFeasibilityError(
+        safeFeasibilityErrorMessage(cause, 'Saved feasibility report could not be loaded.'),
+      )
+    } finally {
+      setFeasibilityLoading(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
     setLoading(true)
     setError('')
+    setBriefError('')
+    setFeasibilityError('')
+    setSession(null)
+    setGeneratedBrief(null)
+    setFeasibilityReport(null)
+    setSelectedQuestionId('')
     getClarificationSession(sessionId)
-      .then((result) => {
+      .then(async (result) => {
         if (!active) return
         setSession(result)
         rememberClarificationSession(result)
         setSelectedQuestionId(result.current_question?.id ?? result.questions.find((item) => item.active)?.id ?? '')
+        setFeasibilityLoading(true)
+        const [briefResult, feasibilityResult] = await Promise.allSettled([
+          result.generated_brief_id ? getClarificationBrief(result.session_id) : Promise.resolve(null),
+          getSessionFeasibility(result.session_id),
+        ])
+        if (!active) return
+        if (briefResult.status === 'fulfilled' && briefResult.value) {
+          setGeneratedBrief(briefResult.value)
+        } else if (briefResult.status === 'rejected') {
+          setBriefError(briefResult.reason instanceof Error ? briefResult.reason.message : 'The project brief could not be loaded.')
+        }
+        if (feasibilityResult.status === 'fulfilled') {
+          setFeasibilityReport(feasibilityResult.value)
+        } else {
+          setFeasibilityError(
+            safeFeasibilityErrorMessage(feasibilityResult.reason, 'Saved feasibility report could not be loaded.'),
+          )
+        }
+        setFeasibilityLoading(false)
       })
       .catch((cause) => {
         if (active) setError(cause instanceof Error ? cause.message : 'This session could not be loaded.')
@@ -274,11 +325,14 @@ export function ClarificationSessionPage() {
     if (!skipped && !(answer ?? '').trim()) return
     setSaving(true)
     setError('')
+    setBriefError('')
     try {
       const updated = await submitClarificationAnswer(session.session_id, question.id, answer, skipped)
       setSession(updated)
+      setGeneratedBrief(null)
       rememberClarificationSession(updated)
       setSelectedQuestionId(updated.current_question?.id ?? question.id)
+      void refreshFeasibility(updated.session_id)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Your response could not be saved. Please try again.')
     } finally {
@@ -289,11 +343,18 @@ export function ClarificationSessionPage() {
   async function generateBrief() {
     if (!session || generatingBrief) return
     setGeneratingBrief(true)
-    setError('')
+    setBriefError('')
     try {
-      setGeneratedBrief(await generateClarificationBrief(session.session_id))
+      const brief = await generateClarificationBrief(session.session_id)
+      setGeneratedBrief(brief)
+      setSession((current) => current
+        ? { ...current, generated_brief_id: brief.brief_id }
+        : current)
+      window.requestAnimationFrame(() => {
+        briefSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The project brief could not be generated.')
+      setBriefError(cause instanceof Error ? cause.message : 'The project brief could not be generated.')
     } finally {
       setGeneratingBrief(false)
     }
@@ -302,6 +363,21 @@ export function ClarificationSessionPage() {
   function selectQuestion(next: ClarificationQuestion) {
     setSelectedQuestionId(next.id)
     setError('')
+  }
+
+  function jumpToQuestion(questionId: string) {
+    setSelectedQuestionId(questionId)
+    setError('')
+    window.requestAnimationFrame(() => {
+      document.getElementById('question-heading')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+  }
+
+  function handleBriefSaved(updatedBrief: ClarificationGeneratedBrief) {
+    setGeneratedBrief(updatedBrief)
+    if (session) {
+      void refreshFeasibility(session.session_id)
+    }
   }
 
   if (loading) {
@@ -340,8 +416,8 @@ export function ClarificationSessionPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/dashboard/new" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-3.5" aria-hidden="true" /> New project
+      <Link href={user?.role === 'CLIENT' ? '/dashboard/projects' : '/dashboard'} id="clarification-session" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-3.5" aria-hidden="true" /> {user?.role === 'CLIENT' ? 'My projects' : 'Back to projects'}
       </Link>
 
       <motion.header
@@ -379,15 +455,19 @@ export function ClarificationSessionPage() {
           </div>
 
           <div>
-            <h2 id="question-heading" className="text-lg font-semibold leading-snug text-balance md:text-xl">{question.question}</h2>
+            <div className="flex items-start gap-1">
+              <h2 id="question-heading" className="text-lg font-semibold leading-snug text-balance md:text-xl">{question.question}</h2>
+              <ExplainButton key={question.id} sessionId={session.session_id} term={question.question} questionId={question.id} />
+            </div>
             <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
               <MessageCircle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
               {question.why_needed}
             </p>
           </div>
 
-          <fieldset disabled={saving}>
-            <legend className="mb-2 text-xs font-semibold text-foreground/80">Choose an answer</legend>
+          <fieldset disabled={saving || !canAnswerClarifications}>
+            <legend className="mb-2 text-xs font-semibold text-foreground/80">Suggested answers — choose one or enter your own</legend>
+            <p className="mb-2 text-xs text-muted-foreground">{canAnswerClarifications ? 'These are suggestions only. A decision is recorded as confirmed only after you save your answer.' : 'Client answers are read-only for assigned freelancers.'}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {question.suggested_options.map((option) => {
                 const isOther = option.trim().toLowerCase() === 'other'
@@ -421,7 +501,7 @@ export function ClarificationSessionPage() {
                 onChange={(event) => setCustomAnswer(event.target.value)}
                 maxLength={4000}
                 rows={3}
-                disabled={saving}
+                disabled={saving || !canAnswerClarifications}
                 placeholder="Type a different answer..."
                 className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
@@ -440,7 +520,9 @@ export function ClarificationSessionPage() {
               >
                 <ArrowLeft className="size-4" aria-hidden="true" /> Previous
               </button>
-              {question.required ? (
+              {!canAnswerClarifications ? (
+                <span className="px-2 text-xs text-muted-foreground">Only the project owner can submit clarification answers.</span>
+              ) : question.required ? (
                 <span className="px-2 text-xs text-muted-foreground">Please answer this required question.</span>
               ) : (
                 <button
@@ -508,11 +590,40 @@ export function ClarificationSessionPage() {
 
       <RequirementReview session={session} />
 
-      {session.progress.completion_status === 'complete' && (
+      {canAnswerClarifications ? (
+        <FreelancerAssignmentPanel sessionId={session.session_id} />
+      ) : (
+        <p className="rounded-xl border border-slate-200 bg-white/75 px-4 py-3 text-sm text-slate-600" role="status">
+          <strong>Read-only review mode:</strong> You are viewing an assigned project. Only the project owner or an administrator can edit clarification answers, manage assignments, assess feasibility, or edit the PRD.
+        </p>
+      )}
+
+      <FeasibilityDashboard
+        sessionId={session.session_id}
+        report={feasibilityReport}
+        loading={feasibilityLoading}
+        loadError={feasibilityError}
+        session={session}
+        readOnly={!canAnswerClarifications}
+        onReportChange={(nextReport) => {
+          setFeasibilityReport(nextReport)
+          setFeasibilityError('')
+        }}
+        onRetryLoad={() => void refreshFeasibility(session.session_id)}
+        onJumpToQuestion={jumpToQuestion}
+      />
+
+      {!generatedBrief && session.progress.completion_status !== 'complete' && (
+        <p className="rounded-lg border bg-white/60 p-3 text-sm text-muted-foreground">
+          No brief is available to print yet. Complete the clarification session and generate a draft first.
+        </p>
+      )}
+
+      {canAnswerClarifications && session.progress.completion_status === 'complete' && (
         <section className="glass-panel flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold">Ready for your project brief?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Generate an editable draft using the original request and your answers.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Generate an editable draft using the original request and your answers. Once saved, you can print it or save it as a PDF.</p>
           </div>
           <button
             type="button"
@@ -525,14 +636,26 @@ export function ClarificationSessionPage() {
           </button>
         </section>
       )}
+      {!canAnswerClarifications && !generatedBrief && session.progress.completion_status === 'complete' && (
+        <p className="rounded-lg border bg-white/60 p-3 text-sm text-muted-foreground">
+          No generated PRD has been published by the project owner yet.
+        </p>
+      )}
+      {briefError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{briefError}</p>}
       {error && session && !question && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       {generatedBrief && (
-        <DraftBriefEditor
-          key={generatedBrief.brief_id}
-          sessionId={session.session_id}
-          initialBrief={generatedBrief}
-          onSaved={setGeneratedBrief}
-        />
+        <div ref={briefSectionRef}>
+          <PrdBriefEditor
+            key={generatedBrief.brief_id}
+            sessionId={session.session_id}
+            initialBrief={generatedBrief}
+            session={session}
+            feasibilityReport={feasibilityReport}
+            readOnly={!canAnswerClarifications}
+            versionHistory={session.generated_brief_history}
+            onSaved={handleBriefSaved}
+          />
+        </div>
       )}
     </div>
   )

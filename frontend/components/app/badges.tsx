@@ -21,7 +21,7 @@ export function StatusBadge({ status }: { status: BriefStatus }) {
 }
 
 export function RoleBadge({ role }: { role: Role }) {
-  const client = role === 'client'
+  const client = role === 'CLIENT'
   const Icon = client ? UserCheck : Briefcase
   return (
     <span

@@ -1,20 +1,39 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import Home from './page'
 import DashboardLayout from './dashboard/layout'
-import Dashboard from './dashboard/page'
-import Approved from './dashboard/approved/page'
-import Briefs from './dashboard/briefs/page'
-import BriefDetail from './dashboard/briefs/[id]/page'
-import Clarifications from './dashboard/clarifications/page'
 import Help from './dashboard/help/page'
 import NewBrief from './dashboard/new/page'
 import ClarificationSession from './dashboard/clarification-sessions/[sessionId]/page'
-import Pending from './dashboard/pending/page'
+import ClarificationFeasibility from './dashboard/clarification-sessions/[sessionId]/feasibility/page'
 import Settings from './dashboard/settings/page'
 import SignInPage from './sign-in/page'
 import SignUpPage from './sign-up/page'
 import { EASE_OUT } from '@/components/motion/primitives'
+import { useAuth } from '@/components/auth/auth-provider'
+import type { AuthRole } from '@/lib/auth-api'
+import { AccessDeniedPage, ClientProjectsPage, ProjectLookupPage, WorkspaceOverview } from '@/components/app/access-pages'
+import { Link } from '@/components/navigation/link'
+import { roleCanAccessDashboardPath } from '@/lib/auth-navigation'
+
+function RoleGate({ allowed }: { allowed: AuthRole[] }) {
+  const { status, user, error } = useAuth()
+  const location = useLocation()
+  if (status === 'loading') return <div role="status" className="p-10 text-center">Loading your session…</div>
+  if (status === 'error') return <div role="alert" className="p-10 text-center">{error || 'Unable to load your session.'}</div>
+  if (status !== 'authenticated' || !user) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />
+  return allowed.includes(user.role) && roleCanAccessDashboardPath(user.role, location.pathname)
+    ? <Outlet />
+    : <AccessDeniedPage role={user.role} />
+}
+
+function DashboardHome() {
+  const { user } = useAuth()
+  if (user?.role === 'CLIENT' || user?.role === 'FREELANCER' || user?.role === 'ADMIN') {
+    return <WorkspaceOverview role={user.role} />
+  }
+  return <Navigate to="/sign-in" replace />
+}
 
 export default function AppRouter() {
   const location = useLocation()
@@ -62,16 +81,29 @@ export default function AppRouter() {
           }
         />
         <Route path="/dashboard" element={<DashboardLayout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="approved" element={<Approved />} />
-          <Route path="briefs" element={<Briefs />} />
-          <Route path="briefs/:id" element={<BriefDetail />} />
-          <Route path="clarifications" element={<Clarifications />} />
-          <Route path="help" element={<Help />} />
-          <Route path="new" element={<NewBrief />} />
-          <Route path="clarification-sessions/:sessionId" element={<ClarificationSession />} />
-          <Route path="pending" element={<Pending />} />
-          <Route path="settings" element={<Settings />} />
+          <Route index element={<DashboardHome />} />
+          <Route element={<RoleGate allowed={['CLIENT']} />}>
+            <Route path="projects" element={<ClientProjectsPage />} />
+            <Route path="approved" element={<ClientProjectsPage />} />
+            <Route path="briefs" element={<ClientProjectsPage />} />
+            <Route path="briefs/:id" element={<Navigate to="/dashboard/projects" replace />} />
+            <Route path="clarifications" element={<ClientProjectsPage />} />
+            <Route path="new" element={<NewBrief />} />
+            <Route path="pending" element={<ClientProjectsPage />} />
+          </Route>
+          <Route element={<RoleGate allowed={['FREELANCER']} />}>
+            <Route path="assigned" element={<ProjectLookupPage role="FREELANCER" />} />
+          </Route>
+          <Route element={<RoleGate allowed={['ADMIN']} />}>
+            <Route path="admin" element={<ProjectLookupPage role="ADMIN" />} />
+          </Route>
+          <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER', 'ADMIN']} />}>
+            <Route path="clarification-sessions/:sessionId" element={<ClarificationSession />} />
+            <Route path="clarification-sessions/:sessionId/feasibility" element={<ClarificationFeasibility />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="help" element={<Help />} />
+          </Route>
+          <Route path="*" element={<main className="mx-auto max-w-xl py-16 text-center"><h1 className="text-2xl font-bold">Page not found</h1><Link href="/dashboard" className="mt-4 inline-block text-primary underline">Return to dashboard</Link></main>} />
         </Route>
       </Routes>
     </AnimatePresence>

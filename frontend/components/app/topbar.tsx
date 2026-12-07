@@ -10,6 +10,7 @@ import type { Period } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PAGE_TITLES } from './nav-config'
 import { initials } from './sidebar'
+import { useAuth } from '@/components/auth/auth-provider'
 
 const PERIODS: { value: Period; label: string }[] = [
   { value: 'this-month', label: 'This month' },
@@ -42,6 +43,8 @@ interface TopbarProps {
 }
 
 export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
+  const auth = useAuth()
+  const role = auth.user?.role ?? 'CLIENT'
   const pathname = useLocation().pathname
   const { period, briefs, profile } = useAppState()
   const [menu, setMenu] = useState<'period' | 'notifications' | 'profile' | null>(null)
@@ -92,7 +95,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
       </nav>
 
       <div ref={ref} className="flex items-center gap-2 md:gap-3">
-        <div className="relative hidden md:block">
+        <div className={cn('relative hidden md:block', role !== 'CLIENT' && 'hidden')}>
           <button
             type="button"
             onClick={() => setMenu(menu === 'period' ? null : 'period')}
@@ -138,7 +141,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
 
         <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
 
-        <div className="relative">
+        {role === 'CLIENT' && <div className="relative">
           <button
             type="button"
             onClick={() => setMenu(menu === 'notifications' ? null : 'notifications')}
@@ -176,11 +179,11 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
+        </div>}
 
         <Link
           href="/sign-in"
-          onClick={() => actions.signOut()}
+          onClick={(event) => { event.preventDefault(); void auth.signOut() }}
           className="hidden items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted sm:flex"
         >
           <LogOut className="size-4" aria-hidden="true" />
@@ -197,11 +200,11 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
             className="flex items-center gap-3 rounded-lg p-1 hover:bg-muted"
           >
             <span className="flex size-10 items-center justify-center rounded-full bg-brand text-sm font-bold text-brand-foreground">
-              {initials(profile.name)}
+              {initials(auth.user?.full_name || profile.name)}
             </span>
             <span className="hidden text-left xl:block">
-              <span className="block text-sm font-semibold">{profile.name}</span>
-              <span className="mt-0.5 inline-block rounded border border-border bg-muted px-1.5 text-[10px] font-medium">Admin</span>
+              <span className="block text-sm font-semibold">{auth.user?.full_name || profile.name}</span>
+              <span className="mt-0.5 inline-block rounded border border-border bg-muted px-1.5 text-[10px] font-medium">{role === 'CLIENT' ? 'Client' : role === 'ADMIN' ? 'Admin' : 'Freelancer'}</span>
             </span>
             <ChevronDown className="hidden size-4 text-muted-foreground xl:block" aria-hidden="true" />
           </button>
@@ -227,8 +230,9 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
                 <li>
                   <Link
                     href="/sign-in"
-                    onClick={() => {
-                      actions.signOut()
+                    onClick={(event) => {
+                      event.preventDefault()
+                      void auth.signOut()
                       close()
                     }}
                     className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70"

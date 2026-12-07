@@ -1,8 +1,12 @@
 import type { Brief, Profile } from './types'
 
-export const DEFAULT_PROFILE: Profile = { name: 'Abhishek Pathak', role: 'client' }
+export const DEFAULT_PROFILE: Profile = { name: 'BriefReady User', role: 'CLIENT' }
 
 export const SAMPLE_REQUESTS = [
+  {
+    title: 'Clinic Demo Scenario (sample)',
+    text: 'I want to build a website for a small clinic where patients can view available doctors, check consultation timings, and request appointments. The clinic should be able to manage appointment requests. I want it to be affordable and completed quickly.',
+  },
   {
     title: 'E-Commerce Storefront',
     text: 'I want to build an e-commerce website where users can browse products, add them to a cart, and pay online with a card. Customers should be able to create an account. The design should look modern.',
@@ -25,7 +29,7 @@ export const SEED_BRIEFS: Brief[] = [
       'I want to build an e-commerce website where users can browse products, add them to a cart, and pay online. The design should look modern.',
     summary:
       'E-commerce Website with 2 confirmed requirements traced to the request. 2 open questions must be answered before kickoff.',
-    createdBy: 'client',
+    createdBy: 'CLIENT',
     createdAt: '2026-12-03T10:24:00.000Z',
     status: 'draft',
     requirements: [
@@ -50,7 +54,7 @@ export const SEED_BRIEFS: Brief[] = [
     description:
       'We need a B2B client onboarding portal where new clients upload compliance documents, track their onboarding progress, and receive email notifications at each step.',
     summary: 'B2B Client Onboarding Portal with 3 confirmed requirements. All clarifications answered and approved.',
-    createdBy: 'client',
+    createdBy: 'CLIENT',
     createdAt: '2026-11-29T15:02:00.000Z',
     status: 'approved',
     requirements: [
@@ -73,7 +77,7 @@ export const SEED_BRIEFS: Brief[] = [
     description:
       'Create a lightweight internal analytics dashboard for our support team that shows ticket volume, response times, and agent workload with filters by week.',
     summary: 'Support Operations Analytics Dashboard with 2 confirmed requirements. 1 open question remains.',
-    createdBy: 'freelancer',
+    createdBy: 'FREELANCER',
     createdAt: '2026-11-24T09:40:00.000Z',
     status: 'draft',
     requirements: [

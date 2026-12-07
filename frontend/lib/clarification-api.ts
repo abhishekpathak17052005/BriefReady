@@ -1,3 +1,5 @@
+import { csrfHeaders, refreshCsrfHeaders } from './auth-api'
+
 export type RequirementStatus = 'confirmed' | 'unclear' | 'missing'
 export type InformationSource = 'original_request' | 'client_answer' | 'none'
 
@@ -100,35 +102,323 @@ export type ClarificationBriefEdits = Pick<
   'title' | 'overview' | 'scope' | 'acceptance_criteria'
 > & Pick<ClarificationGeneratedBrief, 'deliverables' | 'out_of_scope'>
 
+export interface PlainLanguageExplanation {
+  meaning: string
+  example: string
+  why_it_matters: string
+}
+
+export type FeasibilityVerdict =
+  | 'feasible'
+  | 'feasible_with_risks'
+  | 'at_risk'
+  | 'infeasible'
+  | 'insufficient_information'
+
+export type DimensionStatus =
+  | 'feasible'
+  | 'risk_identified'
+  | 'infeasible'
+  | 'insufficient_information'
+
+export type RiskSeverity = 'low' | 'medium' | 'high' | 'critical'
+export type FeasibilityEvidenceSource = 'original_request' | 'client_answer' | 'brief_scope' | 'none'
+
+export interface FeasibilityEvidenceRef {
+  requirement_id: string | null
+  question_id: string | null
+  information_source: FeasibilityEvidenceSource
+  source_quote: string | null
+  answer_excerpt: string | null
+  verified: boolean
+}
+
+export interface TechnicalFeasibility {
+  status: DimensionStatus
+  complexity_level: 'low' | 'medium' | 'high' | 'very_high' | 'insufficient_information'
+  risk_severity: RiskSeverity | null
+  summary: string
+  technical_constraints: string[]
+  implementation_challenges: string[]
+  evidence_refs: FeasibilityEvidenceRef[]
+}
+
+export interface BudgetFeasibility {
+  status: DimensionStatus
+  budget_provided: boolean
+  stated_budget: string | null
+  vague_preference_noted: string | null
+  budget_evidence: FeasibilityEvidenceRef | null
+  summary: string
+  cost_drivers: string[]
+  risks: string[]
+}
+
+export interface TimelineFeasibility {
+  status: DimensionStatus
+  deadline_provided: boolean
+  stated_deadline: string | null
+  vague_preference_noted: string | null
+  deadline_evidence: FeasibilityEvidenceRef | null
+  summary: string
+  critical_path_risks: string[]
+}
+
+export interface DependencyItem {
+  name: string
+  category:
+    | 'external_api'
+    | 'third_party_service'
+    | 'hosting_infrastructure'
+    | 'data_compliance'
+    | 'integration'
+  necessity: 'required_by_scope' | 'conditional_on_unresolved_decision'
+  reason: string
+  evidence_refs: FeasibilityEvidenceRef[]
+}
+
+export interface DependencyAnalysis {
+  status: DimensionStatus
+  risk_severity: RiskSeverity | null
+  summary: string
+  dependencies: DependencyItem[]
+}
+
+export interface RequirementConflict {
+  id: string
+  conflict_type:
+    | 'contradictory_requirements'
+    | 'scope_vs_budget'
+    | 'scope_vs_timeline'
+    | 'incompatible_expectation'
+    | 'scope_vs_out_of_scope'
+  severity: RiskSeverity
+  description: string
+  plain_language_impact: string
+  related_requirement_ids: string[]
+  evidence_refs: FeasibilityEvidenceRef[]
+}
+
+export interface ConflictDetection {
+  status: DimensionStatus
+  summary: string
+  conflicts: RequirementConflict[]
+}
+
+export interface KnowledgeSourceRef {
+  doc_id: string
+  title: string
+  source: string
+  source_type: string | null
+}
+
+export interface AdvisoryRecommendation {
+  id: string
+  category:
+    | 'simpler_alternative'
+    | 'scope_reduction'
+    | 'phased_delivery'
+    | 'risk_mitigation'
+    | 'clarification_needed'
+    | 'scope_management'
+  title: string
+  recommendation: string
+  plain_language_risk_addressed: string
+  target_dimension:
+    | 'technical'
+    | 'budget'
+    | 'timeline'
+    | 'dependencies'
+    | 'conflicts'
+    | 'budget_and_timeline'
+  related_requirement_ids: string[]
+  source_references: KnowledgeSourceRef[]
+  origin: 'ai_recommendation'
+  approved_by_client: false
+}
+
+export interface FeasibilityReport {
+  overall_verdict: FeasibilityVerdict
+  verdict_summary: string
+  information_gaps: string[]
+  technical_feasibility: TechnicalFeasibility
+  budget_feasibility: BudgetFeasibility
+  timeline_feasibility: TimelineFeasibility
+  dependency_analysis: DependencyAnalysis
+  conflict_detection: ConflictDetection
+  recommendations: AdvisoryRecommendation[]
+  knowledge_retrieval_status?: string | null
+  knowledge_references_used?: KnowledgeSourceRef[]
+  disclaimer?: string
+  report_id: string
+  report_version: number
+  session_id: string
+  session_revision: number
+  generated_brief_id: string | null
+  stated_budget_override: string | null
+  stated_deadline_override: string | null
+  context_hash: string
+  is_stale: boolean
+  stale_reason: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface FeasibilityRequestPayload {
+  stated_budget?: string | null
+  stated_deadline?: string | null
+  force_refresh?: boolean
+}
+
 export interface RecentClarificationSession {
   sessionId: string
   projectDescription: string
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
+export interface ProjectListItem {
+  session_id: string
+  original_request: string
+  status: 'in_progress' | 'complete'
+  created_at: string
+  updated_at: string
+  revision: number
+  has_brief: boolean
+  progress: ClarificationSession['progress']
+}
+
+export interface ProjectListResponse {
+  items: ProjectListItem[]
+  total: number
+  offset: number
+  limit: number
+}
+
+export interface FreelancerOption {
+  id: string
+  full_name: string
+  active?: boolean
+}
+
+export interface FreelancerDirectoryResponse {
+  items: FreelancerOption[]
+  total: number
+  offset: number
+  limit: number
+}
+
+export interface ProjectAssignmentsResponse {
+  assigned_freelancers: Array<Required<FreelancerOption>>
+}
+
+export type AdminUserRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
+export type AdminUserStatus = 'ACTIVE' | 'INACTIVE'
+
+export interface AdminUserItem {
+  id: string
+  full_name: string
+  email: string
+  role: AdminUserRole
+  status: AdminUserStatus
+  created_at?: string | null
+  updated_at?: string | null
+  assigned_project_count: number
+  owned_project_count: number
+}
+
+export interface AdminUserDirectoryResponse {
+  items: AdminUserItem[]
+  total: number
+  offset: number
+  limit: number
+}
+
+export interface SecurityAuditEvent {
+  audit_id: string
+  event: string
+  actor_id: string
+  actor_role?: string | null
+  session_id?: string | null
+  target_user_id?: string | null
+  outcome?: string | null
+  reason?: string | null
+  details: Record<string, unknown>
+  timestamp: string
+}
+
+export interface SecurityAuditResponse {
+  items: SecurityAuditEvent[]
+  total: number
+  offset: number
+  limit: number
+}
+
+export class ApiRequestError extends Error {
+  status: number
+  code?: string
+  details?: unknown
+
+  constructor(message: string, status: number, code?: string, details?: unknown) {
+    super(message)
+    this.name = 'ApiRequestError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
+export const API_BASE_URL = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8001')
 const RECENT_SESSIONS_KEY = 'briefready:clarification-sessions:v1'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${API_BASE_URL}/api/v1${path}`, {
-      ...init,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
-    })
-  } catch {
-    throw new Error('Could not connect to BriefReady. Check that the backend is running and try again.')
+  const method = (init?.method ?? 'GET').toUpperCase()
+  const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method)
+
+  const send = async (forceCsrfRefresh: boolean): Promise<Response> => {
+    try {
+      const csrf = isMutation
+        ? await (forceCsrfRefresh ? refreshCsrfHeaders() : csrfHeaders())
+        : {}
+      return await fetch(`${API_BASE_URL}/api/v1${path}`, {
+        ...init,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...csrf, ...init?.headers },
+      })
+    } catch {
+      throw new Error('Could not connect to BriefReady. Check that the backend is running and try again.')
+    }
+  }
+
+  let response = await send(false)
+
+  if (!response.ok && response.status === 403 && isMutation) {
+    const cloned = response.clone()
+    const peekBody = await cloned.json().catch(() => ({}))
+    const peekDetail = String(peekBody?.error?.message ?? peekBody?.detail ?? '')
+    if (/csrf/i.test(peekDetail)) {
+      response = await send(true)
+    }
   }
 
   if (!response.ok) {
     let message = `Request failed (${response.status}). Please try again.`
+    let code: string | undefined
+    let details: unknown
     try {
       const body = await response.json()
-      message = body?.error?.message ?? body?.detail ?? message
-      if (typeof message !== 'string') message = `Request failed (${response.status}). Please try again.`
+      const detail = body?.error?.message ?? body?.detail
+      code = typeof body?.error?.code === 'string' ? body.error.code : undefined
+      details = body?.error?.details
+      if (typeof detail === 'string') {
+        message = detail
+      } else if (Array.isArray(detail) && detail.length > 0) {
+        const firstMsg = detail.find((entry) => typeof entry?.msg === 'string')?.msg
+        if (firstMsg) message = firstMsg
+      }
     } catch {
       // Keep the safe status-based message when the server did not return JSON.
     }
-    throw new Error(message)
+    throw new ApiRequestError(message, response.status, code, details)
   }
 
   return response.json() as Promise<T>
@@ -139,6 +429,95 @@ export function createClarificationSession(projectDescription: string): Promise<
     method: 'POST',
     body: JSON.stringify({ project_description: projectDescription }),
   })
+}
+
+export function listClarificationSessions(options: {
+  offset?: number
+  limit?: number
+  status?: 'in_progress' | 'complete'
+  scope?: 'all' | 'legacy' | 'owned'
+} = {}): Promise<ProjectListResponse> {
+  const params = new URLSearchParams()
+  if (options.offset !== undefined) params.set('offset', String(options.offset))
+  if (options.limit !== undefined) params.set('limit', String(options.limit))
+  if (options.status) params.set('status', options.status)
+  if (options.scope) params.set('scope', options.scope)
+  const query = params.size ? `?${params.toString()}` : ''
+  return request<ProjectListResponse>(`/clarification-sessions${query}`)
+}
+
+export function listFreelancers(options: { offset?: number; limit?: number; search?: string } = {}): Promise<FreelancerDirectoryResponse> {
+  const params = new URLSearchParams()
+  if (options.offset !== undefined) params.set('offset', String(options.offset))
+  if (options.limit !== undefined) params.set('limit', String(options.limit))
+  if (options.search && options.search.trim()) params.set('search', options.search.trim())
+  const query = params.size ? `?${params.toString()}` : ''
+  return request<FreelancerDirectoryResponse>(`/users/freelancers${query}`)
+}
+
+export function getClarificationBrief(sessionId: string): Promise<ClarificationGeneratedBrief> {
+  return request<ClarificationGeneratedBrief>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/brief`,
+  )
+}
+
+export function getProjectAssignments(sessionId: string): Promise<ProjectAssignmentsResponse> {
+  return request<ProjectAssignmentsResponse>(`/clarification-sessions/${encodeURIComponent(sessionId)}/assignments`)
+}
+
+export function updateProjectAssignments(sessionId: string, assignedFreelancerIds: string[]): Promise<{ message: string }> {
+  return request<{ message: string }>(`/clarification-sessions/${encodeURIComponent(sessionId)}/assignments`, {
+    method: 'PUT',
+    body: JSON.stringify({ assigned_freelancer_ids: assignedFreelancerIds }),
+  })
+}
+
+export function listAdminUsers(options: {
+  offset?: number
+  limit?: number
+  search?: string
+  role?: AdminUserRole
+  status?: AdminUserStatus
+} = {}): Promise<AdminUserDirectoryResponse> {
+  const params = new URLSearchParams()
+  if (options.offset !== undefined) params.set('offset', String(options.offset))
+  if (options.limit !== undefined) params.set('limit', String(options.limit))
+  if (options.search && options.search.trim()) params.set('search', options.search.trim())
+  if (options.role) params.set('role', options.role)
+  if (options.status) params.set('status', options.status)
+  const query = params.size ? `?${params.toString()}` : ''
+  return request<AdminUserDirectoryResponse>(`/admin/users${query}`)
+}
+
+export function updateUserAccountStatus(
+  userId: string,
+  payload: { status: AdminUserStatus; reason?: string },
+): Promise<AdminUserItem> {
+  return request<AdminUserItem>(`/admin/users/${encodeURIComponent(userId)}/status`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function adoptLegacyProjectOwner(
+  sessionId: string,
+  payload: { owner_id: string; reason: string },
+): Promise<SecurityAuditEvent> {
+  return request<SecurityAuditEvent>(`/admin/projects/${encodeURIComponent(sessionId)}/owner`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listSecurityAuditLogs(options: {
+  offset?: number
+  limit?: number
+} = {}): Promise<SecurityAuditResponse> {
+  const params = new URLSearchParams()
+  if (options.offset !== undefined) params.set('offset', String(options.offset))
+  if (options.limit !== undefined) params.set('limit', String(options.limit))
+  const query = params.size ? `?${params.toString()}` : ''
+  return request<SecurityAuditResponse>(`/admin/audit-logs${query}`)
 }
 
 export function getClarificationSession(sessionId: string): Promise<ClarificationSession> {
@@ -172,6 +551,66 @@ export function updateClarificationBrief(
     '/clarification-sessions/' + encodeURIComponent(sessionId) + '/brief',
     { method: 'PUT', body: JSON.stringify(changes) },
   )
+}
+
+export function explainClarificationTerm(
+  sessionId: string,
+  term: string,
+  context: { questionId?: string; requirementId?: string },
+): Promise<PlainLanguageExplanation> {
+  return request<PlainLanguageExplanation>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/explain`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        term,
+        question_id: context.questionId,
+        requirement_id: context.requirementId,
+      }),
+    },
+  )
+}
+
+export async function getSessionFeasibility(sessionId: string): Promise<FeasibilityReport | null> {
+  try {
+    return await request<FeasibilityReport>(
+      `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`,
+    )
+  } catch (cause) {
+    if (cause instanceof ApiRequestError && cause.status === 404) {
+      return null
+    }
+    throw cause
+  }
+}
+
+export function assessSessionFeasibility(
+  sessionId: string,
+  payload: FeasibilityRequestPayload = {},
+): Promise<FeasibilityReport> {
+  const body: FeasibilityRequestPayload = {
+    force_refresh: payload.force_refresh ?? false,
+  }
+  if (typeof payload.stated_budget === 'string' && payload.stated_budget.trim()) {
+    body.stated_budget = payload.stated_budget.trim()
+  }
+  if (typeof payload.stated_deadline === 'string' && payload.stated_deadline.trim()) {
+    body.stated_deadline = payload.stated_deadline.trim()
+  }
+  return request<FeasibilityReport>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+  )
+}
+
+export function reassessSessionFeasibility(
+  sessionId: string,
+  payload: Omit<FeasibilityRequestPayload, 'force_refresh'> = {},
+): Promise<FeasibilityReport> {
+  return assessSessionFeasibility(sessionId, { ...payload, force_refresh: true })
 }
 
 export function getRecentClarificationSessions(): RecentClarificationSession[] {

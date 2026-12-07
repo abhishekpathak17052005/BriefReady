@@ -1,0 +1,101 @@
+export type AuthRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
+export interface AuthUser { id: string; full_name: string; email: string; role: AuthRole; status: 'ACTIVE' }
+export interface AuthResult { user: AuthUser }
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
+const API_BASE = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8001')
+let csrfToken: string | null = null
+let csrfFetchedAt = 0
+let csrfInFlight: Promise<string | null> | null = null
+
+function readCsrfCookie(): string | null {
+  if (typeof document === 'undefined' || typeof document.cookie !== 'string') return null
+  for (const part of document.cookie.split(';')) {
+    const idx = part.indexOf('=')
+    if (idx === -1) continue
+    const name = part.slice(0, idx).trim()
+    if (name === 'briefready_csrf') {
+      const value = part.slice(idx + 1).trim()
+      return value ? decodeURIComponent(value) : null
+    }
+  }
+  return null
+}
+
+async function decode(response: Response) {
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const detail = body?.error?.message ?? body?.detail
+    throw new Error(typeof detail === 'string' ? detail : `Request failed (${response.status})`)
+  }
+  return body
+}
+async function csrf(forceRefresh = false): Promise<string | null> {
+  if (!forceRefresh) {
+    const cookieValue = readCsrfCookie()
+    if (cookieValue) {
+      csrfToken = cookieValue
+      return cookieValue
+    }
+    if (csrfToken && Date.now() - csrfFetchedAt < 50 * 60 * 1000) return csrfToken
+  }
+  if (csrfInFlight && !forceRefresh) return csrfInFlight
+  csrfInFlight = (async () => {
+    const response = await fetch(`${API_BASE}/api/v1/auth/csrf`, { credentials: 'include' })
+    const body = await decode(response)
+    csrfToken = body.csrf_token ?? null
+    csrfFetchedAt = Date.now()
+    return csrfToken
+  })().finally(() => {
+    csrfInFlight = null
+  })
+  return csrfInFlight
+}
+export function clearCachedCsrfToken(): void {
+  csrfToken = null
+  csrfFetchedAt = 0
+}
+export async function csrfHeaders(): Promise<Record<string, string>> {
+  return { 'X-CSRF-Token': (await csrf(false)) ?? '' }
+}
+export async function refreshCsrfHeaders(): Promise<Record<string, string>> {
+  clearCachedCsrfToken()
+  return { 'X-CSRF-Token': (await csrf(true)) ?? '' }
+}
+async function mutate(path: string, body?: unknown) {
+  const attempt = async (forceRefresh: boolean) => {
+    const headers = forceRefresh ? await refreshCsrfHeaders() : await csrfHeaders()
+    return fetch(`${API_BASE}/api/v1/auth/${path}`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  }
+  let response = await attempt(false)
+  if (response.status === 403) {
+    const cloned = response.clone()
+    const errBody = await cloned.json().catch(() => ({}))
+    const detail = String(errBody?.error?.message ?? errBody?.detail ?? '')
+    if (/csrf/i.test(detail)) {
+      response = await attempt(true)
+    }
+  }
+  return decode(response)
+}
+export async function register(input: { full_name: string; email: string; password: string; account_type: 'CLIENT' | 'FREELANCER' }): Promise<AuthResult> {
+  const result = await mutate('register', input)
+  csrfToken = null
+  csrfFetchedAt = 0
+  return result
+}
+export async function login(input: { email: string; password: string }): Promise<AuthResult> {
+  const result = await mutate('login', input)
+  csrfToken = null
+  csrfFetchedAt = 0
+  return result
+}
+export async function logout(): Promise<void> { await mutate('logout'); csrfToken = null; csrfFetchedAt = 0 }
+export async function currentUser(): Promise<AuthUser | null> {
+  const response = await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: 'include' })
+  if (response.status === 401) return null
+  return (await decode(response)).user as AuthUser
+}

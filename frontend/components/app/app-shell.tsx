@@ -9,7 +9,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
-    <div className="relative flex min-h-dvh overflow-x-hidden bg-gradient-to-br from-[#eef5f1] via-[#f4f8f6] to-[#e6f1ec]">
+    <div className="relative flex min-h-dvh overflow-x-clip bg-gradient-to-br from-[#eef5f1] via-[#f4f8f6] to-[#e6f1ec]">
       {/* Subtle ambient depth orbs so frosted glass panels refract softly */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <span className="absolute -left-24 top-10 size-96 rounded-full bg-[#16a673]/10 blur-3xl" />

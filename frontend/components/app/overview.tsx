@@ -13,15 +13,13 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import {
-  AnimatedCounter,
   EASE_OUT,
   SkeletonGlassCard,
   staggerContainer,
-  staggerItem,
   useShimmerReveal,
 } from '@/components/motion/primitives'
+import { KpiCard } from '@/components/app/kpi-card'
 import { filterByPeriod, openClarifications, useAppState } from '@/lib/store'
-import { cn } from '@/lib/utils'
 import { ClarityChart, DeliverableProgress, RequirementMixChart, ScopeTimelineChart } from './overview-charts'
 
 function greeting(date: Date) {
@@ -144,32 +142,16 @@ export function Overview() {
             className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
           >
             {stats.map((s) => (
-              <motion.article
+              <KpiCard
                 key={s.title}
-                variants={staggerItem}
-                whileHover={{ y: -3, transition: { duration: 0.18, ease: EASE_OUT } }}
-                className={cn(
-                  'glass-panel relative flex min-h-[142px] flex-col overflow-hidden rounded-2xl border border-t-[3px] p-5 transition-shadow hover:shadow-[0_14px_34px_rgba(11,93,69,0.12)]',
-                  s.tone === 'brand' ? 'border-t-brand' : 'border-t-warning',
-                )}
-              >
-                <div className="flex items-start justify-between gap-2.5">
-                  <h2 className="text-xs font-semibold">{s.title}</h2>
-                  <span
-                    className={cn(
-                      'flex size-8 items-center justify-center rounded-lg backdrop-blur-xs',
-                      s.tone === 'brand' ? 'bg-secondary/90 text-brand' : 'bg-warning-soft/90 text-warning',
-                    )}
-                  >
-                    <s.icon className="size-4" aria-hidden="true" />
-                  </span>
-                </div>
-                <p className="mt-2 text-[26px] leading-none font-bold tabular-nums">
-                  <AnimatedCounter value={s.value} duration={0.7} />
-                </p>
-                <p className="mt-2 text-xs text-muted-foreground">{s.description}</p>
-                <p className="mt-auto pt-3 text-[11px] text-muted-foreground">{s.footnote}</p>
-              </motion.article>
+                label={s.title}
+                value={s.value}
+                numericValue={s.value}
+                description={s.description}
+                footnote={s.footnote}
+                tone={s.tone}
+                icon={s.icon}
+              />
             ))}
           </motion.section>
         )}
