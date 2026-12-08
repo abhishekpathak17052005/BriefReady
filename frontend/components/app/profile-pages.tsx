@@ -26,6 +26,8 @@ import {
 import { useAuth } from '@/components/auth/auth-provider'
 import { InviteFreelancerDialog } from '@/components/app/invitation-views'
 import { Link } from '@/components/navigation/link'
+import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
+import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
 import {
   ApiRequestError,
   getClientPublicProfile,
@@ -566,6 +568,8 @@ export function MyProfilePage() {
   const [error, setError] = useState('')
   const [availabilityError, setAvailabilityError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+  const [profileMutationStatus, setProfileMutationStatus] = useState<MutationStatus>('idle')
+  const [profileMutationMessage, setProfileMutationMessage] = useState('')
 
   // Freelancer form state
   const [flForm, setFlForm] = useState<FreelancerProfileUpdateInput>({
@@ -671,90 +675,182 @@ export function MyProfilePage() {
     setAvailabilitySaving(true)
     setAvailabilityError('')
     setSuccessMessage('')
-    try {
-      const updated = await updateMyFreelancerAvailability(nextStatus)
-      setData((prev) =>
-        prev?.freelancer_profile
-          ? {
-              ...prev,
-              freelancer_profile: {
-                ...prev.freelancer_profile,
-                availability_status: updated.availability_status,
-                availability_updated_at: updated.availability_updated_at,
-              },
-            }
-          : prev,
-      )
-      setFlForm((prev) => ({ ...prev, availability_status: updated.availability_status }))
-      setSuccessMessage(`Availability updated to ${updated.availability_status}.`)
-    } catch (cause) {
-      setAvailabilityError(profileError(cause, 'Availability could not be updated.'))
-    } finally {
+
+    const outcome = await sharedMutationCoordinator.run({
+      dedupeKey: 'profile-availability:me',
+      channel: 'profile-availability:me',
+      getSnapshot: () => ({ data, flForm }),
+      applyOptimistic: (snap) => {
+        setData((prev) =>
+          prev?.freelancer_profile
+            ? {
+                ...prev,
+                freelancer_profile: {
+                  ...prev.freelancer_profile,
+                  availability_status: nextStatus,
+                },
+              }
+            : prev,
+        )
+        setFlForm({ ...snap.flForm, availability_status: nextStatus })
+      },
+      mutationFn: () => updateMyFreelancerAvailability(nextStatus),
+      reconcile: (updated) => {
+        setData((prev) =>
+          prev?.freelancer_profile
+            ? {
+                ...prev,
+                freelancer_profile: {
+                  ...prev.freelancer_profile,
+                  availability_status: updated.availability_status,
+                  availability_updated_at: updated.availability_updated_at,
+                },
+              }
+            : prev,
+        )
+        setFlForm((prev) => ({ ...prev, availability_status: updated.availability_status }))
+        setSuccessMessage(`Availability updated to ${updated.availability_status}.`)
+      },
+      rollback: (snap, cause) => {
+        setData(snap.data)
+        setFlForm(snap.flForm)
+        setAvailabilityError(profileError(cause, 'Availability could not be updated.'))
+      },
+      onStatusChange: (status, message) => {
+        setProfileMutationStatus(status)
+        setProfileMutationMessage(message ?? '')
+      },
+      messages: {
+        pending: `Updating availability to ${nextStatus}…`,
+        saved: `Availability set to ${nextStatus}`,
+        failed: (cause) => profileError(cause, 'Availability could not be updated.'),
+      },
+    })
+
+    if (!outcome.skipped) {
       setAvailabilitySaving(false)
     }
   }
 
   async function handleSaveFreelancer(event: React.FormEvent) {
     event.preventDefault()
-    if (saving) return
+    if (saving || !data) return
     setSaving(true)
     setError('')
     setSuccessMessage('')
-    try {
-      const payload: FreelancerProfileUpdateInput = {
-        ...flForm,
-        photo_url: flForm.photo_url?.trim() || null,
-        location: flForm.location?.trim() || null,
-        preferred_budget_range: flForm.preferred_budget_range?.trim() || null,
-        preferred_project_duration: flForm.preferred_project_duration?.trim() || null,
-        weekly_capacity: flForm.weekly_capacity?.trim() || null,
-        primary_domains: parseCsvList(primaryDomainsText),
-        secondary_domains: parseCsvList(secondaryDomainsText),
-        skills: parseCsvList(skillsText),
-        technologies_and_tools: parseCsvList(toolsText),
-        preferred_project_types: parseCsvList(projectTypesText),
-        portfolio: flForm.portfolio.map((item, idx) => ({
-          ...item,
-          project_url: item.project_url?.trim() || null,
-          technologies: parseCsvList(portfolioTechTexts[idx] ?? item.technologies.join(', ')),
-        })),
-      }
-      const updated = await updateMyFreelancerProfile(payload)
-      setData(updated)
-      syncFormsFromResponse(updated)
-      setEditing(false)
-      setSuccessMessage('Freelancer profile saved.')
-    } catch (cause) {
-      setError(profileError(cause, 'Freelancer profile could not be saved.'))
-    } finally {
+    const payload: FreelancerProfileUpdateInput = {
+      ...flForm,
+      photo_url: flForm.photo_url?.trim() || null,
+      location: flForm.location?.trim() || null,
+      preferred_budget_range: flForm.preferred_budget_range?.trim() || null,
+      preferred_project_duration: flForm.preferred_project_duration?.trim() || null,
+      weekly_capacity: flForm.weekly_capacity?.trim() || null,
+      primary_domains: parseCsvList(primaryDomainsText),
+      secondary_domains: parseCsvList(secondaryDomainsText),
+      skills: parseCsvList(skillsText),
+      technologies_and_tools: parseCsvList(toolsText),
+      preferred_project_types: parseCsvList(projectTypesText),
+      portfolio: flForm.portfolio.map((item, idx) => ({
+        ...item,
+        project_url: item.project_url?.trim() || null,
+        technologies: parseCsvList(portfolioTechTexts[idx] ?? item.technologies.join(', ')),
+      })),
+    }
+
+    const outcome = await sharedMutationCoordinator.run({
+      dedupeKey: 'profile-save:freelancer',
+      channel: 'profile-save:me',
+      getSnapshot: () => data,
+      applyOptimistic: (snap) => {
+        if (!snap.freelancer_profile) return
+        setData({
+          ...snap,
+          freelancer_profile: {
+            ...snap.freelancer_profile,
+            ...payload,
+          },
+        })
+      },
+      mutationFn: () => updateMyFreelancerProfile(payload),
+      reconcile: (updated) => {
+        setData(updated)
+        syncFormsFromResponse(updated)
+        setEditing(false)
+        setSuccessMessage('Freelancer profile saved.')
+      },
+      rollback: (snap, cause) => {
+        setData(snap)
+        setError(profileError(cause, 'Freelancer profile could not be saved. Your edits have been preserved.'))
+      },
+      onStatusChange: (status, message) => {
+        setProfileMutationStatus(status)
+        setProfileMutationMessage(message ?? '')
+      },
+      messages: {
+        pending: 'Saving freelancer profile…',
+        saved: 'Freelancer profile saved',
+        failed: (cause) => profileError(cause, 'Freelancer profile could not be saved.'),
+      },
+    })
+
+    if (!outcome.skipped) {
       setSaving(false)
     }
   }
 
   async function handleSaveClient(event: React.FormEvent) {
     event.preventDefault()
-    if (saving) return
+    if (saving || !data) return
     setSaving(true)
     setError('')
     setSuccessMessage('')
-    try {
-      const payload: ClientProfileUpdateInput = {
-        ...clForm,
-        photo_url: clForm.photo_url?.trim() || null,
-        organization_name: clForm.organization_name?.trim() || null,
-        industry: clForm.industry?.trim() || null,
-        location: clForm.location?.trim() || null,
-        website: clForm.website?.trim() || null,
-        preferred_project_categories: parseCsvList(clientCategoriesText),
-      }
-      const updated = await updateMyClientProfile(payload)
-      setData(updated)
-      syncFormsFromResponse(updated)
-      setEditing(false)
-      setSuccessMessage('Client profile saved.')
-    } catch (cause) {
-      setError(profileError(cause, 'Client profile could not be saved.'))
-    } finally {
+    const payload: ClientProfileUpdateInput = {
+      ...clForm,
+      photo_url: clForm.photo_url?.trim() || null,
+      organization_name: clForm.organization_name?.trim() || null,
+      industry: clForm.industry?.trim() || null,
+      location: clForm.location?.trim() || null,
+      website: clForm.website?.trim() || null,
+      preferred_project_categories: parseCsvList(clientCategoriesText),
+    }
+
+    const outcome = await sharedMutationCoordinator.run({
+      dedupeKey: 'profile-save:client',
+      channel: 'profile-save:me',
+      getSnapshot: () => data,
+      applyOptimistic: (snap) => {
+        if (!snap.client_profile) return
+        setData({
+          ...snap,
+          client_profile: {
+            ...snap.client_profile,
+            ...payload,
+          },
+        })
+      },
+      mutationFn: () => updateMyClientProfile(payload),
+      reconcile: (updated) => {
+        setData(updated)
+        syncFormsFromResponse(updated)
+        setEditing(false)
+        setSuccessMessage('Client profile saved.')
+      },
+      rollback: (snap, cause) => {
+        setData(snap)
+        setError(profileError(cause, 'Client profile could not be saved. Your edits have been preserved.'))
+      },
+      onStatusChange: (status, message) => {
+        setProfileMutationStatus(status)
+        setProfileMutationMessage(message ?? '')
+      },
+      messages: {
+        pending: 'Saving client profile…',
+        saved: 'Client profile saved',
+        failed: (cause) => profileError(cause, 'Client profile could not be saved.'),
+      },
+    })
+
+    if (!outcome.skipped) {
       setSaving(false)
     }
   }
@@ -823,13 +919,16 @@ export function MyProfilePage() {
         )}
       </header>
 
-      {successMessage && (
+      {profileMutationStatus !== 'idle' && (
+        <MutationFeedback status={profileMutationStatus} message={profileMutationMessage} />
+      )}
+      {successMessage && profileMutationStatus !== 'saved' && (
         <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
           {successMessage}
         </p>
       )}
-      {error && (
+      {error && profileMutationStatus !== 'failed' && (
         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           {error}
         </p>

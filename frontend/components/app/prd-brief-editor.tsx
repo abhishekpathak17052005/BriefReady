@@ -24,6 +24,8 @@ import type {
   FeasibilityReport,
 } from '@/lib/clarification-api'
 import { updateBriefApprovals, updateClarificationBrief } from '@/lib/clarification-api'
+import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
+import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
 import {
   AI_SUGGESTION_LABEL,
   DEPENDENCY_CATEGORY_LABELS,
@@ -166,6 +168,9 @@ export function PrdBriefEditor({
   const [approvingSection, setApprovingSection] = useState('')
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
+  const [briefMutationStatus, setBriefMutationStatus] = useState<MutationStatus>('idle')
+  const [briefMutationMessage, setBriefMutationMessage] = useState('')
+  const [failedApproval, setFailedApproval] = useState<{ sectionKey: string; nextState: BriefApprovalState } | null>(null)
   const [activeNavId, setActiveNavId] = useState<string>(PRD_SECTION_NAV[0].id)
 
   useEffect(() => {
@@ -277,18 +282,73 @@ export function PrdBriefEditor({
     if (saving || !hasUnsavedChanges) return
     setSaving(true)
     setError('')
-    try {
-      const updated = await updateClarificationBrief(sessionId, currentEdits)
-      setSavedBrief(updated)
-      setBrief(updated)
-      setDeliverablesText((updated.deliverables ?? []).join('\n'))
-      setCriteriaText((updated.brief?.acceptance_criteria ?? []).join('\n'))
-      setOutOfScopeText((updated.out_of_scope ?? []).join('\n'))
-      onSaved(updated)
-      setEditing(false)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The draft could not be saved. Please try again.')
-    } finally {
+    setFailedApproval(null)
+    const editsSnapshot = currentEdits
+
+    const outcome = await sharedMutationCoordinator.run({
+      dedupeKey: `brief-save:${sessionId}:${brief.brief_id}`,
+      channel: `brief-save:${sessionId}`,
+      getSnapshot: () => ({ savedBrief, brief }),
+      applyOptimistic: (snap) => {
+        setBrief({
+          ...snap.brief,
+          brief: {
+            ...snap.brief.brief,
+            title: editsSnapshot.title ?? snap.brief.brief.title,
+            overview: editsSnapshot.overview ?? snap.brief.brief.overview,
+            scope: editsSnapshot.scope ?? snap.brief.brief.scope,
+            acceptance_criteria: editsSnapshot.acceptance_criteria ?? snap.brief.brief.acceptance_criteria,
+          },
+          deliverables: editsSnapshot.deliverables ?? snap.brief.deliverables,
+          out_of_scope: editsSnapshot.out_of_scope ?? snap.brief.out_of_scope,
+          problem_statement: editsSnapshot.problem_statement ?? snap.brief.problem_statement,
+          objectives: editsSnapshot.objectives ?? snap.brief.objectives,
+          target_users: editsSnapshot.target_users ?? snap.brief.target_users,
+          user_roles_and_permissions:
+            editsSnapshot.user_roles_and_permissions ?? snap.brief.user_roles_and_permissions,
+          features_and_modules: editsSnapshot.features_and_modules ?? snap.brief.features_and_modules,
+          non_functional_requirements:
+            editsSnapshot.non_functional_requirements ?? snap.brief.non_functional_requirements,
+          technical_requirements: editsSnapshot.technical_requirements ?? snap.brief.technical_requirements,
+          dependencies: editsSnapshot.dependencies ?? snap.brief.dependencies,
+          assumptions: editsSnapshot.assumptions ?? snap.brief.assumptions,
+        })
+      },
+      mutationFn: () => updateClarificationBrief(sessionId, editsSnapshot),
+      reconcile: (updated) => {
+        setSavedBrief(updated)
+        setBrief(updated)
+        setDeliverablesText((updated.deliverables ?? []).join('\n'))
+        setCriteriaText((updated.brief?.acceptance_criteria ?? []).join('\n'))
+        setOutOfScopeText((updated.out_of_scope ?? []).join('\n'))
+        onSaved(updated)
+        setEditing(false)
+      },
+      rollback: (snap, cause) => {
+        // Preserve user's entered text in form fields while restoring saved snapshot state.
+        setSavedBrief(snap.savedBrief)
+        setBrief(snap.brief)
+        setError(
+          cause instanceof Error
+            ? `${cause.message} Your edits have been preserved.`
+            : 'The draft could not be saved. Your edits have been preserved; please retry.',
+        )
+      },
+      onStatusChange: (status, message) => {
+        setBriefMutationStatus(status)
+        setBriefMutationMessage(message ?? '')
+      },
+      messages: {
+        pending: 'Saving brief draft…',
+        saved: 'Brief draft saved',
+        failed: (cause) =>
+          cause instanceof Error
+            ? `${cause.message} Your edits have been preserved.`
+            : 'Unable to save draft. Retry when ready.',
+      },
+    })
+
+    if (!outcome.skipped) {
       setSaving(false)
     }
   }
@@ -315,14 +375,53 @@ export function PrdBriefEditor({
     if (readOnly || approvingSection || saving) return
     setApprovingSection(sectionKey)
     setError('')
-    try {
-      const updated = await updateBriefApprovals(sessionId, { [sectionKey]: nextState })
-      setSavedBrief(updated)
-      setBrief(updated)
-      onSaved(updated)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Section approval could not be updated.')
-    } finally {
+    setFailedApproval(null)
+
+    const outcome = await sharedMutationCoordinator.run({
+      dedupeKey: `brief-approval:${sessionId}:${sectionKey}`,
+      channel: `brief-approval:${sessionId}:${sectionKey}`,
+      getSnapshot: () => ({ savedBrief, brief }),
+      applyOptimistic: (snap) => {
+        const existingApproval = snap.brief.section_approvals?.[sectionKey]
+        const nextApprovals = {
+          ...(snap.brief.section_approvals ?? {}),
+          [sectionKey]: {
+            status: nextState,
+            updated_at: existingApproval?.updated_at ?? new Date().toISOString(),
+            updated_by_id: existingApproval?.updated_by_id ?? null,
+            updated_by_name: existingApproval?.updated_by_name ?? null,
+            updated_by_role: existingApproval?.updated_by_role ?? null,
+            note: existingApproval?.note ?? null,
+          },
+        }
+        setBrief({ ...snap.brief, section_approvals: nextApprovals })
+      },
+      mutationFn: () => updateBriefApprovals(sessionId, { [sectionKey]: nextState }),
+      reconcile: (updated) => {
+        setSavedBrief(updated)
+        setBrief(updated)
+        onSaved(updated)
+        setFailedApproval(null)
+      },
+      rollback: (snap, cause) => {
+        setSavedBrief(snap.savedBrief)
+        setBrief(snap.brief)
+        setFailedApproval({ sectionKey, nextState })
+        setError(cause instanceof Error ? cause.message : 'Section approval could not be updated.')
+      },
+      onStatusChange: (status, message) => {
+        setBriefMutationStatus(status)
+        setBriefMutationMessage(message ?? '')
+      },
+      messages: {
+        pending: 'Updating section decision…',
+        saved: 'Section decision saved',
+        failed: (cause) =>
+          cause instanceof Error ? cause.message : 'Section approval could not be updated.',
+      },
+    })
+
+    if (!outcome.skipped) {
       setApprovingSection('')
     }
   }
@@ -462,6 +561,20 @@ export function PrdBriefEditor({
                 </>
               )}
             </span>
+            {briefMutationStatus !== 'idle' && (
+              <MutationFeedback
+                status={briefMutationStatus}
+                message={briefMutationMessage}
+                compact
+                onRetry={
+                  failedApproval
+                    ? () => void toggleSectionApproval(failedApproval.sectionKey, failedApproval.nextState)
+                    : hasUnsavedChanges
+                      ? () => void save()
+                      : undefined
+                }
+              />
+            )}
             {model.metrics.clarificationTotal !== null && model.metrics.clarificationAnswered !== null && (
               <span className="text-xs text-slate-500">
                 {model.metrics.clarificationAnswered}/{model.metrics.clarificationTotal} answered
