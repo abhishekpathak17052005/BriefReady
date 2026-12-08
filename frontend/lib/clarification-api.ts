@@ -1202,6 +1202,14 @@ export type NotificationType =
   | 'INVITATION_ACCEPTED'
   | 'INVITATION_DECLINED'
   | 'INVITATION_CANCELLED'
+  | 'PROJECT_ASSIGNED'
+  | 'PROJECT_ASSIGNMENT_REVOKED'
+  | 'REQUIREMENTS_PHASE_COMPLETED'
+  | 'PROJECT_BRIEF_READY'
+  | 'PROJECT_BRIEF_UPDATED'
+  | 'PROJECT_BRIEF_APPROVED'
+  | 'FEASIBILITY_REPORT_READY'
+  | 'FEASIBILITY_PLAN_APPROVAL_UPDATED'
 
 export interface ProjectInvitation {
   id: string
@@ -1218,6 +1226,54 @@ export interface ProjectInvitation {
   updated_at: string
   responded_at: string | null
   cancelled_at: string | null
+}
+
+export interface InvitationBriefReview {
+  brief_id: string
+  brief_version: number
+  draft_status: string
+  title: string | null
+  overview: string | null
+  scope: string | null
+  acceptance_criteria: string[]
+  requirements: ClarificationRequirement[]
+  deliverables: string[]
+  out_of_scope: string[]
+  problem_statement: string
+  objectives: string[]
+  target_users: string[]
+  user_roles_and_permissions: string[]
+  features_and_modules: string[]
+  non_functional_requirements: string[]
+  technical_requirements: string[]
+  dependencies: string[]
+  assumptions: string[]
+  clarification_questions: Array<{
+    question?: string
+    related_requirement_id?: string | null
+    answer?: string | null
+    skipped?: boolean
+    priority?: 'required' | 'important' | 'optional'
+    required?: boolean
+    why_needed?: string
+  }>
+  unresolved_decisions: Array<{
+    requirement_id?: string
+    description?: string
+    status?: RequirementStatus
+    reason?: string
+    skipped?: boolean
+    question_id?: string | null
+  }>
+  missing_information: InvitationBriefReview['unresolved_decisions']
+  section_approvals: Record<string, string>
+}
+
+export interface InvitationProjectReview {
+  project_title: string
+  session: ClarificationSession
+  brief: InvitationBriefReview | null
+  feasibility_report: FeasibilityReport | null
 }
 
 export interface InvitationListResponse {
@@ -1299,6 +1355,12 @@ export function listInvitations(
 
 export function getInvitationDetail(invitationId: string): Promise<ProjectInvitation> {
   return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}`)
+}
+
+export function getInvitationProjectReview(invitationId: string): Promise<InvitationProjectReview> {
+  return request<InvitationProjectReview>(
+    `/invitations/${encodeURIComponent(invitationId)}/project-review`,
+  )
 }
 
 export function acceptInvitation(invitationId: string): Promise<ProjectInvitation> {

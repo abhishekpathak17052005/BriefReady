@@ -48,8 +48,20 @@ class IsolatedCollection:
         self.documents[document["_id"]] = deepcopy(document)
         return SimpleNamespace(inserted_id=document["_id"])
 
-    def find_one(self, query):
-        return next((deepcopy(row) for row in self.documents.values() if self.matches(row, query)), None)
+    def find_one(self, query, projection=None):
+        row = next((deepcopy(row) for row in self.documents.values() if self.matches(row, query)), None)
+        if row is not None and projection:
+            row = {key: value for key, value in row.items() if projection.get(key)}
+        return row
+
+    def find_one_and_update(self, query, update, return_document=None):
+        row = next((value for value in self.documents.values() if self.matches(value, query)), None)
+        if row is None:
+            return None
+        row.update(deepcopy(update.get("$set", {})))
+        for key, value in update.get("$inc", {}).items():
+            row[key] = row.get(key, 0) + value
+        return deepcopy(row)
 
     def find(self, query, projection=None):
         values = [deepcopy(row) for row in self.documents.values() if self.matches(row, query)]
@@ -107,6 +119,8 @@ def test_five_account_cookie_backed_project_ownership_assignment_and_admin_workf
     legacy_id = "c3c3c3c3-3333-4333-8333-333333333333"
     projects = IsolatedCollection()
     briefs = IsolatedCollection()
+    invitations = IsolatedCollection()
+    notifications = IsolatedCollection()
 
     monkeypatch.setattr("app.database.mongodb.users_collection", lambda: users)
     monkeypatch.setattr("app.database.mongodb.auth_sessions_collection", lambda: auth_sessions)
@@ -120,6 +134,35 @@ def test_five_account_cookie_backed_project_ownership_assignment_and_admin_workf
     monkeypatch.setattr("app.services.clarification_session_service.users_collection", lambda: users)
     monkeypatch.setattr("app.services.clarification_session_service.assignment_audit_logs_collection", lambda: audit_logs)
     monkeypatch.setattr("app.services.clarification_brief_service.briefs_collection", lambda: briefs)
+    for target in (
+        "app.database.mongodb.project_invitations_collection",
+        "app.services.invitation_service.project_invitations_collection",
+    ):
+        monkeypatch.setattr(target, lambda: invitations)
+    for target in (
+        "app.database.mongodb.notifications_collection",
+        "app.services.notification_service.notifications_collection",
+    ):
+        monkeypatch.setattr(target, lambda: notifications)
+    for target in (
+        "app.database.mongodb.briefs_collection",
+        "app.services.invitation_service.briefs_collection",
+    ):
+        monkeypatch.setattr(target, lambda: briefs)
+    for target in (
+        "app.database.mongodb.users_collection",
+        "app.services.invitation_service.users_collection",
+        "app.services.notification_service.users_collection",
+    ):
+        monkeypatch.setattr(target, lambda: users)
+    for target in (
+        "app.database.mongodb.freelancer_profiles_collection",
+        "app.services.invitation_service.freelancer_profiles_collection",
+    ):
+        monkeypatch.setattr(target, lambda: None)
+    monkeypatch.setattr("app.services.invitation_service.clarification_sessions_collection", lambda: projects)
+    monkeypatch.setattr("app.services.invitation_service.feasibility_reports_collection", lambda: None)
+    monkeypatch.setattr("app.services.notification_service.email_delivery_configured", lambda: False)
 
     password = "isolated-cookie-test-password-53"
     client_a = TestClient(app, raise_server_exceptions=False)
@@ -194,10 +237,27 @@ def test_five_account_cookie_backed_project_ownership_assignment_and_admin_workf
     assert freelancer_a.get(f"/api/v1/clarification-sessions/{project_a_id}").status_code == 404
     assert freelancer_b.get(f"/api/v1/clarification-sessions/{project_a_id}").status_code == 404
     csrf_a = _csrf(client_a)
-    assert client_a.put(
+    direct_assignment = client_a.put(
         f"/api/v1/clarification-sessions/{project_a_id}/assignments",
         headers=csrf_a,
         json={"assigned_freelancer_ids": [freelancer_a_user["id"]]},
+    )
+    assert direct_assignment.status_code == 422
+    invitation = client_a.post(
+        f"/api/v1/clarification-sessions/{project_a_id}/invitations",
+        headers=csrf_a,
+        json={"freelancer_id": freelancer_a_user["id"], "message": "Please review the BriefReady project and feasibility."},
+    )
+    assert invitation.status_code == 201
+    invitation_id = invitation.json()["id"]
+    project_review = freelancer_a.get(f"/api/v1/invitations/{invitation_id}/project-review")
+    assert project_review.status_code == 200
+    assert project_review.json()["session"]["original_request"]
+    assert project_review.json()["brief"]["title"] == "Clinic Booking Portal"
+    assert freelancer_a.post(
+        f"/api/v1/invitations/{invitation_id}/accept",
+        headers=_csrf(freelancer_a),
+        json={},
     ).status_code == 200
     assert client_a.put(
         f"/api/v1/clarification-sessions/{project_b_id}/assignments",

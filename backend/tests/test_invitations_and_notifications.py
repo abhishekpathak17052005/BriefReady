@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.main import app
 from app.security.authentication import current_user
 from tests.auth_test_helpers import TEST_ADMIN, TEST_CLIENT, TEST_FREELANCER, TEST_OTHER_CLIENT
+from tests.test_feasibility_validation import _sample_raw_report
 
 SESSION_OWNED = "11111111-1111-4111-8111-111111111111"
 FREELANCER_B_ID = "freelancer-b-1"
@@ -100,6 +101,14 @@ class MemoryCollection:
             doc.setdefault("_id", key)
             self.documents[key] = doc
             return SimpleNamespace(inserted_id=key)
+
+    def delete_one(self, query):
+        with self._lock:
+            for key, document in list(self.documents.items()):
+                if self._matches(document, query):
+                    del self.documents[key]
+                    return SimpleNamespace(deleted_count=1)
+        return SimpleNamespace(deleted_count=0)
 
     def update_one(self, query, update, upsert=False):
         with self._lock:
@@ -249,6 +258,7 @@ def _seed_store(*, freelancer_profiles_docs=(), client_profiles_docs=(), assigne
             },
         }
     ])
+    reports = MemoryCollection()
     freelancer_profiles = MemoryCollection(freelancer_profiles_docs)
     client_profiles = MemoryCollection(client_profiles_docs)
     invitations = MemoryCollection()
@@ -258,6 +268,7 @@ def _seed_store(*, freelancer_profiles_docs=(), client_profiles_docs=(), assigne
         "users": users,
         "sessions": sessions,
         "briefs": briefs,
+        "reports": reports,
         "freelancer_profiles": freelancer_profiles,
         "client_profiles": client_profiles,
         "invitations": invitations,
@@ -278,6 +289,7 @@ def _patch_all(monkeypatch, store):
         monkeypatch.setattr(f"{mod}.users_collection", lambda: store["users"], raising=False)
         monkeypatch.setattr(f"{mod}.clarification_sessions_collection", lambda: store["sessions"], raising=False)
         monkeypatch.setattr(f"{mod}.briefs_collection", lambda: store["briefs"], raising=False)
+        monkeypatch.setattr(f"{mod}.feasibility_reports_collection", lambda: store["reports"], raising=False)
         monkeypatch.setattr(f"{mod}.freelancer_profiles_collection", lambda: store["freelancer_profiles"], raising=False)
         monkeypatch.setattr(f"{mod}.client_profiles_collection", lambda: store["client_profiles"], raising=False)
         monkeypatch.setattr(f"{mod}.project_invitations_collection", lambda: store["invitations"], raising=False)
@@ -360,6 +372,23 @@ def test_invitation_creation_duplicate_prevention_authorization_and_inactive_rej
         assert session_list.json()["total"] == 1
 
 
+def test_invitation_is_rolled_back_when_recipient_notification_cannot_be_saved(monkeypatch):
+    store = _seed_store()
+    _patch_all(monkeypatch, store)
+    monkeypatch.setattr("app.services.invitation_service.create_notification", lambda **_kwargs: None)
+
+    owner_scope, owner = _make_client(TEST_CLIENT)
+    with owner_scope:
+        response = owner.post(
+            f"/api/v1/clarification-sessions/{SESSION_OWNED}/invitations",
+            headers=_csrf_headers(owner),
+            json={"freelancer_id": TEST_FREELANCER.id, "message": "Please review this project."},
+        )
+
+    assert response.status_code == 503
+    assert store["invitations"].count_documents({}) == 0
+
+
 def test_freelancer_privacy_client_profile_access_accept_assignment_and_notifications(monkeypatch):
     store = _seed_store(
         freelancer_profiles_docs=[
@@ -374,6 +403,20 @@ def test_freelancer_privacy_client_profile_access_accept_assignment_and_notifica
             }
         ],
     )
+    saved_report = {
+        **_sample_raw_report(),
+        "_id": f"feasibility-session:{SESSION_OWNED}:v001",
+        "report_id": "FEAS-INVITATION-V001",
+        "report_version": 1,
+        "session_id": SESSION_OWNED,
+        "session_revision": 0,
+        "generated_brief_id": "BR-INV-1",
+        "context_hash": "saved-project-context",
+        "created_at": datetime(2026, 12, 8, tzinfo=timezone.utc),
+        "updated_at": datetime(2026, 12, 8, tzinfo=timezone.utc),
+    }
+    saved_report["recommendations"][0]["id"] = "REC-INVITATION-1"
+    store["reports"].insert_one(saved_report)
     _patch_all(monkeypatch, store)
 
     owner_scope, owner = _make_client(TEST_CLIENT)
@@ -400,6 +443,7 @@ def test_freelancer_privacy_client_profile_access_accept_assignment_and_notifica
         csrf_b = _csrf_headers(b_client)
         assert b_client.get("/api/v1/invitations").json()["items"] == []
         assert b_client.get(f"/api/v1/invitations/{inv_id}").status_code == 404
+        assert b_client.get(f"/api/v1/invitations/{inv_id}/project-review").status_code == 404
         assert b_client.post(f"/api/v1/invitations/{inv_id}/accept", headers=csrf_b).status_code == 404
         assert b_client.post(f"/api/v1/invitations/{inv_id}/decline", headers=csrf_b).status_code == 404
         assert b_client.get(f"/api/v1/clients/{TEST_CLIENT.id}/profile").status_code == 404
@@ -413,6 +457,19 @@ def test_freelancer_privacy_client_profile_access_accept_assignment_and_notifica
         assert notifs.json()["unread_count"] == 1
         notif_id = notifs.json()["items"][0]["id"]
         assert notifs.json()["items"][0]["type"] == "INVITATION_RECEIVED"
+        assert notifs.json()["items"][0]["link"] == f"/dashboard/invitations/{inv_id}"
+
+        project_review = f_client.get(f"/api/v1/invitations/{inv_id}/project-review")
+        assert project_review.status_code == 200
+        review_body = project_review.json()
+        assert review_body["session"]["original_request"] == "Build a multi-tenant patient appointment and billing workspace."
+        assert review_body["session"]["requirements"][0]["requirement"] == "Patient appointment calendar"
+        assert review_body["brief"]["title"] == "CareFlow Clinic Portal"
+        assert review_body["feasibility_report"]["report_id"] == "FEAS-INVITATION-V001"
+        assert review_body["feasibility_report"]["session_id"] == SESSION_OWNED
+        assert "owner_id" not in project_review.text
+        assert "assigned_freelancer_ids" not in project_review.text
+        assert "password_hash" not in project_review.text
 
         # Mark notification read
         read_res = f_client.patch(f"/api/v1/notifications/{notif_id}/read", headers=csrf_f)

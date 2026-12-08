@@ -28,6 +28,7 @@ import {
   declineInvitation,
   getClientPublicProfile,
   getInvitationDetail,
+  getInvitationProjectReview,
   getMyProfile,
   listClarificationSessions,
   listFreelancers,
@@ -37,10 +38,131 @@ import {
   type ClientProfile,
   type FreelancerOption,
   type InvitationStatus,
+  type InvitationProjectReview as InvitationProjectReviewData,
   type ProjectInvitation,
   type ProjectListItem,
 } from '@/lib/clarification-api'
 import { cn } from '@/lib/utils'
+import { FeasibilityDashboard } from '@/components/app/feasibility-dashboard'
+
+function ReviewList({ title, items }: { title: string; items: string[] }) {
+  if (!items.length) return null
+  return (
+    <section className="rounded-xl border bg-white/75 p-4">
+      <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">{title}</h4>
+      <ul className="mt-2 list-inside list-disc space-y-1.5 text-sm leading-relaxed text-foreground">
+        {items.map((item, index) => <li key={`${title}-${index}`}>{item}</li>)}
+      </ul>
+    </section>
+  )
+}
+
+function InvitationProjectReviewPanel({ review }: { review: InvitationProjectReviewData }) {
+  const requirements = review.session.requirements
+  return (
+    <section className="space-y-4 border-t border-border/70 pt-5" aria-label="Full project review">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">BriefReady project review</p>
+        <h3 className="mt-1 text-lg font-bold text-foreground">Review scope before you decide</h3>
+        <p className="mt-1 text-sm text-muted-foreground">The original request, client decisions, saved brief, and latest feasibility assessment are shared here. Unclear and missing items remain visibly unresolved.</p>
+      </div>
+
+      <section className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-4">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Original project request</h4>
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">{review.session.original_request}</p>
+      </section>
+
+      <section className="rounded-xl border bg-white/75 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Requirements and client decisions</h4>
+          <span className="text-xs text-muted-foreground">{requirements.length} recorded</span>
+        </div>
+        {requirements.length ? (
+          <ul className="mt-3 space-y-2">
+            {requirements.map((item) => (
+              <li key={item.id} className="rounded-lg border bg-white/80 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[11px] text-muted-foreground">{item.id}</span>
+                  <span className="rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize">{item.status}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium capitalize text-slate-700">{item.priority ?? 'important'}</span>
+                  {!item.active && <span className="text-[11px] text-muted-foreground">Inactive</span>}
+                </div>
+                <p className="mt-1.5 text-sm font-medium text-foreground">{item.requirement}</p>
+                {item.source_quote && <blockquote className="mt-2 border-l-2 border-emerald-400 pl-2 text-xs italic text-muted-foreground">“{item.source_quote}”</blockquote>}
+                {item.client_answer && <p className="mt-2 rounded-md bg-sky-50 px-2.5 py-2 text-xs text-sky-950">Client decision: {item.client_answer}</p>}
+                {item.reason && <p className="mt-1.5 text-xs text-muted-foreground">{item.reason}</p>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-2 text-sm text-muted-foreground">No requirements have been recorded yet.</p>}
+      </section>
+
+      {review.session.questions.length > 0 && (
+        <section className="rounded-xl border bg-white/75 p-4">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Clarifications and answers</h4>
+          <ul className="mt-3 space-y-2">
+            {review.session.questions.map((item) => (
+              <li key={item.id} className="rounded-lg border bg-white/80 p-3">
+                <p className="text-sm font-medium text-foreground">{item.question}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{item.skipped ? 'Client chose to defer this decision.' : item.answer ? `Client answer: ${item.answer}` : 'Unanswered decision'}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {review.brief ? (
+        <section className="space-y-3 rounded-xl border bg-white/65 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Project brief</h4>
+            <span className="rounded-full border bg-white px-2 py-0.5 text-[11px] font-medium">v{review.brief.brief_version} · {review.brief.draft_status.replaceAll('_', ' ')}</span>
+          </div>
+          {review.brief.title && <h5 className="text-base font-semibold">{review.brief.title}</h5>}
+          {review.brief.overview && <p className="text-sm leading-relaxed text-muted-foreground">{review.brief.overview}</p>}
+          {review.brief.scope && <div><h5 className="text-xs font-semibold">Scope</h5><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{review.brief.scope}</p></div>}
+          <div className="grid gap-3 md:grid-cols-2">
+            <ReviewList title="Deliverables" items={review.brief.deliverables} />
+            <ReviewList title="Acceptance criteria" items={review.brief.acceptance_criteria} />
+            <ReviewList title="Objectives" items={review.brief.objectives} />
+            <ReviewList title="Target users" items={review.brief.target_users} />
+            <ReviewList title="Features and modules" items={review.brief.features_and_modules} />
+            <ReviewList title="User roles and permissions" items={review.brief.user_roles_and_permissions} />
+            <ReviewList title="Non-functional requirements" items={review.brief.non_functional_requirements} />
+            <ReviewList title="Technical requirements" items={review.brief.technical_requirements} />
+            <ReviewList title="Dependencies" items={review.brief.dependencies} />
+            <ReviewList title="Assumptions" items={review.brief.assumptions} />
+            <ReviewList title="Out of scope" items={review.brief.out_of_scope} />
+          </div>
+          {review.brief.problem_statement && <p className="text-sm"><strong>Problem:</strong> {review.brief.problem_statement}</p>}
+        </section>
+      ) : (
+        <section className="rounded-xl border border-dashed bg-white/60 p-4">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Project brief</h4>
+          <p className="mt-2 text-sm text-muted-foreground">A saved BriefReady brief is not available yet. Review the original request and requirements above before deciding.</p>
+        </section>
+      )}
+
+      {review.feasibility_report ? (
+        <div className="rounded-xl border bg-white/65 p-3">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-primary">Latest feasibility and delivery plan</p>
+          <FeasibilityDashboard
+            sessionId={review.session.session_id}
+            report={review.feasibility_report}
+            session={review.session}
+            readOnly
+            canApprovePlan={false}
+            userRole="FREELANCER"
+          />
+        </div>
+      ) : (
+        <section className="rounded-xl border border-dashed bg-white/60 p-4">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Feasibility assessment</h4>
+          <p className="mt-2 text-sm text-muted-foreground">No feasibility report has been saved for this project yet. This does not replace or confirm any project requirements.</p>
+        </section>
+      )}
+    </section>
+  )
+}
 
 function invitationErrorMessage(cause: unknown, fallback: string): string {
   if (cause instanceof ApiRequestError) {
@@ -169,6 +291,19 @@ export function InviteFreelancerDialog({
     }
   }, [open, sessionId, freelancerId, search])
 
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    if (open) {
+      // Scroll to top of page
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+      // Lock body scroll
+      document.body.style.overflow = 'hidden'
+      return () => {
+        document.body.style.overflow = ''
+      }
+    }
+  }, [open])
+
   if (!open) return null
 
   const targetSession = sessionId || selectedSessionId
@@ -213,13 +348,20 @@ export function InviteFreelancerDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="invite-dialog-title"
+      onClick={(e) => {
+        // Close when clicking the backdrop
+        if (e.target === e.currentTarget) {
+          onClose()
+        }
+      }}
     >
-      <div className="glass-panel w-full max-w-lg rounded-2xl border bg-white/95 p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex min-h-full items-center justify-center p-4">
+        <div className="glass-panel w-full max-w-lg rounded-2xl border bg-white/95 p-6 shadow-2xl">
+          <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
               Collaborator invitation
@@ -369,6 +511,7 @@ export function InviteFreelancerDialog({
             </button>
           </div>
         </form>
+      </div>
       </div>
     </div>
   )
@@ -558,6 +701,27 @@ export function InvitationDetailCard({
   const isFreelancer = viewerRole === 'FREELANCER'
   const isPending = invitation.status === 'PENDING'
   const inactiveBlocked = isFreelancer && availability === 'INACTIVE'
+  const [projectReview, setProjectReview] = useState<InvitationProjectReviewData | null>(null)
+  const [projectReviewLoading, setProjectReviewLoading] = useState(false)
+  const [projectReviewError, setProjectReviewError] = useState('')
+
+  useEffect(() => {
+    if (!isFreelancer || !['PENDING', 'ACCEPTED'].includes(invitation.status)) {
+      setProjectReview(null)
+      setProjectReviewError('')
+      return
+    }
+    let active = true
+    setProjectReviewLoading(true)
+    setProjectReviewError('')
+    getInvitationProjectReview(invitation.id)
+      .then((review) => { if (active) setProjectReview(review) })
+      .catch((cause) => {
+        if (active) setProjectReviewError(invitationErrorMessage(cause, 'Project review details could not be loaded.'))
+      })
+      .finally(() => { if (active) setProjectReviewLoading(false) })
+    return () => { active = false }
+  }, [invitation.id, invitation.status, isFreelancer])
 
   return (
     <article className="glass-panel space-y-5 rounded-2xl border p-6" aria-label={`Invitation for ${invitation.project_title}`}>
@@ -624,6 +788,30 @@ export function InvitationDetailCard({
           </p>
         </section>
       </div>
+
+      {isFreelancer && (
+        <>
+          {projectReviewLoading ? (
+            <div role="status" className="flex items-center gap-2 rounded-xl border bg-white/70 p-4 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" /> Loading the project requirements, brief, and feasibility detailsâ€¦
+            </div>
+          ) : projectReviewError ? (
+            <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+              <p>{projectReviewError}</p>
+              <button type="button" onClick={() => {
+                setProjectReviewError('')
+                setProjectReviewLoading(true)
+                getInvitationProjectReview(invitation.id)
+                  .then(setProjectReview)
+                  .catch((cause) => setProjectReviewError(invitationErrorMessage(cause, 'Project review details could not be loaded.')))
+                  .finally(() => setProjectReviewLoading(false))
+              }} className="mt-2 font-semibold underline">Retry</button>
+            </div>
+          ) : projectReview ? (
+            <InvitationProjectReviewPanel review={projectReview} />
+          ) : null}
+        </>
+      )}
 
       {isFreelancer && clientProfile && (
         <section className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-4">

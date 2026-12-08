@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 import logging
+from typing import Any
 from uuid import UUID, uuid4
 
 from pymongo.errors import DuplicateKeyError
@@ -9,20 +10,25 @@ from pymongo.errors import DuplicateKeyError
 from app.database.mongodb import (
     briefs_collection,
     clarification_sessions_collection,
+    feasibility_reports_collection,
     freelancer_profiles_collection,
     project_invitations_collection,
     users_collection,
 )
 from app.schemas.auth_schema import AuthUser
+from app.schemas.feasibility_schema import FeasibilityReportResponse
 from app.schemas.invitation_schema import (
+    InvitationBriefReview,
     InvitationListResponse,
+    InvitationProjectReviewResponse,
     InvitationResponse,
     InvitationStatus,
 )
-from app.security.resource_access import project_session_query
+from app.security.resource_access import find_project_session_document, project_session_query
 from app.services.clarification_session_service import (
     SessionConflictError,
     assign_freelancer_from_invitation,
+    session_response_from_document,
 )
 from app.services.notification_service import create_notification
 from app.utils.exceptions import (
@@ -168,15 +174,27 @@ def create_invitation(
     except Exception as exc:
         raise DatabaseError("Invitation could not be created") from exc
 
-    create_notification(
-        recipient_id=freelancer_id,
-        notification_type="INVITATION_RECEIVED",
-        title=f"New invitation: {project_title}",
-        message=f"{client_name} invited you to collaborate on \"{project_title}\".",
-        related_session_id=project_id,
-        related_invitation_id=invitation_id,
-        link=f"/dashboard/invitations?invitationId={invitation_id}",
-    )
+    try:
+        notification = create_notification(
+            recipient_id=freelancer_id,
+            notification_type="INVITATION_RECEIVED",
+            title=f"New invitation: {project_title}",
+            message=f"{client_name} invited you to review the BriefReady scope and feasibility for \"{project_title}\".",
+            related_session_id=project_id,
+            related_invitation_id=invitation_id,
+            link=f"/dashboard/invitations/{invitation_id}",
+            required=True,
+        )
+        if notification is None:
+            raise DatabaseError("Invitation notification could not be saved")
+    except Exception as exc:
+        try:
+            invitations.delete_one({"_id": invitation_id, "status": "PENDING"})
+        except Exception:
+            logger.exception("Failed to roll back invitation without persisted notification invitation_id=%s", invitation_id)
+        if isinstance(exc, DatabaseError):
+            raise
+        raise DatabaseError("Invitation notification could not be saved") from exc
     logger.info(
         "Project invitation created invitation_id=%s session_id=%s client_id=%s freelancer_id=%s actor_id=%s",
         invitation_id,
@@ -270,6 +288,138 @@ def _require_visible_invitation(invitation_id: str, actor: AuthUser) -> dict:
 
 def get_invitation_detail(invitation_id: str, actor: AuthUser) -> InvitationResponse:
     return _to_invitation_response(_require_visible_invitation(invitation_id, actor))
+
+
+def _invitation_brief_review(brief_doc: dict, session) -> InvitationBriefReview:
+    body = brief_doc.get("brief") if isinstance(brief_doc.get("brief"), dict) else {}
+    raw_approvals = brief_doc.get("section_approvals") or {}
+    approvals = {
+        str(section): str(value.get("status"))
+        for section, value in raw_approvals.items()
+        if isinstance(value, dict) and value.get("status") in {"draft", "approved", "needs_revision"}
+    }
+    questions = []
+    for item in brief_doc.get("clarification_questions") or []:
+        if not isinstance(item, dict):
+            continue
+        questions.append({
+            key: item[key]
+            for key in (
+                "question", "related_requirement_id", "answer", "skipped", "priority",
+                "required", "why_needed",
+            )
+            if key in item
+        })
+
+    def safe_gaps(key: str) -> list[dict[str, Any]]:
+        result = []
+        for item in brief_doc.get(key) or []:
+            if not isinstance(item, dict):
+                continue
+            result.append({
+                field: item[field]
+                for field in ("requirement_id", "description", "status", "reason", "skipped", "question_id")
+                if field in item
+            })
+        return result
+
+    return InvitationBriefReview(
+        brief_id=str(brief_doc.get("brief_id") or session.generated_brief_id),
+        brief_version=int(brief_doc.get("brief_version") or 1),
+        draft_status=str(brief_doc.get("draft_status") or "draft_awaiting_client_review"),
+        title=body.get("title"),
+        overview=body.get("overview"),
+        scope=body.get("scope"),
+        acceptance_criteria=list(body.get("acceptance_criteria") or []),
+        requirements=session.requirements,
+        deliverables=list(brief_doc.get("deliverables") or []),
+        out_of_scope=list(brief_doc.get("out_of_scope") or []),
+        problem_statement=str(brief_doc.get("problem_statement") or ""),
+        objectives=list(brief_doc.get("objectives") or []),
+        target_users=list(brief_doc.get("target_users") or []),
+        user_roles_and_permissions=list(brief_doc.get("user_roles_and_permissions") or []),
+        features_and_modules=list(brief_doc.get("features_and_modules") or []),
+        non_functional_requirements=list(brief_doc.get("non_functional_requirements") or []),
+        technical_requirements=list(brief_doc.get("technical_requirements") or []),
+        dependencies=list(brief_doc.get("dependencies") or []),
+        assumptions=list(brief_doc.get("assumptions") or []),
+        clarification_questions=questions,
+        unresolved_decisions=safe_gaps("unresolved_decisions"),
+        missing_information=safe_gaps("missing_information"),
+        section_approvals=approvals,
+    )
+
+
+def get_invitation_project_review(invitation_id: str, actor: AuthUser) -> InvitationProjectReviewResponse:
+    invitation = _require_visible_invitation(invitation_id, actor)
+    if actor.role == "FREELANCER" and invitation.get("status") not in {"PENDING", "ACCEPTED"}:
+        raise NotFoundError("Invitation was not found")
+
+    session_id = str(invitation.get("session_id") or "")
+    sessions = clarification_sessions_collection()
+    briefs = briefs_collection()
+    reports = feasibility_reports_collection()
+    if not session_id or sessions is None:
+        raise DatabaseError("Invited project data is unavailable")
+
+    if actor.role == "FREELANCER" and invitation.get("status") == "PENDING":
+        project = sessions.find_one({"_id": session_id}) or sessions.find_one({"session_id": session_id})
+    else:
+        project = find_project_session_document(sessions, session_id, actor, "read")
+    if project is None:
+        raise NotFoundError("Invitation was not found")
+    if actor.role == "FREELANCER" and invitation.get("status") == "ACCEPTED":
+        if actor.id not in list(project.get("assigned_freelancer_ids") or []):
+            raise NotFoundError("Invitation was not found")
+
+    try:
+        session = session_response_from_document(project)
+        brief_view = None
+        if briefs is not None and session.generated_brief_id:
+            brief_doc = briefs.find_one({
+                "brief_id": session.generated_brief_id,
+                "clarification_session_id": session.session_id,
+            })
+            if brief_doc is not None:
+                brief_view = _invitation_brief_review(brief_doc, session)
+
+        report_view = None
+        if reports is not None:
+            report_docs = list(
+                reports.find({"session_id": session.session_id})
+                .sort([("report_version", -1), ("created_at", -1)])
+                .limit(1)
+            )
+            if report_docs:
+                report_doc = dict(report_docs[0])
+                report_doc.pop("_id", None)
+                report_doc.pop("_ai_metadata", None)
+                report_doc["plan_approval"] = {
+                    **(report_doc.get("plan_approval") or {}),
+                    "client_approved_by": None,
+                    "freelancer_approved_by": None,
+                }
+                report_doc["recommendation_decisions"] = {
+                    key: {**value, "decided_by_user_id": None}
+                    for key, value in (report_doc.get("recommendation_decisions") or {}).items()
+                    if isinstance(value, dict)
+                }
+                report_doc["revision_requests"] = []
+                stale = bool(report_doc.get("is_stale")) or int(report_doc.get("session_revision", -1)) != session.revision
+                report_doc["is_stale"] = stale
+                if stale and not report_doc.get("stale_reason"):
+                    report_doc["stale_reason"] = "Project requirements changed after this feasibility report was generated."
+                report_view = FeasibilityReportResponse.model_validate(report_doc)
+        return InvitationProjectReviewResponse(
+            project_title=str(invitation.get("project_title") or "BriefReady Project"),
+            session=session,
+            brief=brief_view,
+            feasibility_report=report_view,
+        )
+    except DatabaseError:
+        raise
+    except Exception as exc:
+        raise DatabaseError("Invitation project review could not be loaded") from exc
 
 
 def accept_invitation(invitation_id: str, actor: AuthUser) -> InvitationResponse:
