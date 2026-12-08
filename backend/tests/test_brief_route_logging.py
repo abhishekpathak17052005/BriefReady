@@ -62,11 +62,10 @@ def test_unexpected_generation_error_is_logged_and_response_stays_safe(tmp_path:
         logged = log_path.read_text(encoding="utf-8")
 
     assert response.status_code == 502
-    assert response.json() == {
-        "error": {
-            "code": "HTTP_ERROR",
-            "message": "Brief generation or evidence validation failed",
-        }
+    assert response.json()["error"] == {
+        "code": "HTTP_ERROR",
+        "message": "Brief generation or evidence validation failed",
+        "request_id": response.headers["x-request-id"],
     }
     assert "Brief generation failed" in logged
     assert "RuntimeError" in logged
@@ -104,11 +103,10 @@ def test_schema_validation_traceback_is_logged_without_input_values(tmp_path: Pa
         logged = log_path.read_text(encoding="utf-8")
 
     assert response.status_code == 502
-    assert response.json() == {
-        "error": {
-            "code": "HTTP_ERROR",
-            "message": "AI module returned an invalid brief schema",
-        }
+    assert response.json()["error"] == {
+        "code": "HTTP_ERROR",
+        "message": "AI module returned an invalid brief schema",
+        "request_id": response.headers["x-request-id"],
     }
     assert "AI module returned an invalid brief schema" in logged
     assert "ValidationError" in logged

@@ -1,0 +1,9 @@
+{
+  "_comment": "Updated automatically by scripts/bert_completeness/train_filter.py",
+  "latest_classifier": null,
+  "model_type": null,
+  "feature_schema": "1.0.0",
+  "evaluation": null,
+  "created_at": null,
+  "filtering_mode": null
+}

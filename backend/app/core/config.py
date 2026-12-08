@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     gemini_embedding_model: str = "gemini-embedding-001"
     embedding_dimension: int = 768
     knowledge_retrieval_top_k: int = Field(default=4, ge=1, le=20)
+    knowledge_retrieval_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     knowledge_similarity_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     auth_session_ttl_hours: int = Field(default=12, ge=1, le=720)
     auth_cookie_secure: bool | None = None
