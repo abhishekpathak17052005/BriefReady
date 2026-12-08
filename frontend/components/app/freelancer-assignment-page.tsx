@@ -296,13 +296,13 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               <button type="button" onClick={() => setReloadDirectory((value) => value + 1)} className="mt-3 rounded-lg border bg-white/80 px-3 py-2 text-sm font-semibold">Try again</button>
             </section>
           ) : directoryLoading ? (
-            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Loading freelancer cards" aria-busy="true">
-              {Array.from({ length: 6 }, (_, index) => <div key={index} className="glass-panel h-72 animate-pulse rounded-2xl border bg-white/50" />)}
+            <section className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 19rem), 1fr))' }} aria-label="Loading freelancer cards" aria-busy="true">
+              {Array.from({ length: 6 }, (_, index) => <div key={index} className="glass-panel h-80 animate-pulse rounded-3xl border bg-white/50" />)}
             </section>
           ) : directory?.items.length ? (
             <>
-              <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Available freelancers">
-                {directory.items.map((freelancer) => {
+              <section className="grid items-stretch gap-5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 19rem), 1fr))' }} aria-label="Available freelancers">
+                {directory.items.map((freelancer, index) => {
                   const selected = selectedIds.includes(freelancer.id)
                   const isAssigned = assignedIds.includes(freelancer.id)
                   const canAdd = selected || selectedIds.length < 20
@@ -312,70 +312,77 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                   const membership = memberTenure(freelancer.joined_at)
                   const portfolio = freelancer.portfolio_preview?.[0]
                   return (
-                    <article key={freelancer.id} className={`glass-panel flex min-h-[420px] flex-col overflow-hidden rounded-2xl border transition duration-200 hover:-translate-y-1 hover:shadow-lg ${selected ? 'border-emerald-300 ring-1 ring-emerald-200/80' : 'border-white/80'}`}>
+                    <motion.article
+                      key={freelancer.id}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      whileHover={{ y: -3 }}
+                      transition={{ duration: 0.3, delay: Math.min(index * 0.045, 0.24), ease: EASE_OUT }}
+                      className={`glass-panel flex flex-col overflow-hidden rounded-3xl border shadow-sm transition-shadow duration-200 hover:shadow-xl ${selected ? 'border-emerald-300 ring-1 ring-emerald-200/80' : 'border-white/80'}`}
+                    >
                       <div className="h-1.5 bg-gradient-to-r from-emerald-700 via-teal-500 to-cyan-400" />
-                      <div className="flex flex-1 flex-col p-5">
-                        <div className="flex items-start gap-3">
+                      <div className="flex flex-1 flex-col p-5 md:p-6">
+                        <div className="flex items-start gap-3.5">
                           <input
                             aria-label={`${selected ? 'Remove' : 'Assign'} ${freelancer.full_name}`}
                             type="checkbox"
                             checked={selected}
                             disabled={saving || (!canAdd && !selected)}
                             onChange={() => toggleFreelancer(freelancer.id)}
-                            className="mt-4 size-4 shrink-0 accent-emerald-700"
+                            className="mt-5 size-5 shrink-0 rounded accent-emerald-700"
                           />
-                          {freelancer.photo_url ? <img src={freelancer.photo_url} alt="" className="size-12 shrink-0 rounded-2xl object-cover ring-2 ring-white shadow-sm" /> : <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-100 text-sm font-bold text-emerald-950 ring-2 ring-white shadow-sm" aria-hidden="true">{initials(freelancer.full_name)}</span>}
+                          {freelancer.photo_url ? <img src={freelancer.photo_url} alt="" className="size-14 shrink-0 rounded-2xl object-cover ring-2 ring-white shadow-sm" /> : <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-100 text-base font-bold text-emerald-950 ring-2 ring-white shadow-sm" aria-hidden="true">{initials(freelancer.full_name)}</span>}
                           <div className="min-w-0 flex-1">
-                            <h3 className="truncate font-semibold text-foreground">{freelancer.full_name}</h3>
-                            <p className="mt-1 line-clamp-2 min-h-9 text-xs leading-relaxed text-muted-foreground">{freelancer.headline || 'Professional freelancer on BriefReady'}</p>
+                            <h3 className="truncate text-lg font-semibold tracking-tight text-foreground">{freelancer.full_name}</h3>
+                            <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-relaxed text-muted-foreground">{freelancer.headline || 'Professional freelancer on BriefReady'}</p>
                           </div>
-                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${selected ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}>
+                          <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${selected ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}>
                             {selected ? isAssigned ? 'Assigned' : 'Selected' : 'Available'}
                           </span>
                         </div>
 
-                        <div className="mt-4 grid grid-cols-2 gap-2">
-                          <div className="rounded-xl border border-emerald-100 bg-emerald-50/65 p-3">
-                            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-950"><CalendarDays className="size-3.5" aria-hidden="true" /> On BriefReady</div>
-                            <p className="mt-1 text-sm font-bold text-emerald-950">{membership.tenure}</p>
-                            <p className="mt-0.5 text-[10px] text-emerald-900/70">Member since {membership.date}</p>
+                        <div className="mt-5 flex flex-wrap gap-2.5">
+                          <div className="min-w-[9.5rem] flex-1 rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white/80 p-3.5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-emerald-950"><CalendarDays className="size-4" aria-hidden="true" /> Platform tenure</div>
+                            <p className="mt-1.5 text-base font-bold text-emerald-950">{membership.tenure}</p>
+                            <p className="mt-0.5 text-xs text-emerald-900/70">Member since {membership.date}</p>
                           </div>
-                          <div className="rounded-xl border border-slate-200 bg-white/65 p-3">
-                            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600"><Star className="size-3.5" aria-hidden="true" /> Project reviews</div>
-                            <p className="mt-1 text-sm font-bold text-slate-700">Not available</p>
-                            <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">Verified platform ratings are not recorded yet.</p>
+                          <div className="min-w-[9.5rem] flex-1 rounded-2xl border border-slate-200 bg-white/70 p-3.5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600"><Star className="size-4" aria-hidden="true" /> Project reviews</div>
+                            <p className="mt-1.5 text-base font-bold text-slate-700">Not available yet</p>
+                            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Verified platform ratings are not recorded yet.</p>
                           </div>
                         </div>
 
                         <div className="mt-4">
-                          <p className="text-[11px] font-bold uppercase tracking-[0.13em] text-muted-foreground">Areas of expertise</p>
-                          <div className="mt-2 flex min-h-7 flex-wrap gap-1.5">
-                            {domains.slice(0, 4).map((domain) => <span key={domain} className="rounded-full border border-teal-100 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-900">{domain}</span>)}
-                            {!domains.length && <span className="text-xs text-muted-foreground">No domains added yet</span>}
+                          <p className="text-xs font-bold uppercase tracking-[0.13em] text-muted-foreground">Areas of expertise</p>
+                          <div className="mt-2.5 flex min-h-7 flex-wrap gap-2">
+                            {domains.slice(0, 4).map((domain) => <span key={domain} className="rounded-full border border-teal-100 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900">{domain}</span>)}
+                            {!domains.length && <span className="text-sm text-muted-foreground">Expertise not listed on this profile</span>}
                           </div>
                         </div>
 
                         <div className="mt-3">
-                          <p className="text-[11px] font-bold uppercase tracking-[0.13em] text-muted-foreground">Skills &amp; tools</p>
-                          <div className="mt-2 flex min-h-7 flex-wrap gap-1.5">
-                            {[...skills, ...technologies].slice(0, 7).map((item) => <span key={item} className="rounded-lg border border-white bg-white/75 px-2 py-1 text-[10px] font-medium text-slate-700">{item}</span>)}
-                            {!skills.length && !technologies.length && <span className="text-xs text-muted-foreground">No skills or tools added yet</span>}
+                          <p className="text-xs font-bold uppercase tracking-[0.13em] text-muted-foreground">Skills &amp; tools</p>
+                          <div className="mt-2.5 flex min-h-7 flex-wrap gap-2">
+                            {[...skills, ...technologies].slice(0, 7).map((item) => <span key={item} className="rounded-lg border border-white bg-white/75 px-2.5 py-1.5 text-xs font-medium text-slate-700">{item}</span>)}
+                            {!skills.length && !technologies.length && <span className="text-sm text-muted-foreground">Skills and tools not listed</span>}
                           </div>
-                          <p className="mt-2 text-xs text-muted-foreground">{freelancer.years_of_experience === null || freelancer.years_of_experience === undefined ? 'Experience not provided' : `${freelancer.years_of_experience} years professional experience`}</p>
+                          <p className="mt-3 text-sm text-muted-foreground">{freelancer.years_of_experience === null || freelancer.years_of_experience === undefined ? 'Years of experience not provided' : `${freelancer.years_of_experience} years of professional experience`}</p>
                         </div>
 
-                        {portfolio && <div className="mt-4 rounded-xl border border-white bg-white/55 p-3">
-                          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600"><BriefcaseBusiness className="size-3.5" aria-hidden="true" /> Portfolio preview</p>
-                          <p className="mt-1.5 truncate text-sm font-semibold">{portfolio.title}</p>
-                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{portfolio.description}</p>
+                        {portfolio && <div className="mt-5 rounded-2xl border border-white bg-white/60 p-4">
+                          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-600"><BriefcaseBusiness className="size-4" aria-hidden="true" /> Portfolio highlight</p>
+                          <p className="mt-2 truncate text-base font-semibold">{portfolio.title}</p>
+                          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{portfolio.description}</p>
                         </div>}
 
-                        <div className="mt-auto flex items-center justify-between gap-3 pt-5">
-                          <Link href={`/dashboard/freelancers/${encodeURIComponent(freelancer.id)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-900 hover:underline">View profile <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
-                          <span className="text-[10px] text-muted-foreground">{freelancer.years_of_experience != null ? `${freelancer.years_of_experience}+ yrs experience` : 'Profile details'}</span>
+                        <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-200/70 pt-5">
+                          <Link href={`/dashboard/freelancers/${encodeURIComponent(freelancer.id)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-50">View full profile <ArrowRight className="size-4" aria-hidden="true" /></Link>
+                          <span className="text-xs text-muted-foreground">{freelancer.years_of_experience != null ? `${freelancer.years_of_experience} yrs experience` : 'Profile details'}</span>
                         </div>
                       </div>
-                    </article>
+                    </motion.article>
                   )
                 })}
               </section>
