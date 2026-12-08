@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { motion } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +17,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
+import { EASE_OUT } from '@/components/motion/primitives'
 import {
   ApiRequestError,
   getClarificationSession,
@@ -182,7 +184,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-5 pb-24">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 pb-28">
       <Link
         href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`}
         className="inline-flex w-fit items-center gap-2 rounded-lg px-1 py-1 text-sm font-semibold text-muted-foreground transition hover:text-primary"
@@ -190,7 +192,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
         <ArrowLeft className="size-4" aria-hidden="true" /> Back to project
       </Link>
 
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-800 px-6 py-7 text-white shadow-lg md:px-9 md:py-9">
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-800 px-6 py-8 text-white shadow-xl md:px-10 md:py-10">
         <div className="pointer-events-none absolute -right-16 -top-28 size-80 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -right-2 -top-14 size-56 rounded-full border border-white/10" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
@@ -199,7 +201,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               <Sparkles className="size-4" aria-hidden="true" /> Project team
             </p>
             <h1 className="mt-3 text-3xl font-bold tracking-tight md:text-4xl">Find the right freelancer</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-emerald-50/90">
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-emerald-50/90">
               Compare real profile expertise, portfolio work, and time on BriefReady. Only the freelancers you assign can access this project.
             </p>
             {projectSummary && <p className="mt-4 line-clamp-2 max-w-2xl rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-sm text-white/90">{projectSummary}</p>}
@@ -224,15 +226,15 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
         </section>
       ) : (
         <>
-          <section className="glass-panel rounded-2xl border p-5 md:p-6">
+          <section className="glass-panel rounded-2xl border p-5 md:p-7">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Freelancer directory</p>
-                <h2 className="mt-1 text-xl font-semibold">Explore active professionals</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Filter by name, domain, skills, tools, and experience. Browse a profile for more detail.</p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight">Explore active professionals</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">Narrow the list by expertise, skills, tools, or experience. Open a profile for the full portfolio.</p>
               </div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/75 px-3 py-1.5 text-xs font-semibold text-emerald-900">
-                <ShieldCheck className="size-4" aria-hidden="true" /> Active accounts only
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/75 px-3.5 py-2 text-sm font-semibold text-emerald-900">
+                <ShieldCheck className="size-4" aria-hidden="true" /> Active profiles only
               </span>
             </div>
             <form onSubmit={applyFilters} className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
