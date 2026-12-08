@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies import require_csrf
 from app.schemas.auth_schema import AuthUser, MessageResponse
-from app.schemas.invitation_schema import NotificationListResponse, NotificationResponse
+from app.schemas.notification_schema import NotificationListResponse, NotificationResponse
 from app.security.authentication import current_user
 from app.services.notification_service import (
     list_my_notifications,

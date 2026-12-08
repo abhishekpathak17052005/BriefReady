@@ -8,7 +8,7 @@ Verifies that:
 """
 
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 from ai_engine.app.bert_completeness.schemas.completeness_schema import (
     CompletenessAnalysisResult,
@@ -45,7 +45,6 @@ class TestBriefWorkflowIncludesBert(unittest.IsolatedAsyncioTestCase):
 
     async def test_brief_workflow_calls_bert_node(self):
         """run_completeness_analysis must be called during brief generation."""
-        from ai_engine.app.nodes.completeness_analysis import run_completeness_analysis
         from ai_engine.app.workflows.brief_workflow import build_brief_workflow
 
         completeness_called = []

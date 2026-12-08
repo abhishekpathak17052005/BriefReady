@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { createBrief } from './brief-engine'
 import { DEFAULT_PROFILE } from './sample-data'
-import type { Brief, Period, Profile, Role } from './types'
+import type { Brief, Period, Profile } from './types'
 
 interface State { briefs: Brief[]; profile: Profile; period: Period }
 const STORAGE_KEY = 'briefready:demo:v1'

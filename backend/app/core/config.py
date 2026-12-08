@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,7 +22,6 @@ class Settings(BaseSettings):
     clarification_brief_ai_function: str = "generate_clarification_project_brief"
     clarification_explanation_ai_function: str = "explain_clarification_term"
     feasibility_ai_function: str = "assess_project_feasibility"
-    execution_phases_ai_function: str = "generate_execution_phases"
     evidence_module: str = "evidence_module"
     evidence_function: str = "validate_requirements"
     mongodb_uri: str | None = None

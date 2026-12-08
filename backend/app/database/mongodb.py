@@ -76,17 +76,6 @@ def _create_indexes() -> None:
     database["freelancer_profiles"].create_index([("availability_status", 1), ("updated_at", -1)], background=True)
     database["client_profiles"].create_index("user_id", unique=True, background=True)
     
-    # Invitations
-    database["project_invitations"].create_index([("freelancer_id", 1), ("status", 1), ("created_at", -1)], background=True)
-    database["project_invitations"].create_index([("session_id", 1), ("status", 1), ("created_at", -1)], background=True)
-    database["project_invitations"].create_index([("client_id", 1), ("created_at", -1)], background=True)
-    database["project_invitations"].create_index(
-        [("session_id", 1), ("freelancer_id", 1)],
-        unique=True,
-        partialFilterExpression={"status": "PENDING"},
-        background=True,
-    )
-    
     # Notifications
     database["notifications"].create_index([("recipient_id", 1), ("is_read", 1), ("created_at", -1)], background=True)
     database["notifications"].create_index([("recipient_id", 1), ("created_at", -1)], background=True)
@@ -163,22 +152,10 @@ def client_profiles_collection() -> Collection | None:
     return _client[get_settings().mongodb_database]["client_profiles"]
 
 
-def project_invitations_collection() -> Collection | None:
-    if _client is None:
-        return None
-    return _client[get_settings().mongodb_database]["project_invitations"]
-
-
 def notifications_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["notifications"]
-
-
-def project_execution_phases_collection() -> Collection | None:
-    if _client is None:
-        return None
-    return _client[get_settings().mongodb_database]["project_execution_phases"]
 
 
 def project_messages_collection() -> Collection | None:

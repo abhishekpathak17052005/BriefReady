@@ -5,7 +5,7 @@ exercised without any real model artifacts.
 """
 
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 from ai_engine.app.bert_completeness.schemas.completeness_schema import (
     CompletenessAnalysisResult,

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from app.database.mongodb import (
+    briefs_collection,
     clarification_sessions_collection,
     project_messages_collection,
     users_collection,
@@ -17,9 +18,35 @@ from app.schemas.project_chat_schema import (
     ProjectMessageResponse,
 )
 from app.security.resource_access import SessionIdentifier, project_list_query, require_project_document
-from app.services.invitation_service import _extract_project_context
 from app.services.notification_service import notify_project_participants
 from app.utils.exceptions import DatabaseError, InvalidInputError
+
+
+def _truncate_text(text: str, limit: int) -> str:
+    cleaned = " ".join(text.split())
+    if len(cleaned) <= limit:
+        return cleaned
+    return f"{cleaned[: limit - 1].rstrip()}…"
+
+
+def _extract_project_context(session_doc: dict) -> tuple[str, str]:
+    session_id = str(session_doc.get("session_id") or session_doc["_id"])
+    brief_id = session_doc.get("generated_brief_id")
+    briefs = briefs_collection()
+    if briefs is not None and isinstance(brief_id, str) and brief_id:
+        brief_doc = briefs.find_one({"clarification_session_id": session_id, "brief_id": brief_id})
+        if brief_doc and isinstance(brief_doc.get("brief"), dict):
+            title = str(brief_doc["brief"].get("title", "")).strip()
+            overview = str(brief_doc["brief"].get("overview", "")).strip()
+            if title:
+                return _truncate_text(title, 140), _truncate_text(
+                    overview or str(session_doc.get("original_request", "")),
+                    500,
+                )
+
+    original = str(session_doc.get("original_request", "")).strip() or "BriefReady Project"
+    first_sentence = original.split(".")[0].strip() or original
+    return _truncate_text(first_sentence, 90), _truncate_text(original, 500)
 
 
 def _canonical_session_id(session_doc: dict) -> str:

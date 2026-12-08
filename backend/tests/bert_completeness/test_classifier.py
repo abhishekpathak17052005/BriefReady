@@ -16,7 +16,6 @@ from ai_engine.app.bert_completeness.classifier.relevance_classifier import (
 from ai_engine.app.bert_completeness.features.feature_schema import (
     FEATURE_SCHEMA_VERSION,
     FeatureVector,
-    MISSING_VALUE,
 )
 
 

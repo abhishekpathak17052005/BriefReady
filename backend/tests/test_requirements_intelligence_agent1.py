@@ -1,11 +1,9 @@
 """Tests for Agent 1 requirements intelligence, multi-select, approvals, change history, and Agent 2 contract."""
 
 from copy import deepcopy
-from datetime import datetime, timezone
 import os
 import sys
 from unittest.mock import AsyncMock, patch
-from uuid import uuid4
 
 from fastapi.testclient import TestClient
 

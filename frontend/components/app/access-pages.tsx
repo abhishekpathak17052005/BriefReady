@@ -354,10 +354,8 @@ export function WorkspaceOverview({ role }: { role: AuthRole }) {
           <div><h2 className="text-lg font-semibold">Recent Projects</h2><p className="mt-1 text-sm text-muted-foreground">{isPartial ? `Showing the latest ${projects.length} projects available to your account.` : 'Projects loaded from your authenticated workspace.'}</p></div>
           <div className="flex flex-wrap gap-2">
             {role === 'CLIENT' && <Link href="/dashboard/new" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create Project</Link>}
-            {role === 'CLIENT' && <Link href="/dashboard/invitations" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">Invitations</Link>}
             {role === 'CLIENT' && <Link href="/dashboard/profile" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">My Profile</Link>}
             {role === 'ADMIN' && <Link href="/dashboard/admin#project-review" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Review Projects</Link>}
-            {role === 'FREELANCER' && <Link href="/dashboard/invitations" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Invitations</Link>}
             {role === 'FREELANCER' && <Link href="/dashboard/availability" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">Availability</Link>}
             {role === 'FREELANCER' && <Link href="/dashboard/profile" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">My Profile</Link>}
             {role === 'FREELANCER' && <Link href="/dashboard/assigned" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">View All</Link>}

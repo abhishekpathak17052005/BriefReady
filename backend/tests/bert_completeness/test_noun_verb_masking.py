@@ -9,11 +9,8 @@ Verifies:
 """
 
 import unittest
-from unittest.mock import MagicMock
-
 from ai_engine.app.bert_completeness.masking.noun_verb_masker import (
     MASK_TOKEN,
-    MaskedInput,
     _replace_first_occurrence,
     build_masked_inputs,
 )

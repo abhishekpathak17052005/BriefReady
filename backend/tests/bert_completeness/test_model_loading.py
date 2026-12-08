@@ -53,9 +53,6 @@ class TestModelLoading(unittest.TestCase):
 
     def test_get_bert_uses_singleton(self):
         """get_bert should not load the model a second time."""
-        from ai_engine.app.bert_completeness import bert as bert_pkg
-        from ai_engine.app.bert_completeness.bert import model as model_mod
-
         fake_model = MagicMock()
         fake_model.eval = MagicMock(return_value=fake_model)
         fake_model.to = MagicMock(return_value=fake_model)

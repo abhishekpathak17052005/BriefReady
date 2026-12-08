@@ -131,7 +131,7 @@ def _patch_env(sessions, users, messages, notifications, briefs):
         patch("app.database.mongodb.clarification_sessions_collection", return_value=sessions),
         patch("app.services.project_chat_service.project_messages_collection", return_value=messages),
         patch("app.services.project_chat_service.users_collection", return_value=users),
-        patch("app.services.invitation_service.briefs_collection", return_value=briefs),
+        patch("app.services.project_chat_service.briefs_collection", return_value=briefs),
         patch("app.services.notification_service.notifications_collection", return_value=notifications),
         patch("app.services.notification_service.users_collection", return_value=users),
         patch("app.services.notification_service.email_delivery_configured", return_value=False),

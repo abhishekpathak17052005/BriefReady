@@ -417,17 +417,18 @@ def test_availability_controls_discovery_and_preserves_existing_assignments(monk
         assert directory.status_code == 200
         assert directory.json()["items"] == [{"id": FREELANCER_B_ID, "full_name": "Dana Specialist"}]
 
-        # Client cannot grant Dana access directly; the invitation workflow requires her acceptance.
+        # Active freelancers receive project access when the owner saves assignments.
         direct_add = c_client.put(
             f"/api/v1/clarification-sessions/{SESSION_OWNED}/assignments",
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id, FREELANCER_B_ID]},
             headers=csrf,
         )
-        assert direct_add.status_code == 422
+        assert direct_add.status_code == 200
         fetched_assignments = c_client.get(f"/api/v1/clarification-sessions/{SESSION_OWNED}/assignments")
         assert fetched_assignments.status_code == 200
         assert {item["id"] for item in fetched_assignments.json()["assigned_freelancers"]} == {
             TEST_FREELANCER.id,
+            FREELANCER_B_ID,
         }
 
     # Unassigned inactive freelancer cannot receive a NEW assignment

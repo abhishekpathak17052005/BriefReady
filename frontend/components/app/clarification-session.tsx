@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, Loader2, MessageCircle, Quote } from 'lucide-react'
 import { RequirementExplanationPopover } from '@/components/ui/ai-explanation-popover'
 import {
@@ -26,10 +26,8 @@ import { Link } from '@/components/navigation/link'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
 import { safeFeasibilityErrorMessage } from '@/lib/feasibility'
-import { ExecutionPhasesPanel } from '@/components/app/execution-phases-panel'
 import { FeasibilityDashboard } from '@/components/app/feasibility-dashboard'
 import { FreelancerAssignmentPanel } from '@/components/app/freelancer-assignment-panel'
-import { ProjectInvitationsPanel } from '@/components/app/invitation-views'
 import { PrdBriefEditor } from '@/components/app/prd-brief-editor'
 import { useAuth } from '@/components/auth/auth-provider'
 
@@ -50,53 +48,10 @@ function ExplainButton({
   questionId?: string
   requirementId?: string
 }) {
-  const panelId = useId()
-  const triggerRef = useRef<HTMLSpanElement | null>(null)
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [explanation, setExplanation] = useState<PlainLanguageExplanation | null>(null)
-  const [offsetX, setOffsetX] = useState(0)
-  const [openAbove, setOpenAbove] = useState(false)
-
-  useLayoutEffect(() => {
-    if (!open) return
-    function updatePlacement() {
-      const trigger = triggerRef.current
-      if (!trigger) return
-      const rect = trigger.getBoundingClientRect()
-      const panelWidth = Math.min(340, window.innerWidth - 32)
-      const desiredLeft = Math.max(16, Math.min(rect.left, window.innerWidth - panelWidth - 16))
-      setOffsetX(desiredLeft - rect.left)
-      setOpenAbove(window.innerHeight - rect.bottom < 260 && rect.top > 280)
-    }
-    updatePlacement()
-    window.addEventListener('resize', updatePlacement)
-    window.addEventListener('scroll', updatePlacement, true)
-    return () => {
-      window.removeEventListener('resize', updatePlacement)
-      window.removeEventListener('scroll', updatePlacement, true)
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    function onPointerDown(event: MouseEvent) {
-      if (triggerRef.current && !triggerRef.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    document.addEventListener('mousedown', onPointerDown)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('mousedown', onPointerDown)
-    }
-  }, [open])
-
   async function loadExplanation() {
     setOpen(true)
     if (loading || explanation) return
@@ -263,7 +218,6 @@ export function ClarificationSessionPage() {
   const { user } = useAuth()
   const canAnswerClarifications = user?.role === 'CLIENT' || user?.role === 'ADMIN'
   const { sessionId = '' } = useParams()
-  const navigate = useNavigate()
   const [session, setSession] = useState<ClarificationSession | null>(null)
   const [selectedQuestionId, setSelectedQuestionId] = useState('')
   const [selectedOption, setSelectedOption] = useState('')
@@ -874,18 +828,9 @@ export function ClarificationSessionPage() {
         onJumpToQuestion={jumpToQuestion}
       />
 
-      <ExecutionPhasesPanel
-        sessionId={session.session_id}
-        userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
-      />
-
       {canAnswerClarifications ? (
         <div className="space-y-4">
           <FreelancerAssignmentPanel sessionId={session.session_id} />
-          <ProjectInvitationsPanel
-            sessionId={session.session_id}
-            projectTitle={generatedBrief?.brief.title || session.original_request.slice(0, 80)}
-          />
         </div>
       ) : (
         <div className="space-y-3">

@@ -1,6 +1,5 @@
 import hmac
 from collections.abc import Callable
-from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
 

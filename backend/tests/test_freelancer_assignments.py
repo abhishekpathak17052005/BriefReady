@@ -302,27 +302,17 @@ def test_assignment_lifecycle_audit_log_and_freelancer_read_only_brief_access(mo
         )
         assert inactive_resp.status_code == 422
 
-        # A client cannot grant access without the freelancer's explicit acceptance.
+        # The project owner can assign an active freelancer directly.
         assigned_resp = owner.put(
             f"/api/v1/clarification-sessions/{SESSION_OWNED}/assignments",
             headers=headers,
-            json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
-        )
-        assert assigned_resp.status_code == 422
-        assert "invitation" in assigned_resp.json()["error"]["message"].lower()
-
-    admin_scope, admin = _make_client(TEST_ADMIN)
-    with admin_scope:
-        assigned_resp = admin.put(
-            f"/api/v1/clarification-sessions/{SESSION_OWNED}/assignments",
-            headers=_csrf_headers(admin),
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
         )
         assert assigned_resp.status_code == 200
 
     assert len(audit_logs.documents) == 1
     first_audit = next(iter(audit_logs.documents.values()))
-    assert first_audit["actor_id"] == TEST_ADMIN.id
+    assert first_audit["actor_id"] == TEST_CLIENT.id
     assert first_audit["session_id"] == SESSION_OWNED
     assert first_audit["previous_assigned_freelancer_ids"] == []
     assert first_audit["new_assigned_freelancer_ids"] == [TEST_FREELANCER.id]

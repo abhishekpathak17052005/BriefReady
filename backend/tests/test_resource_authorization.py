@@ -207,7 +207,7 @@ def test_freelancer_access_requires_explicit_assignment_and_never_exposes_metada
         ).status_code == 404
 
 
-def test_client_additions_require_invitation_and_admin_can_manage_assignments(monkeypatch):
+def test_client_owner_can_assign_freelancers_and_cross_owner_access_is_denied(monkeypatch):
     sessions = MemoryCollection([
         session_document(SESSION_A, owner_id=TEST_CLIENT.id),
         session_document(SESSION_B, owner_id=TEST_OTHER_CLIENT.id),
@@ -240,9 +240,8 @@ def test_client_additions_require_invitation_and_admin_can_manage_assignments(mo
             headers=headers,
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
         )
-        assert direct_assignment.status_code == 422
-        assert "invitation" in direct_assignment.json()["error"]["message"].lower()
-        assert sessions.documents[SESSION_A]["assigned_freelancer_ids"] == []
+        assert direct_assignment.status_code == 200
+        assert sessions.documents[SESSION_A]["assigned_freelancer_ids"] == [TEST_FREELANCER.id]
 
     freelancer_scope, freelancer = make_client(TEST_FREELANCER)
     with freelancer_scope:

@@ -28,7 +28,7 @@ from app.services.clarification_session_service import (
     get_clarification_session,
     submit_clarification_answer,
 )
-from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError, StructuredOutputError
+from app.utils.exceptions import DatabaseError, InvalidInputError, NotFoundError, StructuredOutputError
 from ai_engine.app.nodes.analysis import (
     deduplicate_extracted_requirements,
     generate_clarification_followups,

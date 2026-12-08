@@ -546,37 +546,6 @@ export interface FeasibilityApprovalUpdatePayload {
   approval_notes?: string | null
 }
 
-export type ExecutionPhaseStatus = 'pending' | 'in_progress' | 'completed'
-
-export interface ExecutionPhaseItem {
-  phase_id: string
-  order: number
-  title: string
-  description: string
-  deliverables: string[]
-  estimated_duration: string
-  status: ExecutionPhaseStatus
-  completed_at: string | null
-  completed_by_user_id: string | null
-  completed_by_name: string | null
-  completion_note: string | null
-  email_sent: boolean
-  email_recipient: string | null
-  email_sent_at: string | null
-}
-
-export interface ExecutionPlanResponse {
-  session_id: string
-  project_title: string
-  generation_source: 'gemini_ai' | 'deterministic_fallback'
-  phases: ExecutionPhaseItem[]
-  current_phase_order: number | null
-  completed_count: number
-  total_count: number
-  created_at: string
-  updated_at: string
-}
-
 export interface RecentClarificationSession {
   sessionId: string
   projectDescription: string
@@ -1063,39 +1032,6 @@ export function resolveSessionFeasibilityRevision(
   )
 }
 
-export function getSessionExecutionPhases(sessionId: string): Promise<ExecutionPlanResponse> {
-  return request<ExecutionPlanResponse>(
-    `/clarification-sessions/${encodeURIComponent(sessionId)}/phases`,
-  )
-}
-
-export function generateSessionExecutionPhases(
-  sessionId: string,
-  payload: { force_regenerate?: boolean } = {},
-): Promise<ExecutionPlanResponse> {
-  return request<ExecutionPlanResponse>(
-    `/clarification-sessions/${encodeURIComponent(sessionId)}/phases`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ force_regenerate: Boolean(payload.force_regenerate) }),
-    },
-  )
-}
-
-export function completeExecutionPhase(
-  sessionId: string,
-  phaseId: string,
-  payload: { completion_note?: string | null } = {},
-): Promise<ExecutionPlanResponse> {
-  return request<ExecutionPlanResponse>(
-    `/clarification-sessions/${encodeURIComponent(sessionId)}/phases/${encodeURIComponent(phaseId)}/complete`,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-  )
-}
-
 export function getRecentClarificationSessions(): RecentClarificationSession[] {
   if (typeof window === 'undefined') return []
   try {
@@ -1259,9 +1195,8 @@ export function getSessionClientProfile(sessionId: string): Promise<ClientProfil
   )
 }
 
-export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED'
-
 export type NotificationType =
+  // Legacy invitation events remain readable for existing notification history.
   | 'INVITATION_RECEIVED'
   | 'INVITATION_ACCEPTED'
   | 'INVITATION_DECLINED'
@@ -1275,78 +1210,6 @@ export type NotificationType =
   | 'FEASIBILITY_REPORT_READY'
   | 'FEASIBILITY_PLAN_APPROVAL_UPDATED'
 
-export interface ProjectInvitation {
-  id: string
-  session_id: string
-  freelancer_id: string
-  freelancer_name: string
-  client_id: string
-  client_name: string
-  message: string
-  project_title: string
-  project_summary: string
-  status: InvitationStatus
-  created_at: string
-  updated_at: string
-  responded_at: string | null
-  cancelled_at: string | null
-}
-
-export interface InvitationBriefReview {
-  brief_id: string
-  brief_version: number
-  draft_status: string
-  title: string | null
-  overview: string | null
-  scope: string | null
-  acceptance_criteria: string[]
-  requirements: ClarificationRequirement[]
-  deliverables: string[]
-  out_of_scope: string[]
-  problem_statement: string
-  objectives: string[]
-  target_users: string[]
-  user_roles_and_permissions: string[]
-  features_and_modules: string[]
-  non_functional_requirements: string[]
-  technical_requirements: string[]
-  dependencies: string[]
-  assumptions: string[]
-  clarification_questions: Array<{
-    question?: string
-    related_requirement_id?: string | null
-    answer?: string | null
-    skipped?: boolean
-    priority?: 'required' | 'important' | 'optional'
-    required?: boolean
-    why_needed?: string
-  }>
-  unresolved_decisions: Array<{
-    requirement_id?: string
-    description?: string
-    status?: RequirementStatus
-    reason?: string
-    skipped?: boolean
-    question_id?: string | null
-  }>
-  missing_information: InvitationBriefReview['unresolved_decisions']
-  section_approvals: Record<string, string>
-}
-
-export interface InvitationProjectReview {
-  project_title: string
-  session: ClarificationSession
-  brief: InvitationBriefReview | null
-  feasibility_report: FeasibilityReport | null
-}
-
-export interface InvitationListResponse {
-  items: ProjectInvitation[]
-  total: number
-  offset: number
-  limit: number
-}
-
 export interface AppNotification {
   id: string
   recipient_id: string
@@ -1354,7 +1217,6 @@ export interface AppNotification {
   title: string
   message: string
   related_session_id: string | null
-  related_invitation_id: string | null
   link: string | null
   is_read: boolean
   created_at: string
@@ -1367,85 +1229,6 @@ export interface NotificationListResponse {
   unread_count: number
   offset: number
   limit: number
-}
-
-export function createInvitation(input: {
-  session_id: string
-  freelancer_id: string
-  message: string
-}): Promise<ProjectInvitation> {
-  return request<ProjectInvitation>('/invitations', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  })
-}
-
-export function createSessionInvitation(
-  sessionId: string,
-  input: { freelancer_id: string; message: string },
-): Promise<ProjectInvitation> {
-  return request<ProjectInvitation>(
-    `/clarification-sessions/${encodeURIComponent(sessionId)}/invitations`,
-    {
-      method: 'POST',
-      body: JSON.stringify(input),
-    },
-  )
-}
-
-export function listSessionInvitations(
-  sessionId: string,
-  params: { status?: InvitationStatus; offset?: number; limit?: number } = {},
-): Promise<InvitationListResponse> {
-  const query = new URLSearchParams()
-  query.set('offset', String(params.offset ?? 0))
-  query.set('limit', String(params.limit ?? 20))
-  if (params.status) query.set('status', params.status)
-  return request<InvitationListResponse>(
-    `/clarification-sessions/${encodeURIComponent(sessionId)}/invitations?${query.toString()}`,
-  )
-}
-
-export function listInvitations(
-  params: { status?: InvitationStatus; sessionId?: string; offset?: number; limit?: number } = {},
-): Promise<InvitationListResponse> {
-  const query = new URLSearchParams()
-  query.set('offset', String(params.offset ?? 0))
-  query.set('limit', String(params.limit ?? 20))
-  if (params.status) query.set('status', params.status)
-  if (params.sessionId) query.set('session_id', params.sessionId)
-  return request<InvitationListResponse>(`/invitations?${query.toString()}`)
-}
-
-export function getInvitationDetail(invitationId: string): Promise<ProjectInvitation> {
-  return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}`)
-}
-
-export function getInvitationProjectReview(invitationId: string): Promise<InvitationProjectReview> {
-  return request<InvitationProjectReview>(
-    `/invitations/${encodeURIComponent(invitationId)}/project-review`,
-  )
-}
-
-export function acceptInvitation(invitationId: string): Promise<ProjectInvitation> {
-  return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}/accept`, {
-    method: 'POST',
-    body: JSON.stringify({}),
-  })
-}
-
-export function declineInvitation(invitationId: string): Promise<ProjectInvitation> {
-  return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}/decline`, {
-    method: 'POST',
-    body: JSON.stringify({}),
-  })
-}
-
-export function cancelInvitation(invitationId: string): Promise<ProjectInvitation> {
-  return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}/cancel`, {
-    method: 'POST',
-    body: JSON.stringify({}),
-  })
 }
 
 export function listNotifications(

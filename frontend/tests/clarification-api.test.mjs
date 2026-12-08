@@ -27,9 +27,7 @@ const freelancerAssignmentPage = await vite.ssrLoadModule('/components/app/freel
 const freelancerDiscovery = await vite.ssrLoadModule('/components/app/freelancer-discovery.tsx')
 const navConfig = await vite.ssrLoadModule('/components/app/nav-config.ts')
 const profilePages = await vite.ssrLoadModule('/components/app/profile-pages.tsx')
-const invitationViews = await vite.ssrLoadModule('/components/app/invitation-views.tsx')
 const accessPages = await vite.ssrLoadModule('/components/app/access-pages.tsx')
-const executionPhasesPanel = await vite.ssrLoadModule('/components/app/execution-phases-panel.tsx')
 const require = createRequire(import.meta.url)
 const { MemoryRouter } = require('react-router-dom')
 const BASE_URL = api.API_BASE_URL
@@ -1394,7 +1392,7 @@ test('Phase 1 navigation config, role route guards, and profile/availability com
   }))
   assert.ok(activeCardHtml.includes('role="switch"'))
   assert.ok(activeCardHtml.includes('aria-checked="true"'))
-  assert.ok(activeCardHtml.includes('Active · Open to new invitations'))
+  assert.ok(activeCardHtml.includes('Active · Visible in client discovery'))
 
   const inactiveCardHtml = renderToStaticMarkup(React.createElement(profilePages.FreelancerAvailabilityCard, {
     availability: 'INACTIVE',
@@ -1479,171 +1477,44 @@ test('Phase 1 navigation config, role route guards, and profile/availability com
   assert.ok(myProfileWrapper.includes('Loading your profile'))
 })
 
-test('Phase 3 invitation and notification API client methods send expected endpoints and CSRF headers', async () => {
+test('notification API methods send expected endpoints and CSRF headers', async () => {
   authApi.clearCachedCsrfToken()
   const calls = []
   globalThis.fetch = async (url, init = {}) => {
     const csrf = csrfMockResponse(url, init)
     if (csrf) return csrf
-    calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body })
-    return new Response(
-      JSON.stringify({
-        id: 'inv-1',
-        session_id: 'sess-1',
-        freelancer_id: 'free-1',
-        freelancer_name: 'Alice Builder',
-        client_id: 'client-1',
-        client_name: 'Maya Patel',
-        message: 'Join our portal build',
-        project_title: 'CareFlow Portal',
-        project_summary: 'Patient scheduling workspace',
-        status: 'PENDING',
-        created_at: '2026-12-08T00:00:00Z',
-        updated_at: '2026-12-08T00:00:00Z',
-        responded_at: null,
-        cancelled_at: null,
-        items: [],
-        total: 0,
-        unread_count: 0,
-        offset: 0,
-        limit: 20,
-        message: 'Marked 0 notification(s) as read',
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    )
+    calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers ?? {} })
+    const body = String(url).endsWith('/read-all')
+      ? { message: 'Marked 0 notification(s) as read' }
+      : String(url).includes('/read')
+        ? {
+            id: 'notif-1',
+            recipient_id: 'user-1',
+            type: 'PROJECT_ASSIGNED',
+            title: 'Project assigned',
+            message: 'You have a project.',
+            related_session_id: 'sess-1',
+            link: null,
+            is_read: true,
+            created_at: '2026-12-08T00:00:00Z',
+            read_at: '2026-12-08T00:00:00Z',
+          }
+        : { items: [], total: 0, unread_count: 0, offset: 0, limit: 20 }
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }
 
-  await api.createInvitation({ session_id: 'sess-1', freelancer_id: 'free-1', message: 'Hello' })
-  await api.createSessionInvitation('sess-1', { freelancer_id: 'free-1', message: 'Join us' })
-  await api.listSessionInvitations('sess-1', { status: 'PENDING' })
-  await api.listInvitations({ status: 'ACCEPTED', sessionId: 'sess-1' })
-  await api.getInvitationDetail('inv-1')
-  await api.acceptInvitation('inv-1')
-  await api.declineInvitation('inv-1')
-  await api.cancelInvitation('inv-1')
   await api.listNotifications({ unreadOnly: true })
   await api.markNotificationRead('notif-1')
   await api.markAllNotificationsRead()
 
-  assert.equal(calls[0].method, 'POST')
-  assert.equal(calls[0].url, `${BASE_URL}/api/v1/invitations`)
-  assert.equal(calls[0].headers['X-CSRF-Token'], 'test-csrf')
-  assert.equal(calls[1].url, `${BASE_URL}/api/v1/clarification-sessions/sess-1/invitations`)
+  assert.ok(calls[0].url.includes('/notifications?') && calls[0].url.includes('unread_only=true'))
+  assert.equal(calls[1].url, BASE_URL + '/api/v1/notifications/notif-1/read')
+  assert.equal(calls[1].method, 'PATCH')
   assert.equal(calls[1].headers['X-CSRF-Token'], 'test-csrf')
-  assert.ok(calls[2].url.includes('/clarification-sessions/sess-1/invitations?') && calls[2].url.includes('status=PENDING'))
-  assert.ok(calls[3].url.includes('/invitations?') && calls[3].url.includes('status=ACCEPTED') && calls[3].url.includes('session_id=sess-1'))
-  assert.equal(calls[4].url, `${BASE_URL}/api/v1/invitations/inv-1`)
-  assert.equal(calls[5].url, `${BASE_URL}/api/v1/invitations/inv-1/accept`)
-  assert.equal(calls[5].method, 'POST')
-  assert.equal(calls[5].headers['X-CSRF-Token'], 'test-csrf')
-  assert.equal(calls[6].url, `${BASE_URL}/api/v1/invitations/inv-1/decline`)
-  assert.equal(calls[7].url, `${BASE_URL}/api/v1/invitations/inv-1/cancel`)
-  assert.ok(calls[8].url.includes('/notifications?') && calls[8].url.includes('unread_only=true'))
-  assert.equal(calls[9].url, `${BASE_URL}/api/v1/notifications/notif-1/read`)
-  assert.equal(calls[9].method, 'PATCH')
-  assert.equal(calls[9].headers['X-CSRF-Token'], 'test-csrf')
-  assert.equal(calls[10].url, `${BASE_URL}/api/v1/notifications/read-all`)
-  assert.equal(calls[10].method, 'POST')
+  assert.equal(calls[2].url, BASE_URL + '/api/v1/notifications/read-all')
+  assert.equal(calls[2].method, 'POST')
+  assert.equal(calls[2].headers['X-CSRF-Token'], 'test-csrf')
 })
-
-test('Phase 3 navigation, route guards, and invitation components render cleanly', () => {
-  assert.ok(navConfig.ROLE_NAV.FREELANCER.some((item) => item.href === '/dashboard/invitations' && item.label === 'Invitations'))
-  assert.ok(navConfig.ROLE_NAV.CLIENT.some((item) => item.href === '/dashboard/invitations'))
-  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/invitations'), true)
-  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/invitations/inv-1'), true)
-  assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/invitations'), true)
-  assert.equal(authNavigation.roleCanAccessDashboardPath('ADMIN', '/dashboard/invitations/inv-1'), true)
-
-  const sampleInvitation = {
-    id: 'inv-1',
-    session_id: 'sess-1',
-    freelancer_id: 'free-1',
-    freelancer_name: 'Alice Builder',
-    client_id: 'client-1',
-    client_name: 'Maya Patel',
-    message: 'Would love to work with you on the clinic scheduler.',
-    project_title: 'CareFlow Scheduler',
-    project_summary: 'Patient intake and calendar sync.',
-    status: 'PENDING',
-    created_at: '2026-12-08T10:00:00Z',
-    updated_at: '2026-12-08T10:00:00Z',
-    responded_at: null,
-    cancelled_at: null,
-  }
-
-  const freelancerDetailHtml = renderToStaticMarkup(
-    React.createElement(
-      MemoryRouter,
-      null,
-      React.createElement(invitationViews.InvitationDetailCard, {
-        invitation: sampleInvitation,
-        viewerRole: 'FREELANCER',
-        availability: 'ACTIVE',
-      }),
-    ),
-  )
-  assert.ok(freelancerDetailHtml.includes('CareFlow Scheduler'))
-  assert.ok(freelancerDetailHtml.includes('Accept &amp; join project'))
-  assert.ok(freelancerDetailHtml.includes('Decline'))
-  assert.ok(freelancerDetailHtml.includes('View client profile'))
-
-  const inactiveBlockedHtml = renderToStaticMarkup(
-    React.createElement(
-      MemoryRouter,
-      null,
-      React.createElement(invitationViews.InvitationDetailCard, {
-        invitation: sampleInvitation,
-        viewerRole: 'FREELANCER',
-        availability: 'INACTIVE',
-      }),
-    ),
-  )
-  assert.ok(inactiveBlockedHtml.includes('Your availability is currently set to'))
-
-  const clientDetailHtml = renderToStaticMarkup(
-    React.createElement(
-      MemoryRouter,
-      null,
-      React.createElement(invitationViews.InvitationDetailCard, {
-        invitation: sampleInvitation,
-        viewerRole: 'CLIENT',
-      }),
-    ),
-  )
-  assert.ok(clientDetailHtml.includes('Cancel pending invitation'))
-  assert.ok(!clientDetailHtml.includes('Accept &amp; join project'))
-
-  const dialogHtml = renderToStaticMarkup(
-    React.createElement(
-      MemoryRouter,
-      null,
-      React.createElement(invitationViews.InviteFreelancerDialog, {
-        open: true,
-        onClose: () => {},
-        onCreated: () => {},
-        sessionId: 'sess-1',
-        projectTitle: 'CareFlow Scheduler',
-        freelancerId: 'free-1',
-        freelancerName: 'Alice Builder',
-      }),
-    ),
-  )
-  assert.ok(dialogHtml.includes('Invite Freelancer to Project'))
-  assert.ok(dialogHtml.includes('Send invitation'))
-
-  const projectPanelHtml = renderToStaticMarkup(
-    React.createElement(
-      MemoryRouter,
-      null,
-      React.createElement(invitationViews.ProjectInvitationsPanel, {
-        sessionId: 'sess-1',
-        projectTitle: 'CareFlow Scheduler',
-      }),
-    ),
-  )
-  assert.ok(projectPanelHtml.includes('Invite &amp; Track Freelancers'))
-})
-
 test('Agent 1 multi-select answers, unresolved proceed, spec approvals, change history, and contract API', async () => {
   authApi.clearCachedCsrfToken()
   const calls = []
@@ -2017,103 +1888,6 @@ test('WorkspaceOverview renders safely for client role', async () => {
     ),
   )
   assert.ok(overviewHtml.includes('Operations overview'))
-})
-
-test('execution phases APIs send CSRF and sequential completion UI locks future phases cleanly', async () => {
-  const samplePlan = {
-    session_id: 'session-phases-1',
-    project_title: 'Demo Studio Site',
-    generation_source: 'gemini_ai',
-    current_phase_order: 2,
-    completed_count: 1,
-    total_count: 3,
-    created_at: '2026-12-08T10:00:00Z',
-    updated_at: '2026-12-08T11:00:00Z',
-    phases: [
-      {
-        phase_id: 'PHASE-1',
-        order: 1,
-        title: 'Phase 1: API & Data Architecture Design',
-        description: 'Design schemas and REST endpoints.',
-        deliverables: ['OpenAPI schema'],
-        estimated_duration: '3 days',
-        status: 'completed',
-        completed_at: '2026-12-08T11:00:00Z',
-        completed_by_user_id: 'freelancer-1',
-        completed_by_name: 'Maya Dev',
-        completion_note: 'Schemas locked',
-        email_sent: true,
-        email_recipient: 'maya@example.com',
-        email_sent_at: '2026-12-08T11:00:00Z',
-      },
-      {
-        phase_id: 'PHASE-2',
-        order: 2,
-        title: 'Phase 2: Frontend UI & User Workflows',
-        description: 'Build UI screens.',
-        deliverables: ['Responsive pages'],
-        estimated_duration: '5 days',
-        status: 'in_progress',
-        completed_at: null,
-        completed_by_user_id: null,
-        completed_by_name: null,
-        completion_note: null,
-        email_sent: false,
-        email_recipient: null,
-        email_sent_at: null,
-      },
-      {
-        phase_id: 'PHASE-3',
-        order: 3,
-        title: 'Phase 3: Backend API Testing',
-        description: 'Verify API tests.',
-        deliverables: ['Pytest suite'],
-        estimated_duration: '3 days',
-        status: 'pending',
-        completed_at: null,
-        completed_by_user_id: null,
-        completed_by_name: null,
-        completion_note: null,
-        email_sent: false,
-        email_recipient: null,
-        email_sent_at: null,
-      },
-    ],
-  }
-
-  const calls = []
-  globalThis.fetch = async (url, init = {}) => {
-    const csrf = csrfMockResponse(url, init)
-    if (csrf) return csrf
-    calls.push({ url, method: init.method ?? 'GET', headers: init.headers })
-    return new Response(JSON.stringify(samplePlan), { status: 200 })
-  }
-
-  const fetched = await api.getSessionExecutionPhases('session-phases-1')
-  assert.equal(fetched.total_count, 3)
-  await api.completeExecutionPhase('session-phases-1', 'PHASE-2', { completion_note: 'Done UI' })
-  assert.equal(calls[1].method, 'POST')
-  assert.ok(calls[1].url.endsWith('/clarification-sessions/session-phases-1/phases/PHASE-2/complete'))
-  assert.equal(calls[1].headers['X-CSRF-Token'], 'test-csrf')
-
-  const freelancerHtml = renderToStaticMarkup(React.createElement(executionPhasesPanel.ExecutionPhasesPanel, {
-    sessionId: 'session-phases-1',
-    userRole: 'FREELANCER',
-    initialPlan: samplePlan,
-  }))
-  assert.ok(freelancerHtml.includes('Mark Phase 2 as completed'))
-  assert.ok(!freelancerHtml.includes('Mark Phase 1 as completed'))
-  assert.ok(!freelancerHtml.includes('Mark Phase 3 as completed'))
-  assert.ok(freelancerHtml.includes('Locked · Complete Phase 2 first'))
-  assert.ok(freelancerHtml.includes('Email sent to maya@example.com'))
-
-  const clientHtml = renderToStaticMarkup(React.createElement(executionPhasesPanel.ExecutionPhasesPanel, {
-    sessionId: 'session-phases-1',
-    userRole: 'CLIENT',
-    initialPlan: samplePlan,
-  }))
-  assert.ok(!clientHtml.includes('Mark Phase 2 as completed'))
-  assert.ok(clientHtml.includes('1 of 3 completed (33%)'))
 })
 
 test('PRD brief editor treats unspecified visual design parameters as optional', () => {

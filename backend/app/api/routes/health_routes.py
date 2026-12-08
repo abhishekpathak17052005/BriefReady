@@ -1,6 +1,6 @@
 """Health-check endpoints."""
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.core.config import get_settings

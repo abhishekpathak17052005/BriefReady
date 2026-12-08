@@ -28,7 +28,6 @@ from app.schemas.auth_schema import AuthUser
 from app.security.resource_access import (
     SessionIdentifier,
     find_project_session_document,
-    project_session_query,
 )
 from app.schemas.feasibility_schema import (
     FeasibilityApprovalUpdateRequest,

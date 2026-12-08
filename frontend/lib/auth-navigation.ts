@@ -1,6 +1,6 @@
 import type { AuthRole } from './auth-api'
 
-export function dashboardLandingPath(role: AuthRole): string {
+export function dashboardLandingPath(): string {
   // Every authenticated role starts at the shared, role-aware workspace overview.
   // Role-specific project routes remain available from its navigation.
   return '/dashboard'
@@ -12,9 +12,6 @@ export function roleCanAccessDashboardPath(role: AuthRole, path: string): boolea
     return role === 'CLIENT' || role === 'ADMIN'
   }
   if (/^\/dashboard\/clarification-sessions\/[^/]+(?:\/feasibility)?$/.test(path)) return true
-  if (/^\/dashboard\/invitations(?:\/[^/]+)?$/.test(path)) {
-    return role === 'CLIENT' || role === 'FREELANCER' || role === 'ADMIN'
-  }
   if (role === 'CLIENT') {
     return (
       /^\/dashboard\/(?:projects|new|find-freelancers|approved|clarifications|pending|profile|briefs(?:\/[^/]+)?)$/.test(path)
@@ -41,5 +38,5 @@ export function roleCanAccessDashboardPath(role: AuthRole, path: string): boolea
 export function authenticatedDashboardPath(role: AuthRole, requestedPath?: string): string {
   const path = requestedPath?.split(/[?#]/, 1)[0]
   if (path && path !== '/dashboard' && roleCanAccessDashboardPath(role, path)) return path
-  return dashboardLandingPath(role)
+  return dashboardLandingPath()
 }

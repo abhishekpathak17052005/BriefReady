@@ -26,7 +26,6 @@ def main() -> None:
 
     try:
         import joblib
-        import numpy as np
         import pandas as pd
         from sklearn.metrics import classification_report, f1_score, precision_score, recall_score
     except ImportError as exc:

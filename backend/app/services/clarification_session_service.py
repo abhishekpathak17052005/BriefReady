@@ -214,7 +214,7 @@ def _append_decisions(
         if item.get("active", True)
     }
 
-    for index, proposal in enumerate(proposals):
+    for proposal in proposals:
         if active_question_count >= max_questions:
             break
         normalized_decision = _normalize(proposal.decision)
@@ -884,9 +884,6 @@ def update_session_freelancer_assignments(
     authorization_revision = int(project.get("authorization_revision", 0))
     previous_ids = list(project.get("assigned_freelancer_ids", []))
     normalized_ids = list(dict.fromkeys(item.strip() for item in freelancer_ids))
-    requested_additions = set(normalized_ids) - set(previous_ids)
-    if actor.role == "CLIENT" and requested_additions:
-        raise InvalidInputError("Send a project invitation; freelancers receive access only after accepting")
 
     def validate_active_freelancers(*, session=None) -> None:
         if not normalized_ids:
@@ -951,69 +948,6 @@ def update_session_freelancer_assignments(
                 related_session_id=str(session_id),
                 link="/dashboard/assigned",
             )
-
-
-def assign_freelancer_from_invitation(
-    session_id: UUID | str,
-    freelancer_id: str,
-    invitation_id: str,
-    actor: AuthUser,
-) -> None:
-    """Assign an invited freelancer through the standard revision-checked & audited assignment pipeline."""
-    if actor.role != "FREELANCER" or actor.id != freelancer_id:
-        raise NotFoundError("Project was not found")
-    sessions = clarification_sessions_collection()
-    users = users_collection()
-    audit_logs = assignment_audit_logs_collection()
-    if sessions is None or users is None:
-        raise DatabaseError("Project and user data require an active MongoDB connection")
-    if audit_logs is None:
-        raise DatabaseError("Project assignment audit storage is unavailable")
-
-    def validate_invited_freelancer(*, session=None) -> None:
-        options = {"session": session} if session is not None else {}
-        user_doc = users.find_one(
-            {"_id": freelancer_id, "role": "FREELANCER", "status": "ACTIVE"},
-            {"_id": 1},
-            **options,
-        )
-        if user_doc is None:
-            raise InvalidInputError("Your freelancer account must be active to accept invitations")
-        profiles = freelancer_profiles_collection()
-        if profiles is not None:
-            profile_doc = profiles.find_one({"user_id": freelancer_id}, {"availability_status": 1}, **options)
-            if profile_doc is not None and profile_doc.get("availability_status") == "INACTIVE":
-                raise InvalidInputError(
-                    "Switch your availability back to Active before accepting new project invitations"
-                )
-
-    query = {"_id": str(session_id)}
-    for attempt in range(2):
-        project = sessions.find_one(query)
-        if project is None:
-            raise NotFoundError("Project was not found")
-        authorization_revision = int(project.get("authorization_revision", 0))
-        previous_ids = list(project.get("assigned_freelancer_ids", []))
-        normalized_ids = list(dict.fromkeys([*previous_ids, freelancer_id]))
-        try:
-            _commit_session_assignment_change(
-                sessions=sessions,
-                audit_logs=audit_logs,
-                session_id=session_id,
-                query=query,
-                authorization_revision=authorization_revision,
-                previous_ids=previous_ids,
-                normalized_ids=normalized_ids,
-                actor=actor,
-                validate_fn=validate_invited_freelancer,
-                audit_event="project_freelancer_assignment_accepted_via_invitation",
-                extra_audit_fields={"invitation_id": invitation_id},
-            )
-            return
-        except SessionConflictError:
-            if attempt == 0:
-                continue
-            raise
 
 
 def get_session_freelancer_assignments(

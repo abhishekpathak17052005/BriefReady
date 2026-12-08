@@ -47,7 +47,6 @@ import {
   buildMissingInformationItems,
   buildRiskAndConflictItems,
   dedupeKnowledgeSources,
-  DEPENDENCY_CATEGORY_LABELS,
   DIMENSION_STATUS_META,
   formatCurrencyRange,
   formatFeasibilityDate,

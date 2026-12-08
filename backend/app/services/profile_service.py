@@ -278,7 +278,7 @@ def update_freelancer_availability(
     payload: AvailabilityUpdateRequest,
     actor: AuthUser,
 ) -> AvailabilityStatusResponse:
-    """Update a freelancer's discovery/invitation availability without affecting active project access."""
+    """Update a freelancer's discovery availability without affecting active project access."""
     if actor.role == "CLIENT":
         raise InvalidInputError("Clients cannot modify freelancer availability")
     if actor.role == "FREELANCER" and actor.id != target_freelancer_id:
@@ -418,23 +418,7 @@ def get_public_client_profile(client_id: str, actor: AuthUser) -> ClientProfileR
             {"_id": 1},
         )
         if assigned is None:
-            from app.database.mongodb import project_invitations_collection
-
-            invitations = project_invitations_collection()
-            invited = (
-                invitations.find_one(
-                    {
-                        "client_id": client_id,
-                        "freelancer_id": actor.id,
-                        "status": {"$in": ["PENDING", "ACCEPTED"]},
-                    },
-                    {"_id": 1},
-                )
-                if invitations is not None
-                else None
-            )
-            if invited is None:
-                raise NotFoundError("Client profile was not found")
+            raise NotFoundError("Client profile was not found")
         return _build_client_response(target, profiles.find_one({"user_id": client_id}))
     raise NotFoundError("Client profile was not found")
 

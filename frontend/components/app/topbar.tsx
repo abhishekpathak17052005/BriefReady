@@ -147,9 +147,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
   const briefMatch = pathname.match(/^\/dashboard\/briefs\/(.+)$/)
   const current = briefMatch
     ? briefs.find((b) => b.id === decodeURIComponent(briefMatch[1]))?.title ?? 'Brief'
-    : pathname.startsWith('/dashboard/invitations/')
-      ? 'Invitation Details'
-      : pathname.endsWith('/feasibility')
+    : pathname.endsWith('/feasibility')
         ? 'Feasibility & Risks'
         : pathname.endsWith('/assign-freelancers')
           ? 'Assign Freelancers'

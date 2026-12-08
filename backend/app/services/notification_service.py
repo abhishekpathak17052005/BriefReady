@@ -1,4 +1,4 @@
-"""Persistent in-app notifications service for invitations and collaboration updates."""
+"""Persistent in-app notifications service for project and collaboration updates."""
 
 from datetime import datetime, timezone
 import html
@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.database.mongodb import notifications_collection, users_collection
 from app.integrations.email_integration import email_delivery_configured, queue_transactional_email
 from app.schemas.auth_schema import AuthUser
-from app.schemas.invitation_schema import (
+from app.schemas.notification_schema import (
     NotificationListResponse,
     NotificationResponse,
     NotificationType,
@@ -56,7 +56,6 @@ def _to_notification_response(doc: dict) -> NotificationResponse:
         title=str(doc["title"]),
         message=str(doc["message"]),
         related_session_id=doc.get("related_session_id"),
-        related_invitation_id=doc.get("related_invitation_id"),
         link=doc.get("link"),
         is_read=bool(doc.get("is_read", False)),
         created_at=doc["created_at"],
@@ -71,7 +70,6 @@ def create_notification(
     title: str,
     message: str,
     related_session_id: str | None = None,
-    related_invitation_id: str | None = None,
     link: str | None = None,
     required: bool = False,
 ) -> NotificationResponse | None:
@@ -89,7 +87,6 @@ def create_notification(
         "title": title.strip()[:160],
         "message": message.strip()[:600],
         "related_session_id": related_session_id,
-        "related_invitation_id": related_invitation_id,
         "link": link,
         "is_read": False,
         "created_at": now,

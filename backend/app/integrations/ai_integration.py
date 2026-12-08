@@ -97,11 +97,3 @@ async def assess_project_feasibility(context: dict) -> Any:
         settings.feasibility_ai_function,
         context,
     )
-
-
-async def generate_execution_phases(context: dict) -> Any:
-    settings = get_settings()
-    return await _invoke_configured_ai(
-        settings.execution_phases_ai_function,
-        context,
-    )

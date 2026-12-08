@@ -3,8 +3,6 @@ import sys
 import asyncio
 from copy import deepcopy
 from datetime import datetime, timezone
-from types import SimpleNamespace
-
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

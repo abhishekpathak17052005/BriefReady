@@ -28,7 +28,6 @@ import logging
 
 from ai_engine.app.bert_completeness.schemas.completeness_schema import (
     CompletenessAnalysisResult,
-    PotentialGapSuggestion,
 )
 from ai_engine.app.bert_completeness.schemas.gap_interpretation_schema import (
     GapInterpretation,

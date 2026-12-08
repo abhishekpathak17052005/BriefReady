@@ -12,7 +12,6 @@ import os
 import sys
 import unittest
 from unittest.mock import AsyncMock, patch
-from uuid import uuid4
 
 from bson import ObjectId
 
@@ -24,10 +23,8 @@ from ai_engine.app.nodes.feasibility import normalize_gemini_feasibility_output
 from ai_engine.app.schemas import FeasibilityDraft
 from app.schemas.auth_schema import AuthUser
 from app.schemas.clarification_session_schema import (
-    ClarificationSessionResponse,
     RequirementsContractScope,
     RequirementsOutputContract,
-    SessionProgress,
     SessionQuestion,
     SessionRequirement,
 )

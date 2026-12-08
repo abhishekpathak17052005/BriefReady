@@ -22,7 +22,6 @@ Role:     CLIENT
 - Start clarification sessions
 - Assign freelancers to projects
 - Review and approve briefs
-- Send project invitations
 - Manage project deliverables
 
 ## Freelancer Account
@@ -37,7 +36,6 @@ Role:     FREELANCER
 - Review clarification sessions
 - Access feasibility reports
 - Manage availability status
-- Accept/decline project invitations
 - Update freelancer profile
 
 ## Setup Demo Accounts
@@ -84,12 +82,11 @@ In production:
    - Create a new project brief
    - Review AI-generated requirements
    - Start a clarification session
-   - Invite the demo freelancer
+   - Assign the demo freelancer to the project
 
 2. **Sign out and sign in as Freelancer:**
-   - View invitation notification
-   - Accept the invitation
-   - Review assigned project
+   - Open the assigned project
+   - Review its clarification and brief
    - Check feasibility reports
 
 3. **Switch back to Client:**

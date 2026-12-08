@@ -23,8 +23,6 @@ import {
   UserCheck,
   UserX,
 } from 'lucide-react'
-import { useAuth } from '@/components/auth/auth-provider'
-import { InviteFreelancerDialog } from '@/components/app/invitation-views'
 import { Link } from '@/components/navigation/link'
 import {
   ApiRequestError,
@@ -185,7 +183,7 @@ export function FreelancerAvailabilityCard({
               )}
             >
               {isActive ? <UserCheck className="size-3.5" aria-hidden="true" /> : <UserX className="size-3.5" aria-hidden="true" />}
-              {isActive ? 'Active · Open to new invitations' : 'Inactive · Hidden from new discovery'}
+              {isActive ? 'Active · Visible in client discovery' : 'Inactive · Hidden from new discovery'}
             </span>
             {updatedAt && (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -194,10 +192,10 @@ export function FreelancerAvailabilityCard({
               </span>
             )}
           </div>
-          <h2 className="text-base font-semibold text-foreground">Work &amp; Invitation Availability</h2>
+          <h2 className="text-base font-semibold text-foreground">Work Availability</h2>
           <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
             {isActive
-              ? 'Clients can discover your profile and invite or assign you to new BriefReady projects.'
+              ? 'Clients can discover your profile and assign you to new BriefReady projects.'
               : 'Your profile is excluded from new client discovery and new project assignments, while all existing assigned projects remain accessible.'}
           </p>
         </div>
@@ -243,7 +241,7 @@ export function FreelancerAvailabilityCard({
             <p className="font-semibold text-foreground">When Active</p>
             <ul className="mt-1.5 space-y-1 text-muted-foreground">
               <li>• Visible in client freelancer discovery</li>
-              <li>• Eligible for new project invitations &amp; assignments</li>
+              <li>• Eligible for new project assignments</li>
             </ul>
           </div>
           <div className={cn('rounded-xl border p-3.5 text-xs', !isActive ? 'border-amber-200 bg-amber-50/60' : 'bg-white/60')}>
@@ -1436,15 +1434,12 @@ export function FreelancerAvailabilityPage() {
 }
 
 export function PublicProfileRoutePage({ targetRole }: { targetRole: 'FREELANCER' | 'CLIENT' }) {
-  const { user } = useAuth()
   const params = ReactRouterDom.useParams()
   const targetId = targetRole === 'FREELANCER' ? params.freelancerId ?? '' : params.clientId ?? ''
   const [freelancer, setFreelancer] = useState<FreelancerProfile | null>(null)
   const [client, setClient] = useState<ClientProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [inviteOpen, setInviteOpen] = useState(false)
-  const [inviteNotice, setInviteNotice] = useState('')
 
   useEffect(() => {
     let active = true
@@ -1470,12 +1465,6 @@ export function PublicProfileRoutePage({ targetRole }: { targetRole: 'FREELANCER
     }
   }, [targetRole, targetId])
 
-  const canInviteFreelancer =
-    targetRole === 'FREELANCER'
-    && Boolean(freelancer)
-    && freelancer?.availability_status === 'ACTIVE'
-    && (user?.role === 'CLIENT' || user?.role === 'ADMIN')
-
   return (
     <div className="flex w-full flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1486,25 +1475,7 @@ export function PublicProfileRoutePage({ targetRole }: { targetRole: 'FREELANCER
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           Back to workspace
         </Link>
-        {canInviteFreelancer && (
-          <button
-            type="button"
-            onClick={() => {
-              setInviteNotice('')
-              setInviteOpen(true)
-            }}
-            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90"
-          >
-            Invite to project
-          </button>
-        )}
       </div>
-
-      {inviteNotice && (
-        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs font-medium text-emerald-900">
-          {inviteNotice}
-        </p>
-      )}
 
       {loading ? (
         <div role="status" className="glass-panel flex items-center justify-center gap-3 rounded-2xl border p-10 text-sm text-muted-foreground">
@@ -1521,17 +1492,6 @@ export function PublicProfileRoutePage({ targetRole }: { targetRole: 'FREELANCER
         <PublicClientPreview profile={client} />
       ) : null}
 
-      {freelancer && (
-        <InviteFreelancerDialog
-          open={inviteOpen}
-          onClose={() => setInviteOpen(false)}
-          onCreated={(inv) =>
-            setInviteNotice(`Invitation sent to ${inv.freelancer_name} for "${inv.project_title}".`)
-          }
-          freelancerId={freelancer.user_id}
-          freelancerName={freelancer.full_name}
-        />
-      )}
     </div>
   )
 }

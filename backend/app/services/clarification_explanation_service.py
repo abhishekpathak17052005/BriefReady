@@ -12,7 +12,7 @@ from app.schemas.clarification_session_schema import (
     PlainLanguageExplanation,
 )
 from app.schemas.auth_schema import AuthUser
-from app.security.resource_access import SessionIdentifier, find_project_session_document
+from app.security.resource_access import find_project_session_document
 from app.services.clarification_session_service import session_response_from_document
 from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError
 

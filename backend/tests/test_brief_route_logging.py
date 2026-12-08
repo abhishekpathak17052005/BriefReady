@@ -1,6 +1,5 @@
 """Route-level diagnostics must not change safe API errors."""
 
-import logging
 import os
 import sys
 from contextlib import contextmanager

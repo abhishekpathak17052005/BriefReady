@@ -20,14 +20,11 @@ import { Link } from '@/components/navigation/link'
 import { EASE_OUT } from '@/components/motion/primitives'
 import {
   ApiRequestError,
-  createSessionInvitation,
   getClarificationSession,
   getProjectAssignments,
-  listSessionInvitations,
   listFreelancers,
   updateProjectAssignments,
   type FreelancerDirectoryResponse,
-  type ProjectInvitation,
   type ProjectAssignmentsResponse,
 } from '@/lib/clarification-api'
 
@@ -82,7 +79,6 @@ function initials(name: string) {
 export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   const [projectSummary, setProjectSummary] = useState('')
   const [assignments, setAssignments] = useState<ProjectAssignmentsResponse | null>(null)
-  const [invitations, setInvitations] = useState<ProjectInvitation[]>([])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [expandedFreelancerId, setExpandedFreelancerId] = useState<string | null>(null)
   const [contextLoading, setContextLoading] = useState(true)
@@ -109,14 +105,12 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
     Promise.all([
       getClarificationSession(sessionId),
       getProjectAssignments(sessionId),
-      listSessionInvitations(sessionId, { offset: 0, limit: 50 }),
     ])
-      .then(([session, nextAssignments, invitationResponse]) => {
+      .then(([session, nextAssignments]) => {
         if (!active) return
         const firstLine = session.original_request.trim().split(/\r?\n/)[0]
         setProjectSummary(firstLine.length > 110 ? `${firstLine.slice(0, 107)}…` : firstLine)
         setAssignments(nextAssignments)
-        setInvitations(invitationResponse.items)
         setSelectedIds(nextAssignments.assigned_freelancers.map((item) => item.id))
       })
       .catch((cause) => { if (active) setProjectError(requestError(cause)) })
@@ -180,47 +174,16 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
     setSaveError('')
     setSaveSuccess('')
     try {
-      const existingPendingIds = new Set(
-        invitations.filter((item) => item.status === 'PENDING').map((item) => item.freelancer_id),
-      )
-      const freelancerById = new Map((directory?.items ?? []).map((item) => [item.id, item.full_name]))
-      const newInviteIds = selectedIds.filter((id) => !assignedIds.includes(id) && !existingPendingIds.has(id))
-      const failures: string[] = []
-      let invitationsSent = 0
-      for (const freelancerId of newInviteIds) {
-        try {
-          const invitation = await createSessionInvitation(sessionId, {
-            freelancer_id: freelancerId,
-            message: 'Please review the BriefReady project request, confirmed and unresolved requirements, saved brief, and latest feasibility assessment if available. Accept or decline if the scope and project fit work you want to take on.',
-          })
-          setInvitations((current) => [invitation, ...current.filter((item) => item.id !== invitation.id)])
-          invitationsSent += 1
-        } catch {
-          failures.push(freelancerById.get(freelancerId) ?? 'A selected freelancer')
-        }
-      }
-
-      const retainedAssignments = assignedIds.filter((id) => selectedIds.includes(id))
-      const assignmentsRemoved = retainedAssignments.length !== assignedIds.length
-      if (assignmentsRemoved) {
-        await updateProjectAssignments(sessionId, retainedAssignments)
-      }
-
-      const [refreshed, invitationResponse] = await Promise.all([
-        getProjectAssignments(sessionId),
-        listSessionInvitations(sessionId, { offset: 0, limit: 50 }),
-      ])
+      const newlyAssignedCount = selectedIds.filter((id) => !assignedIds.includes(id)).length
+      const removedCount = assignedIds.filter((id) => !selectedIds.includes(id)).length
+      await updateProjectAssignments(sessionId, selectedIds)
+      const refreshed = await getProjectAssignments(sessionId)
       setAssignments(refreshed)
-      setInvitations(invitationResponse.items)
       setSelectedIds(refreshed.assigned_freelancers.map((item) => item.id))
       setConfirming(false)
-      if (failures.length) {
-        setSaveError(`Could not send invitations to ${failures.join(', ')}. Other invitations and project access changes were saved.`)
-      }
       const successParts = []
-      if (invitationsSent) successParts.push(`${invitationsSent} invitation${invitationsSent === 1 ? '' : 's'} sent. Freelancers receive project access only after they accept.`)
-      if (assignmentsRemoved) successParts.push('Removed freelancers immediately lost project access.')
-      if (!invitationsSent && !assignmentsRemoved && !failures.length) successParts.push('The selected freelancers already have pending invitations.')
+      if (newlyAssignedCount) successParts.push(`Project access granted to ${newlyAssignedCount} freelancer${newlyAssignedCount === 1 ? '' : 's'}.`)
+      if (removedCount) successParts.push(`Project access removed from ${removedCount} freelancer${removedCount === 1 ? '' : 's'}.`)
       if (successParts.length) setSaveSuccess(successParts.join(' '))
     } catch (cause) {
       setSaveError(requestError(cause))
@@ -248,7 +211,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </p>
             <h1 className="mt-1.5 text-2xl font-bold tracking-tight md:text-3xl">Find the right freelancer</h1>
               <p className="mt-1.5 max-w-2xl text-sm leading-snug text-emerald-50/90">
-                Compare real profile expertise and portfolio work. Selected freelancers receive a project invitation and can review the BriefReady scope before accepting access.
+                Compare real profile expertise and portfolio work. Saving your selection grants the chosen freelancers access to this project.
             </p>
             {projectSummary && <p className="mt-2 line-clamp-1 max-w-2xl rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/90">{projectSummary}</p>}
           </div>
@@ -336,22 +299,6 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </section>
           )}
 
-          {invitations.some((item) => item.status === 'PENDING') && (
-            <section className="glass-panel rounded-2xl border p-5" aria-label="Pending freelancer invitations">
-              <p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Awaiting freelancer response</p>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {invitations.filter((item) => item.status === 'PENDING').map((item) => (
-                  <li key={item.id} className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-sm">
-                    <span className="font-medium">{item.freelancer_name}</span>
-                    <span className="text-xs text-amber-900">Invitation pending</span>
-                    <Link href={`/dashboard/invitations/${encodeURIComponent(item.id)}`} className="text-xs font-semibold text-primary underline">Details</Link>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs text-muted-foreground">Freelancers can inspect the request, requirements, brief, and available feasibility report before accepting or declining.</p>
-            </section>
-          )}
-
           {directoryError ? (
             <section className="glass-panel rounded-2xl border p-6" role="alert">
               <p className="text-sm text-destructive">{directoryError}</p>
@@ -367,7 +314,6 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                 {directory.items.map((freelancer, index) => {
                   const selected = selectedIds.includes(freelancer.id)
                   const isAssigned = assignedIds.includes(freelancer.id)
-                  const pendingInvitation = invitations.find((item) => item.freelancer_id === freelancer.id && item.status === 'PENDING')
                   const canAdd = selected || selectedIds.length < 20
                   const domains = [...(freelancer.primary_domains ?? []), ...(freelancer.secondary_domains ?? [])]
                   const skills = freelancer.skills ?? []
@@ -395,7 +341,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             aria-label={`${selected ? 'Remove' : 'Assign'} ${freelancer.full_name}`}
                             type="checkbox"
                             checked={selected}
-                            disabled={saving || Boolean(pendingInvitation) || (!canAdd && !selected)}
+                            disabled={saving || (!canAdd && !selected)}
                             onChange={() => toggleFreelancer(freelancer.id)}
                             className="size-4 shrink-0 rounded accent-emerald-700"
                           />
@@ -413,7 +359,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             </span>
                           </button>
                           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${selected ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}>
-                            {pendingInvitation ? 'Invitation pending' : selected ? isAssigned ? 'Assigned' : 'Selected to invite' : 'Available'}
+                            {selected ? isAssigned ? 'Assigned' : 'Selected' : 'Available'}
                           </span>
                         </div>
 
@@ -529,18 +475,18 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
 
           {saveError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
           {saveSuccess && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{saveSuccess}</p>}
-          {confirming && <section role="region" aria-label="Confirm invitations and access changes" className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-4">
-            <div><p className="font-semibold text-amber-950">Review invitations and project access</p><p className="mt-1 text-sm text-amber-950/80">New selections receive an invitation to review the project and accept or decline. They do not get access unless they accept. Unselected assigned freelancers will lose access immediately.</p></div>
+          {confirming && <section role="region" aria-label="Confirm project access changes" className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-4">
+            <div><p className="font-semibold text-amber-950">Review project access changes</p><p className="mt-1 text-sm text-amber-950/80">Selected freelancers will be able to view this project's clarification, brief, and feasibility details. Removed freelancers will lose access immediately.</p></div>
             <div className="flex items-center gap-2">
               <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-950 disabled:opacity-50">Cancel</button>
-              <button type="button" disabled={saving} onClick={() => void saveAssignments()} className="inline-flex items-center gap-2 rounded-lg bg-amber-900 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{saving ? 'Sending…' : 'Confirm and send'}</button>
+              <button type="button" disabled={saving} onClick={() => void saveAssignments()} className="inline-flex items-center gap-2 rounded-lg bg-amber-900 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{saving ? 'Saving…' : 'Confirm changes'}</button>
             </div>
           </section>}
 
           <footer className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/90 p-4 shadow-xl backdrop-blur-xl">
-            <div><p className="text-sm font-semibold">{selectedIds.length} of 20 freelancers selected</p><p className="mt-0.5 text-xs text-muted-foreground">New selections must accept their invitation before they can view the project.</p></div>
+            <div><p className="text-sm font-semibold">{selectedIds.length} of 20 freelancers selected</p><p className="mt-0.5 text-xs text-muted-foreground">Project access changes apply only after you save.</p></div>
             <button type="button" disabled={contextLoading || !assignments || saving || !changed || selectedIds.length > 20} onClick={() => { setConfirming(true); setSaveError(''); setSaveSuccess('') }} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
-              <Check className="size-4" aria-hidden="true" /> Review and invite
+              <Check className="size-4" aria-hidden="true" /> Review and save
             </button>
           </footer>
         </>

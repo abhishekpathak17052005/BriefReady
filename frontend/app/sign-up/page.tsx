@@ -16,8 +16,8 @@ export default function SignUpPage() {
     if (password !== confirm) { setError('Passwords do not match.'); return }
     setBusy(true); setError('')
     try {
-      const user = await auth.signUp({ full_name: fullName, email, password, account_type: accountType })
-      navigate(dashboardLandingPath(user.role), { replace: true })
+      await auth.signUp({ full_name: fullName, email, password, account_type: accountType })
+      navigate(dashboardLandingPath(), { replace: true })
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create your account. Please try again.') }
     finally { setBusy(false) }

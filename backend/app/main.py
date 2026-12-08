@@ -13,11 +13,9 @@ from app.api.routes.admin_routes import router as admin_router
 from app.api.routes.brief_routes import router as brief_router
 from app.api.routes.auth_routes import router as auth_router
 from app.api.routes.clarification_session_routes import router as clarification_sessions_router
-from app.api.routes.execution_phase_routes import router as execution_phase_router
 from app.api.routes.feasibility_routes import router as feasibility_router
 from app.api.routes.freelancer_routes import router as freelancer_router
 from app.api.routes.health_routes import router as health_router
-from app.api.routes.invitation_routes import router as invitation_router
 from app.api.routes.notification_routes import router as notification_router
 from app.api.routes.profile_routes import router as profile_router
 from app.api.routes.project_chat_routes import router as project_chat_router
@@ -146,11 +144,9 @@ app.include_router(admin_router, prefix=settings.api_v1_prefix)
 app.include_router(brief_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(clarification_sessions_router, prefix=settings.api_v1_prefix)
-app.include_router(execution_phase_router, prefix=settings.api_v1_prefix)
 app.include_router(feasibility_router, prefix=settings.api_v1_prefix)
 app.include_router(freelancer_router, prefix=settings.api_v1_prefix)
 app.include_router(health_router, prefix=settings.api_v1_prefix)
-app.include_router(invitation_router, prefix=settings.api_v1_prefix)
 app.include_router(notification_router, prefix=settings.api_v1_prefix)
 app.include_router(profile_router, prefix=settings.api_v1_prefix)
 app.include_router(project_chat_router, prefix=settings.api_v1_prefix)

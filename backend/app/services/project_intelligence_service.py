@@ -299,7 +299,6 @@ def _workflow_count(corpus: str) -> int:
 
 def _supported_scope_signals(
     corpus: str,
-    confirmed_entries: list[tuple[str, str]],
     dependencies: list[str],
     *,
     has_confirmed_scope: bool,
@@ -374,12 +373,10 @@ def build_cost_estimate(
     brief = contract.project_scope_and_deliverables
 
     approved_brief = brief.draft_status == "approved"
-    approved_deliverables = brief.deliverables if approved_brief else []
     approved_brief_scope = approved_brief and bool(brief.scope or brief.deliverables)
     has_confirmed_scope = bool(confirmed_entries or approved_brief_scope)
     signals = _supported_scope_signals(
         corpus,
-        confirmed_entries,
         dep_names,
         has_confirmed_scope=has_confirmed_scope,
     )

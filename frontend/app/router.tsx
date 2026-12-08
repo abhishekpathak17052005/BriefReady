@@ -15,7 +15,6 @@ import type { AuthRole } from '@/lib/auth-api'
 import { AccessDeniedPage, ClientProjectsPage, ProjectLookupPage, WorkspaceOverview } from '@/components/app/access-pages'
 import { FreelancerDiscoveryPage } from '@/components/app/freelancer-discovery'
 import { FreelancerAssignmentPage } from '@/components/app/freelancer-assignment-page'
-import { InvitationDetailRoutePage, InvitationsPage } from '@/components/app/invitation-views'
 import { FreelancerAvailabilityPage, MyProfilePage, PublicProfileRoutePage } from '@/components/app/profile-pages'
 import { Link } from '@/components/navigation/link'
 import { roleCanAccessDashboardPath } from '@/lib/auth-navigation'
@@ -123,8 +122,6 @@ export default function AppRouter() {
           <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER', 'ADMIN']} />}>
             <Route path="clarification-sessions/:sessionId" element={<ClarificationSession />} />
             <Route path="clarification-sessions/:sessionId/feasibility" element={<ClarificationFeasibility />} />
-            <Route path="invitations" element={<InvitationsPage />} />
-            <Route path="invitations/:invitationId" element={<InvitationDetailRoutePage />} />
             <Route path="settings" element={<Settings />} />
             <Route path="help" element={<Help />} />
           </Route>

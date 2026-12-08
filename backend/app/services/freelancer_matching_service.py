@@ -49,7 +49,7 @@ def _deterministic_extraction(description: str, candidates: list[FreelancerDisco
     )
 
 
-async def _extract_requirements(description: str, candidates: list[FreelancerDiscoveryProfile]):
+async def _extract_requirements(description: str):
     prompt = f"""Extract project discovery hints from the client description below.
 Only put a skill or technology in explicit_* when the client directly names it. Do not turn a suggestion, assumption, or common implementation choice into an explicit requirement.
 Put plausible but unstated skills/technologies only in suggested_*; these are advisory matching hints and are not confirmed requirements.
@@ -145,7 +145,7 @@ async def recommend_freelancers(payload: FreelancerRecommendationRequest) -> Fre
     candidates = active_freelancer_candidates()
     method = "gemini"
     try:
-        requirements = await _extract_requirements(payload.project_description, candidates)
+        requirements = await _extract_requirements(payload.project_description)
     except Exception as exc:
         logger.warning("Freelancer project requirement extraction fell back: %s", type(exc).__name__)
         method = "deterministic_fallback"
