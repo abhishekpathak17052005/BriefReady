@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
-import { ChevronsUpDown, HelpCircle, LogOut, PanelLeftClose, Settings, User, X } from 'lucide-react'
+import { ChevronUp, HelpCircle, LogOut, PanelLeftClose, Settings, User, X } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/brand/logo'
+import { EASE_OUT } from '@/components/motion/primitives'
 import { openClarifications, useAppState } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { ACCOUNT_NAV, ROLE_NAV, type CountKey, type NavItem } from './nav-config'
@@ -48,6 +49,9 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const navigation = ROLE_NAV[role]
   const displayName = user?.full_name || profile.name
   const displayRole = role === 'ADMIN' ? 'Platform Administrator' : isClient ? 'Client / Project Owner' : 'Freelancer / Builder'
+  const shortRole = role === 'ADMIN' ? 'Admin' : isClient ? 'Client' : 'Freelancer'
+  const profileHref = role === 'ADMIN' ? '/dashboard/settings' : '/dashboard/profile'
+  const prefersReducedMotion = useReducedMotion()
 
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -166,7 +170,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           </button>
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3.5" aria-label="Main">
+        <nav className="relative z-0 min-h-0 flex-1 overflow-y-auto px-3 py-3.5" aria-label="Main">
           <p className={cn('mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
             {role === 'ADMIN' ? 'Admin menu' : isClient ? 'Client menu' : 'Freelancer menu'}
           </p>
@@ -177,12 +181,12 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <ul className="flex flex-col gap-1">{ACCOUNT_NAV.map(renderItem)}</ul>
         </nav>
 
-        <div ref={accountRef} className="relative mt-auto shrink-0 border-t border-sidebar-border bg-white/35 p-2.5 backdrop-blur-xs">
-          <div className={cn('rounded-lg border border-border bg-muted/60 p-2.5', collapsed && 'lg:hidden')}>
+        <div ref={accountRef} className="relative z-20 mt-auto shrink-0 border-t border-sidebar-border bg-white/45 p-2.5 backdrop-blur-xs">
+          <div className={cn('mb-2 rounded-[12px] border border-primary/12 bg-secondary/55 px-3 py-2.5', collapsed && 'lg:hidden')}>
             <p className="text-[11px] font-semibold text-primary">
               {role === 'ADMIN' ? 'Admin View Active' : isClient ? 'Client View Active' : 'Freelancer View Active'}
             </p>
-            <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
               {role === 'ADMIN'
                 ? 'Inspect all projects, legacy records, and authorization state.'
                 : isClient
@@ -194,32 +198,45 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <AnimatePresence>
             {accountMenuOpen && (
               <motion.div
-                initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                transition={{ duration: 0.16 }}
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
+                animate={
+                  prefersReducedMotion
+                    ? { opacity: 1, transition: { duration: 0.01 } }
+                    : { opacity: 1, y: 0, scale: 1, transition: { duration: 0.2, ease: EASE_OUT } }
+                }
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0, transition: { duration: 0.01 } }
+                    : { opacity: 0, y: 6, scale: 0.98, transition: { duration: 0.16, ease: EASE_OUT } }
+                }
                 className={cn(
-                  'br-popup-surface absolute bottom-full z-[var(--z-popover)] mb-2 p-1.5',
-                  collapsed ? 'left-2 w-56' : 'left-2.5 right-2.5',
+                  'br-account-glass br-account-popover absolute bottom-full z-[var(--z-popover)] mb-2 max-h-[calc(100dvh-140px)] overflow-y-auto',
+                  collapsed ? 'lg:left-2.5 lg:right-auto lg:w-[248px]' : 'left-2.5 right-2.5 !w-auto',
                 )}
               >
-                <div className="border-b border-border/60 px-2.5 py-2">
-                  <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
-                  {user?.email && <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>}
+                <div className="flex items-center gap-2.5 border-b border-primary/10 px-1.5 pb-2.5 pt-1">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-brand-foreground shadow-xs">
+                    {initials(displayName)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-semibold leading-tight text-foreground">{displayName}</p>
+                    {user?.email && <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{user.email}</p>}
+                    <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wider text-primary">{shortRole}</p>
+                  </div>
                 </div>
-                <ul className="mt-1 flex flex-col gap-0.5" role="menu" aria-label="Account actions">
+                <ul className="mt-2 flex flex-col gap-1.5" role="menu" aria-label="Account actions">
                   <li role="none">
                     <Link
-                      href="/dashboard/settings"
+                      href={profileHref}
                       role="menuitem"
                       onClick={() => {
                         setAccountMenuOpen(false)
                         onCloseMobile()
                       }}
-                      className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-white/75"
+                      className="br-account-menu-item group"
                     >
-                      <User className="size-3.5 text-primary" aria-hidden="true" />
-                      My Profile
+                      <User className="size-4 shrink-0 text-primary transition-colors group-hover:text-[var(--br-emerald)]" aria-hidden="true" />
+                      <span>My Profile</span>
                     </Link>
                   </li>
                   <li role="none">
@@ -230,10 +247,10 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                         setAccountMenuOpen(false)
                         onCloseMobile()
                       }}
-                      className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-white/75"
+                      className="br-account-menu-item group"
                     >
-                      <Settings className="size-3.5 text-primary" aria-hidden="true" />
-                      Account Settings
+                      <Settings className="size-4 shrink-0 text-primary transition-colors group-hover:text-[var(--br-emerald)]" aria-hidden="true" />
+                      <span>Account Settings</span>
                     </Link>
                   </li>
                   <li role="none">
@@ -244,15 +261,15 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                         setAccountMenuOpen(false)
                         onCloseMobile()
                       }}
-                      className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-white/75"
+                      className="br-account-menu-item group"
                     >
-                      <HelpCircle className="size-3.5 text-primary" aria-hidden="true" />
-                      Help &amp; Support
+                      <HelpCircle className="size-4 shrink-0 text-primary transition-colors group-hover:text-[var(--br-emerald)]" aria-hidden="true" />
+                      <span>Help &amp; Support</span>
                     </Link>
                   </li>
-                  <li role="none" className="mt-0.5 border-t border-border/60 pt-1">
+                  <li role="none" className="mt-1 border-t border-primary/10 pt-2">
                     {logoutError && (
-                      <p role="alert" className="px-2.5 py-1 text-[11px] text-destructive">
+                      <p role="alert" className="px-3 py-1 text-[11px] text-destructive">
                         {logoutError}
                       </p>
                     )}
@@ -261,10 +278,10 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                       role="menuitem"
                       disabled={signingOut}
                       onClick={() => void handleLogout()}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-60"
+                      className="br-account-menu-item br-account-menu-item--destructive w-full text-left disabled:opacity-60"
                     >
-                      <LogOut className="size-3.5" aria-hidden="true" />
-                      {signingOut ? 'Logging out...' : 'Log out'}
+                      <LogOut className="size-4 shrink-0" aria-hidden="true" />
+                      <span>{signingOut ? 'Logging out...' : 'Log out'}</span>
                     </button>
                   </li>
                 </ul>
@@ -277,20 +294,34 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
             onClick={() => setAccountMenuOpen((o) => !o)}
             aria-expanded={accountMenuOpen}
             aria-haspopup="menu"
+            aria-label={`${displayName}, ${displayRole} — Account menu`}
             title={collapsed ? `${displayName} — Account menu` : undefined}
             className={cn(
-              'mt-2 flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              collapsed && 'lg:justify-center',
+              'flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-white/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              accountMenuOpen && 'bg-white/75',
+              collapsed && 'lg:justify-center lg:px-0',
             )}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-brand-foreground">
+            <span
+              className={cn(
+                'flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-brand-foreground transition-all duration-200',
+                accountMenuOpen && !prefersReducedMotion && 'scale-[1.04] ring-2 ring-brand/30',
+              )}
+            >
               {initials(displayName)}
             </span>
             <span className={cn('min-w-0 flex-1', collapsed && 'lg:sr-only')}>
-              <span className="block truncate text-xs font-semibold">{displayName}</span>
-              <span className="block truncate text-[10px] text-muted-foreground">{displayRole}</span>
+              <span className="block truncate text-[13px] font-semibold leading-tight text-foreground">{displayName}</span>
+              <span className="mt-0.5 block truncate text-[11px] leading-tight text-muted-foreground">{displayRole}</span>
             </span>
-            <ChevronsUpDown className={cn('size-3.5 shrink-0 text-muted-foreground', collapsed && 'lg:hidden')} aria-hidden="true" />
+            <ChevronUp
+              className={cn(
+                'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                accountMenuOpen && 'rotate-180 text-primary',
+                collapsed && 'lg:hidden',
+              )}
+              aria-hidden="true"
+            />
           </button>
         </div>
       </aside>
