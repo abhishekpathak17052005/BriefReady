@@ -207,7 +207,7 @@ def test_freelancer_access_requires_explicit_assignment_and_never_exposes_metada
         ).status_code == 404
 
 
-def test_only_owner_or_admin_can_change_assignments_and_targets_must_be_freelancers(monkeypatch):
+def test_client_additions_require_invitation_and_admin_can_manage_assignments(monkeypatch):
     sessions = MemoryCollection([
         session_document(SESSION_A, owner_id=TEST_CLIENT.id),
         session_document(SESSION_B, owner_id=TEST_OTHER_CLIENT.id),
@@ -235,14 +235,14 @@ def test_only_owner_or_admin_can_change_assignments_and_targets_must_be_freelanc
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
         )
         assert denied.status_code == 404
-        updated = client.put(
+        direct_assignment = client.put(
             f"/api/v1/clarification-sessions/{SESSION_A}/assignments",
             headers=headers,
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
         )
-        assert updated.status_code == 200
-        assert sessions.documents[SESSION_A]["assigned_freelancer_ids"] == [TEST_FREELANCER.id]
-        assert "assigned_freelancer_ids" not in updated.json()
+        assert direct_assignment.status_code == 422
+        assert "invitation" in direct_assignment.json()["error"]["message"].lower()
+        assert sessions.documents[SESSION_A]["assigned_freelancer_ids"] == []
 
     freelancer_scope, freelancer = make_client(TEST_FREELANCER)
     with freelancer_scope:

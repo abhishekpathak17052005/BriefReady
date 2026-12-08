@@ -302,17 +302,27 @@ def test_assignment_lifecycle_audit_log_and_freelancer_read_only_brief_access(mo
         )
         assert inactive_resp.status_code == 422
 
-        # Owner assigns active freelancer
+        # A client cannot grant access without the freelancer's explicit acceptance.
         assigned_resp = owner.put(
             f"/api/v1/clarification-sessions/{SESSION_OWNED}/assignments",
             headers=headers,
+            json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
+        )
+        assert assigned_resp.status_code == 422
+        assert "invitation" in assigned_resp.json()["error"]["message"].lower()
+
+    admin_scope, admin = _make_client(TEST_ADMIN)
+    with admin_scope:
+        assigned_resp = admin.put(
+            f"/api/v1/clarification-sessions/{SESSION_OWNED}/assignments",
+            headers=_csrf_headers(admin),
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
         )
         assert assigned_resp.status_code == 200
 
     assert len(audit_logs.documents) == 1
     first_audit = next(iter(audit_logs.documents.values()))
-    assert first_audit["actor_id"] == TEST_CLIENT.id
+    assert first_audit["actor_id"] == TEST_ADMIN.id
     assert first_audit["session_id"] == SESSION_OWNED
     assert first_audit["previous_assigned_freelancer_ids"] == []
     assert first_audit["new_assigned_freelancer_ids"] == [TEST_FREELANCER.id]
@@ -467,11 +477,11 @@ def test_assignment_audit_insert_failure_leaves_assignments_unchanged(monkeypatc
         lambda: FailingAuditCollection(),
     )
 
-    owner_scope, owner = _make_client(TEST_CLIENT)
-    with owner_scope:
-        response = owner.put(
+    admin_scope, admin = _make_client(TEST_ADMIN)
+    with admin_scope:
+        response = admin.put(
             f"/api/v1/clarification-sessions/{SESSION_OWNED}/assignments",
-            headers=_csrf_headers(owner),
+            headers=_csrf_headers(admin),
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
         )
     assert response.status_code == 503
@@ -502,11 +512,11 @@ def test_assignment_audit_finalize_failure_rolls_back_assignment(monkeypatch):
     monkeypatch.setattr("app.services.clarification_session_service.users_collection", lambda: users)
     monkeypatch.setattr("app.services.clarification_session_service.assignment_audit_logs_collection", lambda: audits)
 
-    owner_scope, owner = _make_client(TEST_CLIENT)
-    with owner_scope:
-        response = owner.put(
+    admin_scope, admin = _make_client(TEST_ADMIN)
+    with admin_scope:
+        response = admin.put(
             f"/api/v1/clarification-sessions/{SESSION_OWNED}/assignments",
-            headers=_csrf_headers(owner),
+            headers=_csrf_headers(admin),
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
         )
     assert response.status_code == 503

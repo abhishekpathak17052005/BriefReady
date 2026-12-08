@@ -783,11 +783,64 @@ export function PrdBriefEditor({
               <h3 className="mb-2 text-sm font-semibold text-emerald-900">Confirmed requirements ({model.confirmed.length})</h3>
               <RequirementTable items={model.confirmed} emptyMessage="No confirmed requirements recorded." />
 
-              <h3 className="mb-2 mt-6 text-sm font-semibold text-amber-900">Unclear requirements ({model.unclear.length})</h3>
-              <RequirementTable items={model.unclear} emptyMessage="No unclear requirements recorded." />
+              {model.unclear.length > 0 && (
+                <>
+                  <h3 className="mb-2 mt-6 text-sm font-semibold text-amber-900">Unclear requirements ({model.unclear.length})</h3>
+                  <RequirementTable items={model.unclear} emptyMessage="No unclear requirements recorded." />
+                </>
+              )}
 
-              <h3 className="mb-2 mt-6 text-sm font-semibold text-slate-800">Missing requirements / open items ({model.missing.length})</h3>
-              <RequirementTable items={model.missing} emptyMessage="No missing requirements recorded." />
+              {model.missing.length > 0 && (
+                <>
+                  <h3 className="mb-2 mt-6 text-sm font-semibold text-slate-800">Missing requirements / open items ({model.missing.length})</h3>
+                  <RequirementTable items={model.missing} emptyMessage="No missing requirements recorded." />
+                </>
+              )}
+
+              {brief.design_parameters && brief.design_parameters.length > 0 && (
+                <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Visual design choices
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Unspecified preferences are optional design-stage choices, not project requirements.
+                  </p>
+                  <ul className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                    {brief.design_parameters.map((param) => {
+                      const notSpecified = param.status !== 'confirmed'
+                      return (
+                        <li
+                          key={param.key}
+                          className={`rounded-lg border p-3 text-xs ${
+                            notSpecified
+                              ? 'border-slate-200 bg-white text-slate-700'
+                              : 'border-emerald-200 bg-white text-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-semibold text-slate-900">{param.label}</span>
+                            <span
+                              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                notSpecified
+                                  ? 'border-slate-200 bg-slate-50 text-slate-700'
+                                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              }`}
+                            >
+                              {notSpecified ? 'Optional later' : 'Confirmed'}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 font-medium">
+                            {param.selected_value ?? 'Not specified by client'}
+                          </p>
+                          <p className="mt-1 text-[11px] opacity-80">
+                            {notSpecified ? 'Not specified; can be decided during design.' : param.note}
+                          </p>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
 
               <ReadOnlyNote text="Requirement statuses, source quotes, and client answers are read-only session records." />
             </section>

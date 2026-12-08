@@ -207,6 +207,7 @@ def test_multiselect_clarification_proceed_unresolved_spec_approvals_history_and
         assert generated.status_code == 200
         brief = generated.json()
         assert brief["proceeded_with_unresolved"] is True
+        assert brief["design_parameters"] == []
         assert brief["problem_statement"] == "Patients lack online self-service scheduling."
         assert brief["assumptions"] == ["Clinic hours follow a single local timezone unless clarified."]
         assert any(u["requirement_id"] == "DEC-002" for u in brief["unresolved_decisions"])
@@ -319,3 +320,40 @@ def test_multiselect_clarification_proceed_unresolved_spec_approvals_history_and
     with patch.dict(app.dependency_overrides, {current_user: (lambda: TEST_OTHER_CLIENT)}):
         o_client = TestClient(app, raise_server_exceptions=False)
         assert o_client.get(f"/api/v1/clarification-sessions/{session_id}/requirements-contract").status_code == 404
+
+
+def test_unspecified_visual_choices_are_optional_and_do_not_create_quiz_questions():
+    from ai_engine.app.nodes.design_parameters import (
+        append_missing_design_decisions,
+        evaluate_design_parameters,
+    )
+    # A basic website can proceed without forcing clients to choose colors, fonts, or motion.
+    state = append_missing_design_decisions(
+        {
+            "project_description": "Build a clean architecture studio website with case studies and a contact form.",
+            "requirements": [],
+            "clarification_decisions": [],
+        }
+    )
+    assert state == {}
+
+    # 2. Request that already specifies theme colors, fonts, and 3D website skips redundant questions.
+    explicit_state = append_missing_design_decisions(
+        {
+            "project_description": (
+                "Build a dark theme studio website using Playfair Display font and interactive 3D Three.js animations."
+            ),
+            "requirements": [],
+            "clarification_decisions": [],
+        }
+    )
+    assert explicit_state == {}
+
+    # Omitted styling remains visible as optional context, not as missing project scope.
+    rollback_eval = evaluate_design_parameters(
+        "Build a clean website for our architecture studio.",
+        [],
+    )
+    assert len(rollback_eval) == 3
+    assert all(item["status"] == "not_specified" for item in rollback_eval)
+    assert all("optional design-stage choice" in item["note"] for item in rollback_eval)

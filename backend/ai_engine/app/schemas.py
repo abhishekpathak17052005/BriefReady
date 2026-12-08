@@ -26,6 +26,7 @@ class ClassifiedRequirement(BaseModel):
     requirement: str
     status: Literal["confirmed", "unclear", "missing"]
     reason: str
+    priority: Literal["required", "important", "optional"] = "important"
     source_quote: str | None
     evidence_support: EvidenceSupport | None = Field(
         description=(
@@ -107,12 +108,32 @@ class ClarificationDecisionDraft(BaseModel):
     why_needed: str = Field(min_length=3, max_length=500)
     suggested_options: list[str] = Field(min_length=1, max_length=8)
     allow_multiple: bool = False
-    required: bool
+    priority: Literal["required", "important", "optional"] = "important"
+    # Kept as a compatibility field for callers that still consume a required flag.
+    required: bool | None = None
     related_requirement_id: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def derive_priority_for_legacy_output(cls, value):
+        if isinstance(value, dict):
+            value = dict(value)
+            if "priority" not in value and isinstance(value.get("required"), bool):
+                value["priority"] = "required" if value["required"] else "optional"
+        return value
+
+    @model_validator(mode="after")
+    def validate_required_matches_priority(self):
+        expected_required = self.priority == "required"
+        if self.required is not None and self.required != expected_required:
+            raise ValueError("required must be true only when priority is required")
+        self.required = expected_required
+        return self
 
 
 class ClarificationDecisionResult(BaseModel):
-    decisions: list[ClarificationDecisionDraft] = Field(max_length=12)
+    # A short list is a maximum, not a target; a sufficiently clear request has no questions.
+    decisions: list[ClarificationDecisionDraft] = Field(max_length=5)
 
 
 FeasibilityVerdict = Literal[

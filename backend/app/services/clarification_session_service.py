@@ -9,7 +9,10 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict
 from pydantic import ValidationError
 
-from ai_engine.app.nodes.analysis import validate_classification_identity
+from ai_engine.app.nodes.analysis import (
+    CLARIFICATION_PROMPT_VERSION,
+    validate_classification_identity,
+)
 from ai_engine.app.schemas import (
     ClassifiedRequirement,
     ClarificationDecisionDraft,
@@ -31,13 +34,19 @@ from app.integrations.ai_integration import (
 )
 from app.integrations.evidence_integration import validate_requirements
 from app.services.knowledge_retrieval_service import retrieve_knowledge
+from app.services.notification_service import create_notification, notify_project_participants
 from app.schemas.brief_schema import Requirement
 from app.schemas.auth_schema import (
     AuthUser,
     ProjectAssignedFreelancer,
     ProjectAssignmentsResponse,
 )
-from app.security.resource_access import project_list_query, project_session_query
+from app.security.resource_access import (
+    SessionIdentifier,
+    find_project_session_document,
+    project_list_query,
+    project_session_query,
+)
 from app.schemas.clarification_session_schema import (
     AnswerRevision,
     ClarificationSessionResponse,
@@ -57,6 +66,8 @@ from app.utils.exceptions import (
 
 
 logger = logging.getLogger("briefready")
+MAX_ACTIVE_CLARIFICATION_QUESTIONS = 5
+MAX_INITIAL_CLARIFICATION_QUESTIONS = MAX_ACTIVE_CLARIFICATION_QUESTIONS
 
 
 def _retrieve_reference_context(query: str) -> list[dict[str, Any]]:
@@ -140,15 +151,30 @@ def session_response_from_document(document: dict[str, Any]) -> ClarificationSes
     """Normalize a persisted session into its public shape, deriving response-only fields."""
     # Semantic source assessments are needed when the original requirements are
     # revalidated during brief generation, but are internal workflow metadata.
+    now = datetime.now(timezone.utc)
     response_data = {
         key: value for key, value in document.items()
         if key not in {
             "_id", "_source_evidence_support", "owner_id",
-            "assigned_freelancer_ids", "authorization_revision",
+            "assigned_freelancer_ids", "authorization_revision", "_ai_metadata",
+            "created_by", "prd_title", "prd_original_input",
         }
     }
-    response_data["current_question"] = _current_question(response_data.get("questions", []))
-    response_data["progress"] = _progress(response_data.get("questions", []))
+    response_data["session_id"] = str(document.get("session_id") or document["_id"])
+    response_data["original_request"] = str(
+        document.get("original_request")
+        or document.get("prd_original_input")
+        or document.get("prd_title")
+        or "Untitled project"
+    )
+    response_data["requirements"] = list(document.get("requirements") or [])
+    response_data["questions"] = list(document.get("questions") or [])
+    created_at = document.get("created_at") or document.get("updated_at") or now
+    response_data["created_at"] = created_at
+    response_data["updated_at"] = document.get("updated_at") or created_at
+    response_data["revision"] = int(document.get("revision") or 0)
+    response_data["current_question"] = _current_question(response_data["questions"])
+    response_data["progress"] = _progress(response_data["questions"])
     response_data["status"] = response_data["progress"].completion_status
     return ClarificationSessionResponse.model_validate(response_data)
 
@@ -169,9 +195,13 @@ def _append_decisions(
     proposals: list[ClarificationDecisionDraft],
     *,
     parent_question_id: str | None = None,
+    max_questions: int = MAX_ACTIVE_CLARIFICATION_QUESTIONS,
 ) -> None:
     requirements = document["requirements"]
     questions = document["questions"]
+    active_question_count = sum(1 for item in questions if item.get("active", True))
+    if active_question_count + len(proposals) > max_questions:
+        raise ValueError("Clarification session cannot exceed active question capacity")
     known_ids = {item["id"] for item in requirements}
     seen_decisions = {
         _normalize(item["requirement"])
@@ -209,6 +239,7 @@ def _append_decisions(
                 requirement=proposal.decision,
                 status="missing",
                 reason=proposal.reason,
+                priority=proposal.priority,
                 source_quote=None,
                 evidence=None,
                 information_source="none",
@@ -227,7 +258,8 @@ def _append_decisions(
                 why_needed=proposal.why_needed,
                 suggested_options=options,
                 allow_multiple=getattr(proposal, "allow_multiple", False),
-                required=proposal.required,
+                priority=proposal.priority,
+                required=proposal.priority == "required",
                 parent_question_id=parent_question_id,
             ).model_dump()
         )
@@ -321,6 +353,7 @@ async def create_clarification_session(project_description: str, actor: AuthUser
                 requirement=item.requirement,
                 status=item.status,
                 reason=item.reason,
+                priority=item.priority,
                 source_quote=item.source_quote,
                 evidence=item.evidence,
                 information_source="original_request",
@@ -342,13 +375,18 @@ async def create_clarification_session(project_description: str, actor: AuthUser
         "original_request": analysis.project_description,
         "requirements": original_requirements,
         "_source_evidence_support": source_evidence_support,
+        "_ai_metadata": {"clarification_prompt_version": CLARIFICATION_PROMPT_VERSION},
         "questions": [],
         "created_at": now,
         "updated_at": now,
         "revision": 0,
     }
     try:
-        _append_decisions(document, analysis.decisions)
+        _append_decisions(
+            document,
+            analysis.decisions,
+            max_questions=MAX_INITIAL_CLARIFICATION_QUESTIONS,
+        )
         _refresh_progress(document)
         async with trace_stage("session_persistence"):
             collection.insert_one(document)
@@ -362,10 +400,10 @@ async def create_clarification_session(project_description: str, actor: AuthUser
 
 
 def _get_session(
-    collection, session_id: UUID, actor: AuthUser, *, access: str = "read"
+    collection, session_id: SessionIdentifier, actor: AuthUser, *, access: str = "read"
 ) -> dict[str, Any]:
     try:
-        document = collection.find_one(project_session_query(session_id, actor, access))
+        document = find_project_session_document(collection, session_id, actor, access)
     except Exception as exc:
         raise DatabaseError("Clarification session could not be retrieved") from exc
     if document is None:
@@ -373,7 +411,9 @@ def _get_session(
     return document
 
 
-async def get_clarification_session(session_id: UUID, actor: AuthUser) -> ClarificationSessionResponse:
+async def get_clarification_session(
+    session_id: SessionIdentifier, actor: AuthUser
+) -> ClarificationSessionResponse:
     collection = clarification_sessions_collection()
     if collection is None:
         raise DatabaseError("Clarification sessions are unavailable because MongoDB is disconnected")
@@ -405,14 +445,23 @@ def list_clarification_sessions(
             .limit(limit)
         )
         items = []
+        now = datetime.now(timezone.utc)
         for document in documents:
-            progress = _progress(document.get("questions", []))
+            progress = _progress(document.get("questions", []) or [])
+            raw_request = (
+                document.get("original_request")
+                or document.get("prd_original_input")
+                or document.get("prd_title")
+                or "Untitled project"
+            )
+            created_at = document.get("created_at") or document.get("updated_at") or now
+            updated_at = document.get("updated_at") or created_at
             items.append(ProjectListItem(
-                session_id=str(document.get("session_id", document["_id"])),
-                original_request=document["original_request"],
+                session_id=str(document.get("session_id") or document["_id"]),
+                original_request=str(raw_request),
                 status=progress.completion_status,
-                created_at=document["created_at"],
-                updated_at=document.get("updated_at", document["created_at"]),
+                created_at=created_at,
+                updated_at=updated_at,
                 revision=int(document.get("revision", 0)),
                 has_brief=bool(document.get("generated_brief_id")),
                 progress=progress,
@@ -505,6 +554,9 @@ async def submit_clarification_answer(
     if answer is not None:
         active_requirements = [item for item in document["requirements"] if item.get("active", True)]
         active_questions = [item for item in document["questions"] if item.get("active", True)]
+        remaining_question_capacity = max(
+            0, MAX_ACTIVE_CLARIFICATION_QUESTIONS - len(active_questions)
+        )
         context = {
             "original_request": document["original_request"],
             "requirements": active_requirements,
@@ -524,30 +576,39 @@ async def submit_clarification_answer(
                     "answer": item.get("answer"),
                     "skipped": item.get("skipped", False),
                     "required": item["required"],
+                    "priority": item.get("priority", "required" if item.get("required") else "optional"),
                 }
                 for item in active_questions
             ],
+            "remaining_question_capacity": remaining_question_capacity,
             "answered_question": {
                 "id": question["id"],
                 "requirement_id": question["requirement_id"],
                 "question": question["question"],
+                "priority": question.get("priority", "required" if question.get("required") else "optional"),
                 "required": question["required"],
             },
             "answer": answer,
         }
-        followup_reference = _retrieve_reference_context(f"{question['question']} {answer}")
-        if followup_reference:
-            context["reference_knowledge"] = followup_reference
+        if remaining_question_capacity:
+            followup_reference = _retrieve_reference_context(f"{question['question']} {answer}")
+            if followup_reference:
+                context["reference_knowledge"] = followup_reference
         prior_confirmed_snapshot = {
             item["id"]: deepcopy(item)
             for item in document["requirements"]
             if item.get("active", True) and item.get("status") == "confirmed"
         }
         try:
-            raw_proposals = await generate_clarification_followups(context)
-            proposals = [ClarificationDecisionDraft.model_validate(item) for item in raw_proposals]
-            if len(proposals) > 12:
-                raise ValueError("At most 12 follow-up decisions may be generated at once")
+            raw_proposals = (
+                await generate_clarification_followups(context)
+                if remaining_question_capacity
+                else []
+            )
+            proposals = [
+                ClarificationDecisionDraft.model_validate(item)
+                for item in raw_proposals[:remaining_question_capacity]
+            ]
             _append_decisions(
                 document,
                 proposals,
@@ -582,6 +643,17 @@ async def submit_clarification_answer(
         raise DatabaseError("Clarification session could not be updated") from exc
     if result.matched_count != 1:
         raise SessionConflictError("Clarification session changed; retrieve it and retry")
+    if original_document.get("status") != "complete" and document.get("status") == "complete":
+        project_title = str(document.get("original_request") or "Your project")[:120]
+        notify_project_participants(
+            document,
+            actor_id=actor.id,
+            notification_type="REQUIREMENTS_PHASE_COMPLETED",
+            title="Project requirements are ready",
+            message=f"Clarifications are complete for \"{project_title}\". Review the confirmed project scope.",
+            related_session_id=str(session_id),
+            link=f"/dashboard/clarification-sessions/{session_id}",
+        )
     return session_response_from_document(document)
 
 
@@ -783,6 +855,9 @@ def update_session_freelancer_assignments(
     authorization_revision = int(project.get("authorization_revision", 0))
     previous_ids = list(project.get("assigned_freelancer_ids", []))
     normalized_ids = list(dict.fromkeys(item.strip() for item in freelancer_ids))
+    requested_additions = set(normalized_ids) - set(previous_ids)
+    if actor.role == "CLIENT" and requested_additions:
+        raise InvalidInputError("Send a project invitation; freelancers receive access only after accepting")
 
     def validate_active_freelancers(*, session=None) -> None:
         if not normalized_ids:
@@ -826,6 +901,27 @@ def update_session_freelancer_assignments(
         actor=actor,
         validate_fn=validate_active_freelancers,
     )
+    project_title = str(project.get("original_request") or "Your project")[:120]
+    for freelancer_id in normalized_ids:
+        if freelancer_id not in previous_ids:
+            create_notification(
+                recipient_id=freelancer_id,
+                notification_type="PROJECT_ASSIGNED",
+                title="You were assigned to a project",
+                message=f"You can now access \"{project_title}\" in your assigned projects.",
+                related_session_id=str(session_id),
+                link=f"/dashboard/clarification-sessions/{session_id}",
+            )
+    for freelancer_id in previous_ids:
+        if freelancer_id not in normalized_ids:
+            create_notification(
+                recipient_id=str(freelancer_id),
+                notification_type="PROJECT_ASSIGNMENT_REVOKED",
+                title="Project access was removed",
+                message=f"Your assignment to \"{project_title}\" has ended.",
+                related_session_id=str(session_id),
+                link="/dashboard/assigned",
+            )
 
 
 def assign_freelancer_from_invitation(

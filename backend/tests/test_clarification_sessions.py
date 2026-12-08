@@ -12,6 +12,7 @@ from uuid import UUID
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.main import app
 from tests.auth_test_helpers import TEST_CLIENT, clear_route_auth_overrides, override_route_auth
@@ -29,14 +30,18 @@ from app.services.clarification_session_service import (
 )
 from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError, StructuredOutputError
 from ai_engine.app.nodes.analysis import (
+    deduplicate_extracted_requirements,
     generate_clarification_followups,
     identify_unresolved_decisions,
+    validate_clarification_questions,
     validate_clarification_decisions,
 )
 from ai_engine.app.schemas import (
     ClassifiedRequirement,
+    ClarificationQuestion,
     ClarificationDecisionDraft,
     ClarificationDecisionResult,
+    ExtractedRequirement,
 )
 
 client = TestClient(app, raise_server_exceptions=False)
@@ -161,8 +166,11 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first.questions[0].suggested_options, ["Clothing", "Electronics", "Other"])
         self.assertEqual(first.original_request, PROJECT_DESCRIPTION)
         self.assertEqual(first.requirements[0].source_quote, "online store")
+        self.assertEqual(first.requirements[0].priority, "important")
         self.assertIsNone(first.requirements[1].source_quote)
         self.assertEqual(first.requirements[1].status, "missing")
+        self.assertEqual(first.requirements[1].priority, "required")
+        self.assertEqual(first.questions[0].priority, "required")
         self.assertEqual(first.progress, SessionProgress(
             total_questions=1,
             answered_questions=0,
@@ -269,6 +277,48 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(result.requirements[1].client_answer)
         self.assertEqual(result.progress.skipped_questions, 1)
         self.assertEqual(result.progress.completion_status, "complete")
+        generate_followups.assert_not_awaited()
+
+    async def test_important_question_is_skippable_and_priority_is_preserved(self) -> None:
+        proposal = {
+            **decision("Content maintenance", "Who will update the studio blog?", required=False),
+            "required": None,
+            "priority": "important",
+        }
+        session = await self._create([proposal])
+        result = await self._submit(
+            UUID(session.session_id), "Q-001", SubmitClarificationAnswerRequest(skipped=True)
+        )
+
+        self.assertEqual(result.questions[0].priority, "important")
+        self.assertFalse(result.questions[0].required)
+        self.assertTrue(result.questions[0].skipped)
+        self.assertEqual(result.requirements[1].priority, "important")
+        self.assertEqual(result.requirements[1].status, "missing")
+
+    async def test_followups_cannot_exceed_session_question_capacity(self) -> None:
+        proposals = [
+            decision(
+                f"Decision {index}",
+                f"Which option should decision {index} use?",
+                required=False,
+            )
+            for index in range(1, 6)
+        ]
+        session = await self._create(proposals)
+        generate_followups = AsyncMock(return_value=[decision("Extra", "Should there be an extra option?", required=False)])
+
+        with patch(
+            "app.services.clarification_session_service.generate_clarification_followups",
+            new=generate_followups,
+        ):
+            result = await self._submit(
+                UUID(session.session_id),
+                "Q-001",
+                SubmitClarificationAnswerRequest(answer="Option one"),
+            )
+
+        self.assertEqual(len(result.questions), 5)
         generate_followups.assert_not_awaited()
 
     async def test_required_question_cannot_be_skipped(self) -> None:
@@ -425,6 +475,108 @@ class TestClarificationDecisionGeneration(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "unknown requirement"):
             validate_clarification_decisions([invalid_link], {"REQ-001"})
 
+    def test_architecture_studio_near_duplicate_requirements_are_deduplicated(self) -> None:
+        extracted = [
+            ExtractedRequirement(
+                requirement="Project case studies and a gallery for each project",
+                source_quote="project case studies, a gallery for each project",
+            ),
+            ExtractedRequirement(
+                requirement="A gallery for each project and project case studies",
+                source_quote="a gallery for each project, project case studies",
+            ),
+            ExtractedRequirement(
+                requirement="A blog for the architecture studio",
+                source_quote="a blog",
+            ),
+        ]
+
+        deduplicated = deduplicate_extracted_requirements(extracted)
+
+        self.assertEqual(len(deduplicated), 2)
+        self.assertEqual(
+            deduplicated[0]["source_quote"],
+            "project case studies, a gallery for each project",
+        )
+
+    def test_unrequested_technical_question_is_rejected_but_business_question_is_allowed(self) -> None:
+        architecture_request = (
+            "Build a clean website for our architecture studio with project case studies, "
+            "a gallery for each project, a blog, and a contact form."
+        )
+        technical = ClarificationDecisionDraft(
+            **{
+                **decision("Database choice", "Which database should the website use?", required=False),
+                "required": None,
+                "priority": "important",
+            }
+        )
+        with self.assertRaisesRegex(ValueError, "technical choices"):
+            validate_clarification_decisions(
+                [technical], {"REQ-001"}, original_request=architecture_request
+            )
+        unresolved = ClassifiedRequirement(
+            id="REQ-001",
+            requirement="Content updates need a decision",
+            status="missing",
+            reason="The content editor is not specified.",
+            source_quote=None,
+            evidence_support=None,
+        )
+        with self.assertRaisesRegex(ValueError, "technical choices"):
+            validate_clarification_questions(
+                [ClarificationQuestion(
+                    question="Which database should the website use?",
+                    related_requirement_id="REQ-001",
+                )],
+                [unresolved],
+                architecture_request,
+            )
+
+        business = ClarificationDecisionDraft(
+            **{
+                **decision(
+                    "Content updates",
+                    "Who will update the project case studies and blog after launch?",
+                    required=False,
+                ),
+                "required": None,
+                "priority": "important",
+            }
+        )
+        validate_clarification_decisions(
+            [business], {"REQ-001"}, original_request=architecture_request
+        )
+        self.assertFalse(business.required)
+        self.assertEqual(business.priority, "important")
+
+        explicitly_controlled_stack = (
+            "Build the site, and we must choose the database technology ourselves."
+        )
+        validate_clarification_decisions(
+            [technical], {"REQ-001"}, original_request=explicitly_controlled_stack
+        )
+
+    def test_question_priority_controls_required_compatibility_and_unknown_is_rejected(self) -> None:
+        important = ClarificationDecisionDraft(
+            **{
+                **decision(required=False),
+                "required": None,
+                "priority": "important",
+            }
+        )
+        self.assertFalse(important.required)
+        self.assertEqual(important.priority, "important")
+
+        with self.assertRaises(ValidationError):
+            ClarificationDecisionDraft(
+                **{
+                    **decision(required=False),
+                    "required": None,
+                    "priority": "urgent",
+                }
+            )
+
     async def test_initial_ai_stage_returns_separate_proposals_without_ids_or_status(self) -> None:
         proposal = ClarificationDecisionDraft(**decision())
         result = ClarificationDecisionResult(decisions=[proposal])
@@ -440,6 +592,8 @@ class TestClarificationDecisionGeneration(unittest.IsolatedAsyncioTestCase):
         model.ainvoke.assert_awaited_once()
         prompt = model.ainvoke.await_args.args[0]
         self.assertIn("Prioritize", prompt)
+        self.assertIn("five is a ceiling, never a target", prompt)
+        self.assertIn("Do not ask about database", prompt)
         self.assertIn("Do not include IDs or status values", prompt)
         self.assertIn("online store", prompt)
         self.assertEqual(output["clarification_decisions"][0]["decision"], "Product category")

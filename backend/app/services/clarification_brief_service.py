@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from app.database.mongodb import briefs_collection, clarification_sessions_collection
+from ai_engine.app.nodes.analysis import PRD_PROMPT_VERSION
 from ai_engine.app.schemas import ClarificationProjectPlan
 from app.integrations.ai_integration import (
     IntegrationUnavailable,
@@ -15,7 +16,7 @@ from app.integrations.ai_integration import (
 from app.integrations.evidence_integration import validate_requirements
 from app.schemas.brief_schema import GeneratedBrief, Requirement
 from app.schemas.auth_schema import AuthUser
-from app.security.resource_access import project_session_query
+from app.security.resource_access import SessionIdentifier, find_project_session_document, project_session_query
 from app.schemas.clarification_brief_schema import (
     ALLOWED_APPROVAL_SECTIONS,
     BriefChangeEntry,
@@ -32,6 +33,7 @@ from app.services.clarification_session_service import (
     SessionConflictError,
     session_response_from_document,
 )
+from app.services.notification_service import notify_project_participants
 from app.utils.exceptions import AIProcessingError, DatabaseError, EvidenceValidationError, InvalidInputError, NotFoundError
 
 
@@ -40,7 +42,7 @@ logger = logging.getLogger("briefready")
 
 def _without_mongo_id(document: dict[str, Any]) -> dict[str, Any]:
     internal_fields = {
-        "_id", "owner_id", "assigned_freelancer_ids", "authorization_revision",
+        "_id", "owner_id", "assigned_freelancer_ids", "authorization_revision", "_ai_metadata",
     }
     return {key: value for key, value in document.items() if key not in internal_fields}
 
@@ -55,6 +57,7 @@ def _response_payload(session: ClarificationSessionResponse) -> dict[str, Any]:
                 "requirement_id": item.requirement_id,
                 "question": item.question,
                 "why_needed": item.why_needed,
+                "priority": item.priority,
                 "required": item.required,
                 "answer": item.answer,
                 "skipped": item.skipped,
@@ -104,7 +107,7 @@ async def _existing_brief(
 
 
 async def get_generated_clarification_brief(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     actor: AuthUser,
 ) -> ClarificationBriefResponse:
     """Return an existing generated brief for any authorized project reader (owner, assigned freelancer, or admin)."""
@@ -113,7 +116,7 @@ async def get_generated_clarification_brief(
     if sessions is None or briefs is None:
         raise DatabaseError("Clarification sessions and briefs require an active MongoDB connection")
     try:
-        raw_session = sessions.find_one(project_session_query(session_id, actor, "read"))
+        raw_session = find_project_session_document(sessions, session_id, actor, "read")
     except Exception as exc:
         raise DatabaseError("Clarification session could not be retrieved") from exc
     if raw_session is None:
@@ -128,7 +131,7 @@ async def get_generated_clarification_brief(
 
 
 async def generate_brief_from_clarification_session(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     actor: AuthUser,
     *,
     allow_unresolved: bool = False,
@@ -138,7 +141,7 @@ async def generate_brief_from_clarification_session(
     if sessions is None or briefs is None:
         raise DatabaseError("Clarification sessions and briefs require an active MongoDB connection")
     try:
-        raw_session = sessions.find_one(project_session_query(session_id, actor, "owner"))
+        raw_session = find_project_session_document(sessions, session_id, actor, "owner")
     except Exception as exc:
         raise DatabaseError("Clarification session could not be retrieved") from exc
     if raw_session is None:
@@ -193,6 +196,7 @@ async def generate_brief_from_clarification_session(
                         "question": item["question"],
                         "related_requirement_id": item["requirement_id"],
                         "why_needed": item["why_needed"],
+                        "priority": item["priority"],
                         "answer": item["answer"],
                         "skipped": item["skipped"],
                         "required": item["required"],
@@ -247,6 +251,7 @@ async def generate_brief_from_clarification_session(
             "question": item.question,
             "related_requirement_id": item.requirement_id,
             "why_needed": item.why_needed,
+            "priority": item.priority,
             "answer": item.answer,
             "skipped": item.skipped,
             "required": item.required,
@@ -367,6 +372,9 @@ async def generate_brief_from_clarification_session(
             "dependencies": deps_list,
             "assumptions": assumptions_list,
             "proceeded_with_unresolved": bool(allow_unresolved and session.progress.remaining_questions > 0),
+            # Visual styling is handled during design and is not a separate
+            # project requirement or clarification checklist.
+            "design_parameters": [],
             "section_approvals": section_approvals,
             "change_history": change_history,
             "unresolved_decisions": [item.model_dump() for item in unresolved],
@@ -387,6 +395,7 @@ async def generate_brief_from_clarification_session(
     storage_id = f"clarification-session:{session.session_id}:brief:v{version}"
     brief_document = result.model_dump()
     brief_document["_id"] = storage_id
+    brief_document["_ai_metadata"] = {"prd_prompt_version": PRD_PROMPT_VERSION}
     try:
         briefs.replace_one({"_id": storage_id}, brief_document, upsert=True)
     except Exception as exc:
@@ -423,6 +432,15 @@ async def generate_brief_from_clarification_session(
         except Exception:
             pass
         raise SessionConflictError("Clarification session changed while its brief was being generated")
+    notify_project_participants(
+        raw_session,
+        actor_id=actor.id,
+        notification_type="PROJECT_BRIEF_READY",
+        title="Project brief is ready for review",
+        message=f"A new brief draft for \"{result.brief.title}\" is ready for review.",
+        related_session_id=session.session_id,
+        link=f"/dashboard/clarification-sessions/{session.session_id}",
+    )
     return result
 
 
@@ -547,6 +565,16 @@ async def update_generated_clarification_brief(
         )
         if saved.matched_count != 1:
             raise DatabaseError("Generated brief could not be updated")
+        if sections_changed:
+            notify_project_participants(
+                session,
+                actor_id=actor.id,
+                notification_type="PROJECT_BRIEF_UPDATED",
+                title="Project brief was updated",
+                message=f"The brief for \"{str((updated.get('brief') or {}).get('title') or 'your project')}\" was updated and may need review.",
+                related_session_id=str(session_id),
+                link=f"/dashboard/clarification-sessions/{session_id}",
+            )
         return result
     except (NotFoundError, DatabaseError):
         raise
@@ -602,6 +630,7 @@ async def update_clarification_brief_approvals(
         ).model_dump()
 
     updated["section_approvals"] = approvals
+    was_approved = existing.get("draft_status") == "approved"
     all_approved = all(entry.get("status") == "approved" for entry in approvals.values())
     updated["draft_status"] = "approved" if all_approved else "draft_awaiting_client_review"
 
@@ -631,4 +660,15 @@ async def update_clarification_brief_approvals(
     )
     if saved.matched_count != 1:
         raise DatabaseError("Generated brief approvals could not be saved")
+    if all_approved and not was_approved:
+        project_title = str((updated.get("brief") or {}).get("title") or "your project")
+        notify_project_participants(
+            session,
+            actor_id=actor.id,
+            notification_type="PROJECT_BRIEF_APPROVED",
+            title="Project brief approved",
+            message=f"The brief for \"{project_title}\" is approved and ready for delivery planning.",
+            related_session_id=str(session_id),
+            link=f"/dashboard/clarification-sessions/{session_id}",
+        )
     return result

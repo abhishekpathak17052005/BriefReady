@@ -8,6 +8,7 @@ export interface ClarificationRequirement {
   requirement: string
   status: RequirementStatus
   reason: string
+  priority?: 'required' | 'important' | 'optional'
   source_quote: string | null
   evidence: Record<string, unknown> | null
   client_answer: string | null
@@ -32,6 +33,7 @@ export interface ClarificationQuestion {
   why_needed: string
   suggested_options: string[]
   allow_multiple?: boolean
+  priority?: 'required' | 'important' | 'optional'
   required: boolean
   answer: string | null
   selected_options?: string[]
@@ -96,6 +98,7 @@ export interface ClarificationGeneratedBrief {
     related_requirement_id: string | null
     answer?: string | null
     skipped?: boolean
+    priority?: 'required' | 'important' | 'optional'
     required?: boolean
     why_needed?: string
   }>
@@ -111,6 +114,14 @@ export interface ClarificationGeneratedBrief {
   dependencies?: string[]
   assumptions?: string[]
   proceeded_with_unresolved?: boolean
+  design_parameters?: Array<{
+    key: 'theme_colors' | 'font_style' | 'animation_3d'
+    label: string
+    status: 'confirmed' | 'missing_rollback_to_client' | 'not_specified'
+    selected_value: string | null
+    question_id: string | null
+    note: string
+  }>
   section_approvals?: Record<string, BriefSectionApproval>
   change_history?: BriefChangeEntry[]
   unresolved_decisions: Array<{

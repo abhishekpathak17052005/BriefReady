@@ -55,6 +55,16 @@ class UpdateBriefSectionApprovalsRequest(BaseModel):
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
 
 
+class DesignParameterSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: Literal["theme_colors", "font_style", "animation_3d"]
+    label: str
+    status: Literal["confirmed", "missing_rollback_to_client", "not_specified"]
+    selected_value: str | None = None
+    question_id: str | None = None
+    note: str
+
+
 class ClarificationBriefResponse(BriefResponse):
     """Session-generated brief with explicit review, spec sections, approvals, and change history."""
 
@@ -72,6 +82,7 @@ class ClarificationBriefResponse(BriefResponse):
     dependencies: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     proceeded_with_unresolved: bool = False
+    design_parameters: list[DesignParameterSpec] = Field(default_factory=list)
     section_approvals: dict[str, BriefSectionApproval] = Field(default_factory=dict)
     change_history: list[BriefChangeEntry] = Field(default_factory=list)
     unresolved_decisions: list[BriefUnresolvedDecision] = Field(default_factory=list)

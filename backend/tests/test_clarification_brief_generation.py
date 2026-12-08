@@ -397,7 +397,19 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
 
 class TestClarificationBriefPrompt(unittest.IsolatedAsyncioTestCase):
     async def test_generation_prompt_uses_answers_and_keeps_unresolved_facts_separate(self):
-        model_result = ClarificationProjectPlan(**plan())
+        model_result = ClarificationProjectPlan(
+            **plan(
+                deliverables=[
+                    "Clinic website",
+                    " clinic Website ",
+                    "Appointment request form",
+                ],
+                acceptance_criteria=[
+                    "A patient can submit an appointment request.",
+                    " A patient can submit an appointment request. ",
+                ],
+            )
+        )
         model = SimpleNamespace(ainvoke=AsyncMock(return_value=model_result))
         context = {
             "original_request": REQUEST,
@@ -428,9 +440,15 @@ class TestClarificationBriefPrompt(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Only requirements already marked confirmed", prompt)
         self.assertIn("skipped questions", prompt)
         self.assertIn("Do not add technical suggestions", prompt)
+        self.assertIn("Avoid repeating the original request across multiple sections", prompt)
         self.assertIn("draft awaiting client review", prompt)
         self.assertIn("Patients can request appointments online.", prompt)
         self.assertEqual(result["title"], "Clinic Website")
+        self.assertEqual(result["deliverables"], ["Clinic website", "Appointment request form"])
+        self.assertEqual(
+            result["acceptance_criteria"],
+            ["A patient can submit an appointment request."],
+        )
 
 
 if __name__ == "__main__":

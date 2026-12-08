@@ -9,6 +9,7 @@ from app.schemas.brief_schema import ProjectDescription
 SessionStatus = Literal["in_progress", "complete"]
 SessionRequirementStatus = Literal["confirmed", "unclear", "missing"]
 InformationSource = Literal["original_request", "client_answer", "none"]
+ClarificationPriority = Literal["required", "important", "optional"]
 
 
 class CreateClarificationSessionRequest(BaseModel):
@@ -102,6 +103,7 @@ class SessionRequirement(BaseModel):
     requirement: str
     status: SessionRequirementStatus
     reason: str
+    priority: ClarificationPriority = "important"
     source_quote: str | None = None
     evidence: dict[str, Any] | None = None
     client_answer: str | None = None
@@ -135,6 +137,7 @@ class SessionQuestion(BaseModel):
     why_needed: str
     suggested_options: list[str] = Field(min_length=1, max_length=9)
     allow_multiple: bool = False
+    priority: ClarificationPriority = "optional"
     required: bool
     answer: str | None = None
     selected_options: list[str] = Field(default_factory=list)
@@ -143,8 +146,18 @@ class SessionQuestion(BaseModel):
     active: bool = True
     history: list[AnswerRevision] = Field(default_factory=list)
 
+    @model_validator(mode="before")
+    @classmethod
+    def derive_legacy_priority(cls, value):
+        if isinstance(value, dict) and "priority" not in value:
+            value = dict(value)
+            value["priority"] = "required" if value.get("required") is True else "optional"
+        return value
+
     @model_validator(mode="after")
     def validate_answer_state(self):
+        if self.required != (self.priority == "required"):
+            raise ValueError("Only required-priority questions may block brief generation")
         if self.skipped and (self.answer is not None or self.required):
             raise ValueError("Only unanswered optional questions may be skipped")
         if self.answer is not None and not self.answer.strip():
