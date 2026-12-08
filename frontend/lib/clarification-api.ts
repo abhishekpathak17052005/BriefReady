@@ -31,8 +31,10 @@ export interface ClarificationQuestion {
   question: string
   why_needed: string
   suggested_options: string[]
+  allow_multiple?: boolean
   required: boolean
   answer: string | null
+  selected_options?: string[]
   skipped: boolean
   parent_question_id: string | null
   active: boolean
@@ -60,11 +62,33 @@ export interface ClarificationSession {
   generated_brief_history: string[]
 }
 
+export type BriefApprovalState = 'draft' | 'approved' | 'needs_revision'
+
+export interface BriefSectionApproval {
+  status: BriefApprovalState
+  updated_by_id: string | null
+  updated_by_name: string | null
+  updated_by_role: string | null
+  note: string | null
+  updated_at: string | null
+}
+
+export interface BriefChangeEntry {
+  revision: number
+  actor_id: string
+  actor_name: string
+  actor_role: string
+  action: 'generated' | 'updated' | 'section_approval_updated'
+  sections_changed: string[]
+  summary: string
+  changed_at: string
+}
+
 export interface ClarificationGeneratedBrief {
   brief_id: string
   brief_version: number
   clarification_session_id: string
-  draft_status: 'draft_awaiting_client_review'
+  draft_status: 'draft_awaiting_client_review' | 'approved'
   original_request: string
   requirements: ClarificationRequirement[]
   clarification_questions: Array<{
@@ -77,6 +101,18 @@ export interface ClarificationGeneratedBrief {
   }>
   deliverables: string[]
   out_of_scope: string[]
+  problem_statement?: string
+  objectives?: string[]
+  target_users?: string[]
+  user_roles_and_permissions?: string[]
+  features_and_modules?: string[]
+  non_functional_requirements?: string[]
+  technical_requirements?: string[]
+  dependencies?: string[]
+  assumptions?: string[]
+  proceeded_with_unresolved?: boolean
+  section_approvals?: Record<string, BriefSectionApproval>
+  change_history?: BriefChangeEntry[]
   unresolved_decisions: Array<{
     requirement_id: string
     description: string
@@ -100,7 +136,46 @@ export interface ClarificationGeneratedBrief {
 export type ClarificationBriefEdits = Pick<
   ClarificationGeneratedBrief['brief'],
   'title' | 'overview' | 'scope' | 'acceptance_criteria'
-> & Pick<ClarificationGeneratedBrief, 'deliverables' | 'out_of_scope'>
+> & Pick<ClarificationGeneratedBrief, 'deliverables' | 'out_of_scope'> & {
+  problem_statement?: string
+  objectives?: string[]
+  target_users?: string[]
+  user_roles_and_permissions?: string[]
+  features_and_modules?: string[]
+  non_functional_requirements?: string[]
+  technical_requirements?: string[]
+  dependencies?: string[]
+  assumptions?: string[]
+}
+
+export interface RequirementsOutputContract {
+  contract_version: string
+  session_id: string
+  original_request: string
+  session_status: 'in_progress' | 'complete'
+  session_revision: number
+  confirmed_requirements: ClarificationRequirement[]
+  unclear_requirements: ClarificationRequirement[]
+  missing_requirements: ClarificationRequirement[]
+  client_approved_decisions: ClarificationRequirement[]
+  explicit_constraints: ClarificationRequirement[]
+  unresolved_questions: ClarificationQuestion[]
+  project_scope_and_deliverables: {
+    brief_id: string | null
+    brief_version: number | null
+    draft_status: string | null
+    title: string | null
+    overview: string | null
+    scope: string | null
+    deliverables: string[]
+    out_of_scope: string[]
+    acceptance_criteria: string[]
+    non_functional_requirements: string[]
+    technical_requirements: string[]
+    dependencies: string[]
+    assumptions: string[]
+  }
+}
 
 export interface PlainLanguageExplanation {
   meaning: string
@@ -237,6 +312,133 @@ export interface AdvisoryRecommendation {
   approved_by_client: false
 }
 
+export type IntelligenceStatus =
+  | 'FEASIBLE'
+  | 'FEASIBLE_WITH_MODIFICATIONS'
+  | 'REQUIRES_CLARIFICATION'
+  | 'NOT_FEASIBLE'
+
+export interface EstimationRatesConfig {
+  currency: string
+  rate_source: string
+  ui_ux_hourly_rate: number
+  frontend_hourly_rate: number
+  backend_hourly_rate: number
+  database_hourly_rate: number
+  security_hourly_rate: number
+  ai_hourly_rate: number
+  integration_hourly_rate: number
+  infra_hourly_rate: number
+  qa_devops_hourly_rate: number
+  maintenance_monthly_rate: number | null
+  complexity_multiplier?: number | null
+}
+
+export interface CostLineItem {
+  category:
+    | 'ui_ux_design'
+    | 'frontend_development'
+    | 'backend_development'
+    | 'database_implementation'
+    | 'authentication_and_security'
+    | 'ai_integration'
+    | 'third_party_integrations'
+    | 'cloud_infrastructure'
+    | 'testing_and_deployment'
+    | 'optional_maintenance'
+  label: string
+  description: string
+  necessity: 'required' | 'optional' | 'recurring'
+  is_recurring: boolean
+  effort_hours_min: number
+  effort_hours_max: number
+  hourly_rate: number | null
+  cost_min: number | null
+  cost_max: number | null
+  currency: string | null
+  calculation_basis: string
+  dependencies: string[]
+}
+
+export interface RecurringCostItem {
+  id: string
+  name: string
+  category: 'cloud_infrastructure' | 'third_party_service' | 'ai_usage' | 'maintenance'
+  monthly_cost_min: number | null
+  monthly_cost_max: number | null
+  currency: string | null
+  reason: string
+  is_optional: boolean
+  pricing_status: 'configured' | 'quote_required'
+}
+
+export interface CostEstimateSummary {
+  provisional: boolean
+  pricing_status: 'configured' | 'rate_configuration_missing'
+  currency: string | null
+  total_effort_hours_min: number
+  total_effort_hours_max: number
+  build_cost_min: number | null
+  build_cost_max: number | null
+  optional_maintenance_monthly_min: number | null
+  optional_maintenance_monthly_max: number | null
+  recurring_monthly_min: number | null
+  recurring_monthly_max: number | null
+  line_items: CostLineItem[]
+  recurring_expenses: RecurringCostItem[]
+  assumptions: string[]
+  exclusions: string[]
+  rate_card_used: EstimationRatesConfig | null
+  disclaimer: string
+}
+
+export interface ProjectMilestone {
+  id: string
+  order: number
+  name: string
+  description: string
+  tasks: string[]
+  deliverables: string[]
+  duration_weeks_min: number
+  duration_weeks_max: number
+  dependencies: string[]
+  acceptance_criteria: string[]
+  suggested_payment_percentage: number
+  related_requirement_ids: string[]
+}
+
+export interface TimelinePlan {
+  provisional: boolean
+  total_duration_weeks_min: number
+  total_duration_weeks_max: number
+  milestones: ProjectMilestone[]
+  critical_path: string[]
+  deliverables_summary: string[]
+  acceptance_criteria_summary: string[]
+  payment_disclaimer: string
+}
+
+export type RecommendationDecisionStatus = 'pending' | 'accepted' | 'deferred' | 'ignored'
+
+export interface RecommendationDecisionRecord {
+  recommendation_id: string
+  decision: RecommendationDecisionStatus
+  decided_by_user_id: string | null
+  decided_at: string | null
+  note: string | null
+}
+
+export interface PlanApprovalRecord {
+  status: 'draft' | 'client_approved' | 'freelancer_approved' | 'mutually_approved' | 'superseded'
+  client_approved: boolean
+  client_approved_by: string | null
+  client_approved_at: string | null
+  freelancer_approved: boolean
+  freelancer_approved_by: string | null
+  freelancer_approved_at: string | null
+  notes: string | null
+}
+
 export interface FeasibilityReport {
   overall_verdict: FeasibilityVerdict
   verdict_summary: string
@@ -262,12 +464,32 @@ export interface FeasibilityReport {
   stale_reason: string | null
   created_at: string
   updated_at: string
+  project_status?: IntelligenceStatus
+  estimates_provisional?: boolean
+  items_to_clarify?: string[]
+  requirements_contract_version?: string | null
+  cost_estimate?: CostEstimateSummary | null
+  timeline_plan?: TimelinePlan | null
+  recommendation_decisions?: Record<string, RecommendationDecisionRecord>
+  plan_approval?: PlanApprovalRecord
+  is_approved?: boolean
 }
 
 export interface FeasibilityRequestPayload {
   stated_budget?: string | null
   stated_deadline?: string | null
   force_refresh?: boolean
+  hourly_rate_override?: number | null
+  hourly_rate_currency?: 'INR' | 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD'
+  rate_config?: Partial<EstimationRatesConfig> | null
+}
+
+export interface FeasibilityApprovalUpdatePayload {
+  report_id?: string | null
+  recommendation_decisions?: Record<string, RecommendationDecisionStatus>
+  recommendation_notes?: Record<string, string>
+  approve_plan?: boolean
+  approval_notes?: string | null
 }
 
 export interface RecentClarificationSession {
@@ -293,11 +515,32 @@ export interface ProjectListResponse {
   limit: number
 }
 
+export interface PortfolioPreview {
+  title: string
+  description: string
+  domain: string
+  technologies: string[]
+  project_url: string | null
+  role_and_contribution: string
+}
+
 export interface FreelancerOption {
   id: string
   full_name: string
   active?: boolean
+  joined_at?: string | null
+  photo_url?: string | null
+  headline?: string
+  primary_domains?: string[]
+  secondary_domains?: string[]
+  skills?: string[]
+  technologies_and_tools?: string[]
+  years_of_experience?: number | null
+  preferred_project_types?: string[]
+  portfolio_preview?: PortfolioPreview[]
 }
+
+export type FreelancerDirectoryItem = FreelancerOption
 
 export interface FreelancerDirectoryResponse {
   items: FreelancerOption[]
@@ -307,7 +550,7 @@ export interface FreelancerDirectoryResponse {
 }
 
 export interface ProjectAssignmentsResponse {
-  assigned_freelancers: Array<Required<FreelancerOption>>
+  assigned_freelancers: Array<Required<FreelancerOption> & { active: boolean }>
 }
 
 export type AdminUserRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
@@ -367,7 +610,7 @@ export class ApiRequestError extends Error {
 }
 
 const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
-export const API_BASE_URL = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8001')
+export const API_BASE_URL = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 const RECENT_SESSIONS_KEY = 'briefready:clarification-sessions:v1'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -446,13 +689,50 @@ export function listClarificationSessions(options: {
   return request<ProjectListResponse>(`/clarification-sessions${query}`)
 }
 
-export function listFreelancers(options: { offset?: number; limit?: number; search?: string } = {}): Promise<FreelancerDirectoryResponse> {
+export function listFreelancers(options: {
+  offset?: number; limit?: number; search?: string; domain?: string; skills?: string
+  technologies?: string; min_experience?: number; max_experience?: number
+} = {}): Promise<FreelancerDirectoryResponse> {
   const params = new URLSearchParams()
   if (options.offset !== undefined) params.set('offset', String(options.offset))
   if (options.limit !== undefined) params.set('limit', String(options.limit))
   if (options.search && options.search.trim()) params.set('search', options.search.trim())
+  if (options.domain?.trim()) params.set('domain', options.domain.trim())
+  if (options.skills?.trim()) params.set('skills', options.skills.trim())
+  if (options.technologies?.trim()) params.set('technologies', options.technologies.trim())
+  if (options.min_experience !== undefined) params.set('min_experience', String(options.min_experience))
+  if (options.max_experience !== undefined) params.set('max_experience', String(options.max_experience))
   const query = params.size ? `?${params.toString()}` : ''
   return request<FreelancerDirectoryResponse>(`/users/freelancers${query}`)
+}
+
+export interface ProjectRequirementHints {
+  project_domain: string | null
+  explicit_skills: string[]
+  explicit_technologies: string[]
+  suggested_skills: string[]
+  suggested_technologies: string[]
+  project_type: string | null
+  complexity_indicators: string[]
+  minimum_years_experience: number | null
+}
+
+export interface FreelancerRecommendationResult {
+  freelancer: FreelancerOption
+  reasons: string[]
+}
+
+export interface FreelancerRecommendationsResponse {
+  requirements: ProjectRequirementHints
+  extraction_method: 'gemini' | 'deterministic_fallback'
+  recommendations: FreelancerRecommendationResult[]
+}
+
+export function getFreelancerRecommendations(projectDescription: string): Promise<FreelancerRecommendationsResponse> {
+  return request<FreelancerRecommendationsResponse>('/freelancers/recommendations', {
+    method: 'POST',
+    body: JSON.stringify({ project_description: projectDescription }),
+  })
 }
 
 export function getClarificationBrief(sessionId: string): Promise<ClarificationGeneratedBrief> {
@@ -529,17 +809,45 @@ export function submitClarificationAnswer(
   questionId: string,
   answer: string | null,
   skipped = false,
+  selectedOptions?: string[],
 ): Promise<ClarificationSession> {
+  const payload: Record<string, unknown> = { answer, skipped }
+  if (!skipped && selectedOptions && selectedOptions.length > 0) {
+    payload.selected_options = selectedOptions
+  }
   return request<ClarificationSession>(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(questionId)}`,
-    { method: 'PUT', body: JSON.stringify({ answer, skipped }) },
+    { method: 'PUT', body: JSON.stringify(payload) },
   )
 }
 
-export function generateClarificationBrief(sessionId: string): Promise<ClarificationGeneratedBrief> {
+export function generateClarificationBrief(
+  sessionId: string,
+  allowUnresolved = false,
+): Promise<ClarificationGeneratedBrief> {
+  const suffix = allowUnresolved ? '?allow_unresolved=true' : ''
   return request<ClarificationGeneratedBrief>(
-    '/clarification-sessions/' + encodeURIComponent(sessionId) + '/generate-brief',
+    '/clarification-sessions/' + encodeURIComponent(sessionId) + '/generate-brief' + suffix,
     { method: 'POST' },
+  )
+}
+
+export function updateBriefApprovals(
+  sessionId: string,
+  sectionApprovals: Record<string, BriefApprovalState>,
+  note?: string,
+): Promise<ClarificationGeneratedBrief> {
+  const body: Record<string, unknown> = { section_approvals: sectionApprovals }
+  if (note && note.trim()) body.note = note.trim()
+  return request<ClarificationGeneratedBrief>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/brief/approvals`,
+    { method: 'PATCH', body: JSON.stringify(body) },
+  )
+}
+
+export function getRequirementsContract(sessionId: string): Promise<RequirementsOutputContract> {
+  return request<RequirementsOutputContract>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/requirements-contract`,
   )
 }
 
@@ -597,6 +905,13 @@ export function assessSessionFeasibility(
   if (typeof payload.stated_deadline === 'string' && payload.stated_deadline.trim()) {
     body.stated_deadline = payload.stated_deadline.trim()
   }
+  if (typeof payload.hourly_rate_override === 'number' && Number.isFinite(payload.hourly_rate_override)) {
+    body.hourly_rate_override = payload.hourly_rate_override
+    body.hourly_rate_currency = payload.hourly_rate_currency ?? 'USD'
+  }
+  if (payload.rate_config && typeof payload.rate_config === 'object') {
+    body.rate_config = payload.rate_config
+  }
   return request<FeasibilityReport>(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`,
     {
@@ -611,6 +926,25 @@ export function reassessSessionFeasibility(
   payload: Omit<FeasibilityRequestPayload, 'force_refresh'> = {},
 ): Promise<FeasibilityReport> {
   return assessSessionFeasibility(sessionId, { ...payload, force_refresh: true })
+}
+
+export function getSessionFeasibilityHistory(sessionId: string): Promise<FeasibilityReport[]> {
+  return request<FeasibilityReport[]>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility/history`,
+  )
+}
+
+export function updateSessionFeasibilityApprovals(
+  sessionId: string,
+  payload: FeasibilityApprovalUpdatePayload,
+): Promise<FeasibilityReport> {
+  return request<FeasibilityReport>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility/approvals`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  )
 }
 
 export function getRecentClarificationSessions(): RecentClarificationSession[] {
@@ -636,4 +970,293 @@ export function rememberClarificationSession(session: ClarificationSession): voi
   } catch {
     // The URL still allows reopening the session if browser storage is unavailable.
   }
+}
+
+export type AvailabilityStatus = 'ACTIVE' | 'INACTIVE'
+
+export interface PortfolioProject {
+  title: string
+  description: string
+  domain: string
+  technologies: string[]
+  project_url: string | null
+  role_and_contribution: string
+}
+
+export interface FreelancerProfile {
+  user_id: string
+  full_name: string
+  photo_url: string | null
+  headline: string
+  about_me: string
+  location: string | null
+  primary_domains: string[]
+  secondary_domains: string[]
+  skills: string[]
+  technologies_and_tools: string[]
+  years_of_experience: number | null
+  preferred_project_types: string[]
+  portfolio: PortfolioProject[]
+  availability_status: AvailabilityStatus
+  availability_updated_at: string | null
+  preferred_budget_range: string | null
+  preferred_project_duration: string | null
+  weekly_capacity: string | null
+  profile_completed: boolean
+  completion_percentage: number
+  missing_required_fields: string[]
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface FreelancerProfileUpdateInput {
+  photo_url: string | null
+  headline: string
+  about_me: string
+  location: string | null
+  primary_domains: string[]
+  secondary_domains: string[]
+  skills: string[]
+  technologies_and_tools: string[]
+  years_of_experience: number | null
+  preferred_project_types: string[]
+  portfolio: PortfolioProject[]
+  availability_status: AvailabilityStatus
+  preferred_budget_range: string | null
+  preferred_project_duration: string | null
+  weekly_capacity: string | null
+}
+
+export interface ClientProfile {
+  user_id: string
+  full_name: string
+  photo_url: string | null
+  headline: string
+  about: string
+  organization_name: string | null
+  industry: string | null
+  location: string | null
+  website: string | null
+  preferred_project_categories: string[]
+  profile_completed: boolean
+  completion_percentage: number
+  missing_required_fields: string[]
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface ClientProfileUpdateInput {
+  photo_url: string | null
+  headline: string
+  about: string
+  organization_name: string | null
+  industry: string | null
+  location: string | null
+  website: string | null
+  preferred_project_categories: string[]
+}
+
+export interface MyProfileResponse {
+  role: 'CLIENT' | 'FREELANCER' | 'ADMIN'
+  full_name: string
+  freelancer_profile: FreelancerProfile | null
+  client_profile: ClientProfile | null
+}
+
+export interface AvailabilityStatusResponse {
+  freelancer_id: string
+  availability_status: AvailabilityStatus
+  availability_updated_at: string | null
+}
+
+export function getMyProfile(): Promise<MyProfileResponse> {
+  return request<MyProfileResponse>('/profiles/me')
+}
+
+export function updateMyFreelancerProfile(input: FreelancerProfileUpdateInput): Promise<MyProfileResponse> {
+  return request<MyProfileResponse>('/profiles/me', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateMyClientProfile(input: ClientProfileUpdateInput): Promise<MyProfileResponse> {
+  return request<MyProfileResponse>('/profiles/me', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateMyFreelancerAvailability(
+  availabilityStatus: AvailabilityStatus,
+): Promise<AvailabilityStatusResponse> {
+  return request<AvailabilityStatusResponse>('/freelancers/me/availability', {
+    method: 'PATCH',
+    body: JSON.stringify({ availability_status: availabilityStatus }),
+  })
+}
+
+export function getFreelancerPublicProfile(freelancerId: string): Promise<FreelancerProfile> {
+  return request<FreelancerProfile>(`/freelancers/${encodeURIComponent(freelancerId)}/profile`)
+}
+
+export function getClientPublicProfile(clientId: string): Promise<ClientProfile> {
+  return request<ClientProfile>(`/clients/${encodeURIComponent(clientId)}/profile`)
+}
+
+export function getSessionClientProfile(sessionId: string): Promise<ClientProfile> {
+  return request<ClientProfile>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/client-profile`,
+  )
+}
+
+export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED'
+
+export type NotificationType =
+  | 'INVITATION_RECEIVED'
+  | 'INVITATION_ACCEPTED'
+  | 'INVITATION_DECLINED'
+  | 'INVITATION_CANCELLED'
+
+export interface ProjectInvitation {
+  id: string
+  session_id: string
+  freelancer_id: string
+  freelancer_name: string
+  client_id: string
+  client_name: string
+  message: string
+  project_title: string
+  project_summary: string
+  status: InvitationStatus
+  created_at: string
+  updated_at: string
+  responded_at: string | null
+  cancelled_at: string | null
+}
+
+export interface InvitationListResponse {
+  items: ProjectInvitation[]
+  total: number
+  offset: number
+  limit: number
+}
+
+export interface AppNotification {
+  id: string
+  recipient_id: string
+  type: NotificationType
+  title: string
+  message: string
+  related_session_id: string | null
+  related_invitation_id: string | null
+  link: string | null
+  is_read: boolean
+  created_at: string
+  read_at: string | null
+}
+
+export interface NotificationListResponse {
+  items: AppNotification[]
+  total: number
+  unread_count: number
+  offset: number
+  limit: number
+}
+
+export function createInvitation(input: {
+  session_id: string
+  freelancer_id: string
+  message: string
+}): Promise<ProjectInvitation> {
+  return request<ProjectInvitation>('/invitations', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function createSessionInvitation(
+  sessionId: string,
+  input: { freelancer_id: string; message: string },
+): Promise<ProjectInvitation> {
+  return request<ProjectInvitation>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/invitations`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  )
+}
+
+export function listSessionInvitations(
+  sessionId: string,
+  params: { status?: InvitationStatus; offset?: number; limit?: number } = {},
+): Promise<InvitationListResponse> {
+  const query = new URLSearchParams()
+  query.set('offset', String(params.offset ?? 0))
+  query.set('limit', String(params.limit ?? 20))
+  if (params.status) query.set('status', params.status)
+  return request<InvitationListResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/invitations?${query.toString()}`,
+  )
+}
+
+export function listInvitations(
+  params: { status?: InvitationStatus; sessionId?: string; offset?: number; limit?: number } = {},
+): Promise<InvitationListResponse> {
+  const query = new URLSearchParams()
+  query.set('offset', String(params.offset ?? 0))
+  query.set('limit', String(params.limit ?? 20))
+  if (params.status) query.set('status', params.status)
+  if (params.sessionId) query.set('session_id', params.sessionId)
+  return request<InvitationListResponse>(`/invitations?${query.toString()}`)
+}
+
+export function getInvitationDetail(invitationId: string): Promise<ProjectInvitation> {
+  return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}`)
+}
+
+export function acceptInvitation(invitationId: string): Promise<ProjectInvitation> {
+  return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}/accept`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+}
+
+export function declineInvitation(invitationId: string): Promise<ProjectInvitation> {
+  return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}/decline`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+}
+
+export function cancelInvitation(invitationId: string): Promise<ProjectInvitation> {
+  return request<ProjectInvitation>(`/invitations/${encodeURIComponent(invitationId)}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+}
+
+export function listNotifications(
+  params: { unreadOnly?: boolean; offset?: number; limit?: number } = {},
+): Promise<NotificationListResponse> {
+  const query = new URLSearchParams()
+  query.set('offset', String(params.offset ?? 0))
+  query.set('limit', String(params.limit ?? 20))
+  if (params.unreadOnly) query.set('unread_only', 'true')
+  return request<NotificationListResponse>(`/notifications?${query.toString()}`)
+}
+
+export function markNotificationRead(notificationId: string): Promise<AppNotification> {
+  return request<AppNotification>(`/notifications/${encodeURIComponent(notificationId)}/read`, {
+    method: 'PATCH',
+    body: JSON.stringify({}),
+  })
+}
+
+export function markAllNotificationsRead(): Promise<{ message: string }> {
+  return request<{ message: string }>('/notifications/read-all', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
 }

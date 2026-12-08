@@ -82,8 +82,30 @@ class FreelancerPublicProfile(BaseModel):
     full_name: str
 
 
+class FreelancerPortfolioPreview(BaseModel):
+    title: str
+    description: str
+    domain: str
+    technologies: list[str] = Field(default_factory=list)
+    project_url: str | None = None
+    role_and_contribution: str
+
+
+class FreelancerDiscoveryProfile(FreelancerPublicProfile):
+    joined_at: datetime | None = None
+    photo_url: str | None = None
+    headline: str = ""
+    primary_domains: list[str] = Field(default_factory=list)
+    secondary_domains: list[str] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
+    technologies_and_tools: list[str] = Field(default_factory=list)
+    years_of_experience: int | None = None
+    preferred_project_types: list[str] = Field(default_factory=list)
+    portfolio_preview: list[FreelancerPortfolioPreview] = Field(default_factory=list)
+
+
 class FreelancerDirectoryResponse(BaseModel):
-    items: list[FreelancerPublicProfile]
+    items: list[FreelancerDiscoveryProfile]
     total: int
     offset: int
     limit: int

@@ -17,6 +17,21 @@ uvicorn app.main:app --reload
 
 Swagger UI: `http://localhost:8000/docs`.
 
+### Seed demo accounts (optional)
+
+Create demo login accounts for testing:
+
+```powershell
+.venv\Scripts\Activate.ps1
+python scripts/seed_demo_accounts.py
+```
+
+This creates two accounts:
+- **Client:** `client@demo.briefready.ai` / `demo1234`
+- **Freelancer:** `freelancer@demo.briefready.ai` / `demo1234`
+
+The frontend sign-in page includes quick demo login buttons.
+
 ## Environment
 
 | Variable | Purpose |

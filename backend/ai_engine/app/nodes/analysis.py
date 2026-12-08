@@ -148,7 +148,9 @@ feature. Keep each decision atomic and each question understandable to a non-tec
 client. Never treat an assumption, reference document, or an option you suggest as a client decision.
 
 For every decision provide its unresolved detail, a short reason, one concise question,
-why the answer is needed, relevant short suggested options, and whether the answer is
+why the answer is needed, relevant short suggested options, set allow_multiple=true when
+multiple choices can reasonably apply at once (e.g., payment methods, platforms, notification
+channels, user roles) or false for single-choice questions, and whether the answer is
 required to define the core first version or optional. Do not include IDs or status values;
 Python assigns IDs and keeps every new decision unresolved until the client answers.
 Include a related_requirement_id only when it exactly matches one of the classified IDs.
@@ -221,6 +223,11 @@ Requirements and truthfulness:
 - Deliverables must map directly to confirmed requirements. Do not promote suggestions
   or unresolved decisions to deliverables.
 - Do not add technical suggestions; unsupported technology choices are not approved.
+- Only populate problem_statement, objectives, target_users, user_roles_and_permissions,
+  features_and_modules, non_functional_requirements, technical_requirements, and
+  dependencies from confirmed requirements or confirmed client answers. Return "" or [] for
+  any section not explicitly supported. Place any contextual assumption strictly in
+  assumptions and never present assumptions as confirmed requirements or deliverables.
 - Keep the title, overview, scope, deliverables, and acceptance criteria consistent.
 - The overview or scope must clearly say this is a draft awaiting client review.
 - Use clear language for a non-technical client.

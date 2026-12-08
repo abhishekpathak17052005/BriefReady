@@ -1,8 +1,61 @@
-import re
-
-from app.database.mongodb import users_collection
-from app.schemas.auth_schema import FreelancerDirectoryResponse, FreelancerPublicProfile
+from app.database.mongodb import freelancer_profiles_collection, users_collection
+from app.schemas.auth_schema import FreelancerDirectoryResponse, FreelancerDiscoveryProfile
 from app.utils.exceptions import DatabaseError
+
+
+def _terms(value: str | None) -> list[str]:
+    return list(dict.fromkeys(part.strip().casefold() for part in (value or "").split(",") if part.strip()))
+
+
+def _contains_all(values: list[str], terms: list[str]) -> bool:
+    normalized = {item.casefold() for item in values}
+    return all(term in normalized for term in terms)
+
+
+def _active_profiles_by_id(profiles) -> dict[str, dict]:
+    if profiles is None:
+        return {}
+    return {
+        str(doc.get("user_id")): doc
+        for doc in profiles.find({})
+        if doc.get("user_id") is not None
+        and doc.get("availability_status") in {None, "ACTIVE"}
+    }
+
+
+def _directory_item(user: dict, profile: dict | None, *, portfolio_limit: int | None = 3) -> FreelancerDiscoveryProfile:
+    doc = profile or {}
+    portfolio = []
+    portfolio_items = doc.get("portfolio", [])
+    if portfolio_limit is not None:
+        portfolio_items = portfolio_items[:portfolio_limit]
+    for item in portfolio_items:
+        if not isinstance(item, dict):
+            continue
+        portfolio.append({
+            "title": str(item.get("title", "")),
+            "description": str(item.get("description", "")),
+            "domain": str(item.get("domain", "")),
+            "technologies": list(item.get("technologies", [])),
+            "project_url": item.get("project_url"),
+            "role_and_contribution": str(item.get("role_and_contribution", "")),
+        })
+    data = {
+        "id": str(user["_id"]),
+        "full_name": str(user.get("full_name", "")),
+        "joined_at": user.get("created_at"),
+    }
+    for field in ("primary_domains", "secondary_domains", "skills", "technologies_and_tools", "preferred_project_types"):
+        values = list(doc.get(field, []))
+        if values:
+            data[field] = values
+    for field in ("photo_url", "headline", "years_of_experience"):
+        value = doc.get(field)
+        if value is not None and value != "":
+            data[field] = value
+    if portfolio:
+        data["portfolio_preview"] = portfolio
+    return FreelancerDiscoveryProfile(**data)
 
 
 def list_active_freelancers(
@@ -10,27 +63,82 @@ def list_active_freelancers(
     offset: int = 0,
     limit: int = 20,
     search: str | None = None,
+    domain: str | None = None,
+    skills: str | None = None,
+    technologies: str | None = None,
+    min_experience: int | None = None,
+    max_experience: int | None = None,
 ) -> FreelancerDirectoryResponse:
-    """Return active FREELANCER public profiles matching optional name search."""
+    """Return only active accounts with ACTIVE availability and safe professional fields."""
     users = users_collection()
+    profiles = freelancer_profiles_collection()
     if users is None:
         raise DatabaseError("Freelancer directory is unavailable because MongoDB is disconnected")
-    query: dict = {"role": "FREELANCER", "status": "ACTIVE"}
-    cleaned_search = search.strip() if isinstance(search, str) else ""
-    if cleaned_search:
-        query["full_name"] = {"$regex": re.escape(cleaned_search), "$options": "i"}
+    user_query = {"role": "FREELANCER", "status": "ACTIVE"}
     try:
-        total = users.count_documents(query)
-        documents = list(
-            users.find(query, {"_id": 1, "full_name": 1})
-            .sort([("full_name", 1), ("_id", 1)])
-            .skip(offset)
-            .limit(limit)
+        profile_by_id = _active_profiles_by_id(profiles)
+        all_profile_ids = set()
+        if profiles is not None:
+            all_profile_ids = {
+                str(doc.get("user_id"))
+                for doc in profiles.find({})
+                if doc.get("user_id") is not None
+            }
+        ineligible_profile_ids = all_profile_ids - set(profile_by_id)
+        search_term = (search or "").strip().casefold()
+        domain_term = (domain or "").strip().casefold()
+        skill_terms = _terms(skills)
+        tech_terms = _terms(technologies)
+        matching = []
+        for user in users.find(user_query, {"_id": 1, "full_name": 1, "created_at": 1}):
+            if str(user["_id"]) in ineligible_profile_ids:
+                continue
+            profile = profile_by_id.get(str(user["_id"]), {})
+            if search_term and search_term not in str(user.get("full_name", "")).casefold():
+                continue
+            domains = list(profile.get("primary_domains", [])) + list(profile.get("secondary_domains", []))
+            if domain_term and domain_term not in {item.casefold() for item in domains}:
+                continue
+            if not _contains_all(list(profile.get("skills", [])), skill_terms):
+                continue
+            if not _contains_all(list(profile.get("technologies_and_tools", [])), tech_terms):
+                continue
+            experience = profile.get("years_of_experience")
+            if min_experience is not None and (experience is None or experience < min_experience):
+                continue
+            if max_experience is not None and (experience is None or experience > max_experience):
+                continue
+            matching.append((user, profile))
+        matching.sort(key=lambda pair: (str(pair[0].get("full_name", "")).casefold(), str(pair[0]["_id"])))
+        page = matching[offset : offset + limit]
+        return FreelancerDirectoryResponse(
+            items=[_directory_item(user, profile) for user, profile in page],
+            total=len(matching),
+            offset=offset,
+            limit=limit,
         )
-        profiles = [
-            FreelancerPublicProfile(id=str(document["_id"]), full_name=str(document["full_name"]))
-            for document in documents
-        ]
-        return FreelancerDirectoryResponse(items=profiles, total=total, offset=offset, limit=limit)
     except Exception as exc:
+        if isinstance(exc, DatabaseError):
+            raise
         raise DatabaseError("Freelancer directory could not be retrieved") from exc
+
+
+def active_freelancer_candidates() -> list[FreelancerDiscoveryProfile]:
+    """Internal safe candidate view used by deterministic recommendation matching."""
+    users = users_collection()
+    profiles = freelancer_profiles_collection()
+    if users is None:
+        raise DatabaseError("Freelancer directory is unavailable because MongoDB is disconnected")
+    profile_by_id = _active_profiles_by_id(profiles)
+    all_profile_ids = set()
+    if profiles is not None:
+        all_profile_ids = {str(doc.get("user_id")) for doc in profiles.find({}) if doc.get("user_id") is not None}
+    ineligible_ids = all_profile_ids - set(profile_by_id)
+    return [
+        _directory_item(user, profile_by_id.get(str(user["_id"])), portfolio_limit=None)
+        for user in users.find(
+            {"role": "FREELANCER", "status": "ACTIVE"},
+            {"_id": 1, "full_name": 1, "created_at": 1},
+        )
+        if str(user["_id"]) not in ineligible_ids
+    ]

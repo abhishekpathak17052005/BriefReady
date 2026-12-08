@@ -1,16 +1,22 @@
 'use client'
 
 import { AnimatePresence, motion } from 'framer-motion'
-import { useLocation } from 'react-router-dom'
+import * as ReactRouterDom from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarDays, ChevronDown, LogOut, Menu, PanelLeftOpen } from 'lucide-react'
-import { actions, openClarifications, useAppState } from '@/lib/store'
+import { Bell, CalendarDays, CheckCheck, ChevronDown, LogOut, Menu, PanelLeftOpen } from 'lucide-react'
+import { actions, useAppState } from '@/lib/store'
 import type { Period } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PAGE_TITLES } from './nav-config'
 import { initials } from './sidebar'
 import { useAuth } from '@/components/auth/auth-provider'
+import {
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  type AppNotification,
+} from '@/lib/clarification-api'
 
 const PERIODS: { value: Period; label: string }[] = [
   { value: 'this-month', label: 'This month' },
@@ -44,28 +50,70 @@ interface TopbarProps {
 
 export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
   const auth = useAuth()
+  const navigate = ReactRouterDom.useNavigate()
   const role = auth.user?.role ?? 'CLIENT'
-  const pathname = useLocation().pathname
+  const pathname = ReactRouterDom.useLocation().pathname
   const { period, briefs, profile } = useAppState()
   const [menu, setMenu] = useState<'period' | 'notifications' | 'profile' | null>(null)
+  const [notifications, setNotifications] = useState<AppNotification[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
   const close = () => setMenu(null)
   const ref = useDismiss(menu !== null, close)
+
+  useEffect(() => {
+    if (auth.status !== 'authenticated' || !auth.user) {
+      setNotifications([])
+      setUnreadCount(0)
+      return
+    }
+    let active = true
+    listNotifications({ offset: 0, limit: 12 })
+      .then((res) => {
+        if (active) {
+          setNotifications(res.items)
+          setUnreadCount(res.unread_count)
+        }
+      })
+      .catch(() => {
+        // Ignore transient notification fetch failures in topbar chrome.
+      })
+    return () => {
+      active = false
+    }
+  }, [auth.status, auth.user, pathname, menu])
+
+  async function handleNotificationClick(item: AppNotification) {
+    if (!item.is_read) {
+      try {
+        const updated = await markNotificationRead(item.id)
+        setNotifications((prev) => prev.map((n) => (n.id === updated.id ? updated : n)))
+        setUnreadCount((count) => Math.max(0, count - 1))
+      } catch {
+        // Navigate cleanly even if read mark fails.
+      }
+    }
+    close()
+    if (item.link) {
+      navigate(item.link)
+    }
+  }
+
+  async function handleMarkAllRead() {
+    try {
+      await markAllNotificationsRead()
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+      setUnreadCount(0)
+    } catch {
+      // Keep dropdown open gracefully if request fails.
+    }
+  }
 
   const briefMatch = pathname.match(/^\/dashboard\/briefs\/(.+)$/)
   const current = briefMatch
     ? briefs.find((b) => b.id === decodeURIComponent(briefMatch[1]))?.title ?? 'Brief'
-    : PAGE_TITLES[pathname] ?? 'Overview'
-
-  const notifications = briefs
-    .filter((b) => openClarifications(b) > 0 || b.status === 'approved')
-    .slice(0, 3)
-    .map((b) => ({
-      id: b.id,
-      text:
-        b.status === 'approved'
-          ? `${b.title} was approved and is ready to share.`
-          : `${openClarifications(b)} open question${openClarifications(b) > 1 ? 's' : ''} on ${b.title}.`,
-    }))
+    : pathname.startsWith('/dashboard/invitations/')
+      ? 'Invitation Details'
+      : PAGE_TITLES[pathname] ?? 'Overview'
 
   return (
     <header className="glass-chrome sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-white/75 px-5 shadow-[0_2px_16px_rgba(11,93,69,0.04)] md:px-7">
@@ -141,18 +189,18 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
 
         <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
 
-        {role === 'CLIENT' && <div className="relative">
+        <div className="relative">
           <button
             type="button"
             onClick={() => setMenu(menu === 'notifications' ? null : 'notifications')}
             aria-expanded={menu === 'notifications'}
-            aria-label={`Notifications, ${notifications.length} new`}
+            aria-label={`Notifications, ${unreadCount} unread`}
             className="relative rounded-lg p-2 text-muted-foreground hover:bg-muted"
           >
             <Bell className="size-5" />
-            {notifications.length > 0 && (
+            {unreadCount > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground ring-2 ring-card">
-                {notifications.length}
+                {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>
@@ -165,21 +213,56 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
                 transition={{ duration: 0.16 }}
                 className="glass-panel absolute right-0 top-full mt-2 w-80 rounded-xl border p-2 shadow-xl"
               >
-                <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notifications</p>
-                <ul className="flex flex-col">
+                <div className="flex items-center justify-between px-3 py-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Notifications
+                  </p>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleMarkAllRead()}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      <CheckCheck className="size-3.5" aria-hidden="true" />
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <ul className="flex max-h-80 flex-col overflow-y-auto">
                   {notifications.map((n) => (
                     <li key={n.id}>
-                      <Link href={`/dashboard/briefs/${n.id}`} onClick={close} className="block rounded-lg px-3 py-2.5 text-sm leading-relaxed hover:bg-white/70">
-                        {n.text}
-                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void handleNotificationClick(n)}
+                        className={cn(
+                          'flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-xs leading-relaxed transition hover:bg-white/75',
+                          !n.is_read && 'bg-emerald-50/60',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'mt-1.5 size-2 shrink-0 rounded-full',
+                            n.is_read ? 'bg-transparent' : 'bg-brand',
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-foreground">{n.title}</span>
+                          <span className="mt-0.5 block text-muted-foreground">{n.message}</span>
+                        </span>
+                      </button>
                     </li>
                   ))}
-                  {notifications.length === 0 && <li className="px-3 py-2.5 text-sm text-muted-foreground">You&apos;re all caught up.</li>}
+                  {notifications.length === 0 && (
+                    <li className="px-3 py-3 text-sm text-muted-foreground">
+                      You&apos;re all caught up.
+                    </li>
+                  )}
                 </ul>
               </motion.div>
             )}
           </AnimatePresence>
-        </div>}
+        </div>
 
         <Link
           href="/sign-in"

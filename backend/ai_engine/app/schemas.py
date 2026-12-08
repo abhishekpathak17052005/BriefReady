@@ -70,12 +70,21 @@ class ProjectPlan(BaseModel):
 
 
 class ClarificationProjectPlan(BaseModel):
-    """Narrative sections generated from already validated session facts."""
+    """Narrative and structured specification sections generated from already validated session facts."""
 
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=1, max_length=200)
     overview: str = Field(min_length=1, max_length=3000)
     scope: str = Field(min_length=1, max_length=8000)
+    problem_statement: str = Field(default="", max_length=2000)
+    objectives: list[str] = Field(default_factory=list, max_length=20)
+    target_users: list[str] = Field(default_factory=list, max_length=20)
+    user_roles_and_permissions: list[str] = Field(default_factory=list, max_length=20)
+    features_and_modules: list[str] = Field(default_factory=list, max_length=30)
+    non_functional_requirements: list[str] = Field(default_factory=list, max_length=20)
+    technical_requirements: list[str] = Field(default_factory=list, max_length=20)
+    dependencies: list[str] = Field(default_factory=list, max_length=20)
+    assumptions: list[str] = Field(default_factory=list, max_length=20)
     deliverables: list[str] = Field(default_factory=list, max_length=30)
     acceptance_criteria: list[str] = Field(default_factory=list, max_length=40)
     out_of_scope: list[str] = Field(default_factory=list, max_length=30)
@@ -97,6 +106,7 @@ class ClarificationDecisionDraft(BaseModel):
     question: str = Field(min_length=5, max_length=500)
     why_needed: str = Field(min_length=3, max_length=500)
     suggested_options: list[str] = Field(min_length=1, max_length=8)
+    allow_multiple: bool = False
     required: bool
     related_requirement_id: str | None = None
 

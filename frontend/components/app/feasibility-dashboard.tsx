@@ -1,15 +1,18 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
   CalendarClock,
+  Check,
   CheckCircle2,
   CircleDollarSign,
+  Clock,
   Cpu,
   GitBranch,
   HelpCircle,
+  History,
   Layers,
   Loader2,
   RefreshCw,
@@ -18,10 +21,13 @@ import {
 } from 'lucide-react'
 import {
   assessSessionFeasibility,
+  getSessionFeasibilityHistory,
+  updateSessionFeasibilityApprovals,
   type AdvisoryRecommendation,
   type ClarificationSession,
   type FeasibilityEvidenceRef,
   type FeasibilityReport,
+  type RecommendationDecisionRecord,
 } from '@/lib/clarification-api'
 import {
   AI_SUGGESTION_LABEL,
@@ -31,9 +37,12 @@ import {
   dedupeKnowledgeSources,
   DEPENDENCY_CATEGORY_LABELS,
   DIMENSION_STATUS_META,
+  formatCurrencyRange,
   formatFeasibilityDate,
   formatBudgetOverride,
+  INTELLIGENCE_STATUS_META,
   normalizeFeasibilityReport,
+  PLAN_APPROVAL_META,
   RECOMMENDATION_CATEGORY_LABELS,
   RECOMMENDATION_TARGET_DIMENSION_LABELS,
   RISK_SEVERITY_META,
@@ -90,7 +99,21 @@ function EvidenceList({ refs }: { refs: FeasibilityEvidenceRef[] }) {
   )
 }
 
-function RecommendationBadgeCard({ rec }: { rec: AdvisoryRecommendation }) {
+function RecommendationBadgeCard({
+  rec,
+  decisionRecord,
+  readOnly,
+  busy,
+  onReview,
+  onDefer,
+}: {
+  rec: AdvisoryRecommendation
+  decisionRecord?: RecommendationDecisionRecord
+  readOnly: boolean
+  busy: boolean
+  onReview: (decision: 'accepted' | 'ignored') => void
+  onDefer?: () => void
+}) {
   const categoryLabel = RECOMMENDATION_CATEGORY_LABELS[rec.category] ?? rec.category
   const targetDimensionLabel = RECOMMENDATION_TARGET_DIMENSION_LABELS[rec.target_dimension] ?? rec.target_dimension
   return (
@@ -109,6 +132,28 @@ function RecommendationBadgeCard({ rec }: { rec: AdvisoryRecommendation }) {
       </div>
 
       <p className="mt-2 text-sm leading-relaxed text-slate-700">{rec.recommendation}</p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-violet-200/70 pt-3">
+        <p className="text-xs text-slate-600">
+          {decisionRecord?.decision && decisionRecord.decision !== 'pending'
+            ? `Client decision: ${decisionRecord.decision}`
+            : 'This suggestion does not change the confirmed project scope.'}
+        </p>
+        {!readOnly && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy || decisionRecord?.decision === 'accepted'} onClick={() => onReview('accepted')} className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">
+              {busy ? 'Saving…' : 'Accept suggestion'}
+            </button>
+            {onDefer && (
+              <button type="button" disabled={busy || decisionRecord?.decision === 'deferred'} onClick={onDefer} className="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-50">
+                Defer
+              </button>
+            )}
+            <button type="button" disabled={busy || decisionRecord?.decision === 'ignored'} onClick={() => onReview('ignored')} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
       {rec.plain_language_risk_addressed && (
         <p className="mt-2 text-xs text-slate-600">
           <strong className="text-slate-800">Risk addressed:</strong> {rec.plain_language_risk_addressed}
@@ -148,6 +193,8 @@ export interface FeasibilityDashboardProps {
   loadError?: string
   session?: Partial<ClarificationSession> | null
   readOnly?: boolean
+  canApprovePlan?: boolean
+  userRole?: 'CLIENT' | 'FREELANCER' | 'ADMIN'
   onReportChange?: (report: FeasibilityReport) => void
   onRetryLoad?: () => void
   onJumpToQuestion?: (questionId: string) => void
@@ -160,19 +207,73 @@ export function FeasibilityDashboard({
   loadError = '',
   session = null,
   readOnly = false,
+  canApprovePlan,
+  userRole,
   onReportChange,
   onRetryLoad,
   onJumpToQuestion,
 }: FeasibilityDashboardProps) {
-  const report = useMemo(() => (rawReport ? normalizeFeasibilityReport(rawReport) : null), [rawReport])
+  const effectiveCanApprovePlan = canApprovePlan ?? (userRole === 'CLIENT' || userRole === 'FREELANCER')
+  const [selectedVersionReport, setSelectedVersionReport] = useState<FeasibilityReport | null>(null)
+  const activeRawReport = selectedVersionReport ?? rawReport
+  const report = useMemo(() => (activeRawReport ? normalizeFeasibilityReport(activeRawReport) : null), [activeRawReport])
+  const [history, setHistory] = useState<FeasibilityReport[]>([])
   const [assessing, setAssessing] = useState(false)
+  const [updatingApprovals, setUpdatingApprovals] = useState(false)
   const [actionError, setActionError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
   const [showConstraintInputs, setShowConstraintInputs] = useState(false)
   const [budgetInput, setBudgetInput] = useState('')
   const [budgetCurrency, setBudgetCurrency] = useState<(typeof SUPPORTED_BUDGET_CURRENCIES)[number]>('INR')
   const [deadlineInput, setDeadlineInput] = useState('')
+  const [hourlyRateInput, setHourlyRateInput] = useState('')
+  const [reviewBusyId, setReviewBusyId] = useState('')
+  const [reviewError, setReviewError] = useState('')
   const inFlightRef = useRef(false)
+
+  useEffect(() => {
+    setSelectedVersionReport(null)
+  }, [rawReport?.report_id])
+
+  useEffect(() => {
+    if (!sessionId || !rawReport) {
+      setHistory([])
+      return
+    }
+    let cancelled = false
+    void getSessionFeasibilityHistory(sessionId)
+      .then((items) => {
+        if (!cancelled && Array.isArray(items)) {
+          setHistory(items)
+        }
+      })
+      .catch(() => {
+        // Non-blocking: latest report stays visible if history endpoint is unavailable.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [sessionId, rawReport?.report_id, rawReport?.updated_at])
+
+  async function reviewRecommendation(rec: AdvisoryRecommendation, decision: 'accepted' | 'ignored') {
+    if (!report || updatingApprovals) return
+    setReviewBusyId(rec.id)
+    setUpdatingApprovals(true)
+    setReviewError('')
+    try {
+      const updated = await updateSessionFeasibilityApprovals(sessionId, {
+        report_id: report.report_id,
+        recommendation_decisions: { [rec.id]: decision },
+      })
+      setSelectedVersionReport(updated)
+      if (!rawReport || updated.report_id === rawReport.report_id) onReportChange?.(updated)
+    } catch (cause) {
+      setReviewError(cause instanceof Error ? cause.message : 'Recommendation decision could not be saved.')
+    } finally {
+      setReviewBusyId('')
+      setUpdatingApprovals(false)
+    }
+  }
 
   const dimensions = useMemo(() => (report ? buildFeasibilityDimensions(report) : []), [report])
   const risks = useMemo(() => (report ? buildRiskAndConflictItems(report) : []), [report])
@@ -192,16 +293,23 @@ export function FeasibilityDashboard({
     setActionError('')
     setStatusMessage('')
     try {
+      const parsedRate = Number(hourlyRateInput)
       const updated = await assessSessionFeasibility(sessionId, {
         force_refresh: forceRefresh,
         stated_budget: formatBudgetOverride(budgetInput, budgetCurrency),
         stated_deadline: deadlineInput.trim() || undefined,
+        hourly_rate_override:
+          hourlyRateInput.trim() && Number.isFinite(parsedRate) && parsedRate >= 1
+            ? parsedRate
+            : undefined,
+        hourly_rate_currency: budgetCurrency,
       })
+      setSelectedVersionReport(null)
       onReportChange?.(updated)
       setStatusMessage(
         forceRefresh
-          ? `Feasibility report v${updated.report_version} refreshed.`
-          : `Feasibility report v${updated.report_version} generated.`,
+          ? `Project Intelligence report v${updated.report_version} refreshed (previous versions preserved).`
+          : `Project Intelligence report v${updated.report_version} generated.`,
       )
       setShowConstraintInputs(false)
     } catch (cause) {
@@ -211,6 +319,50 @@ export function FeasibilityDashboard({
     } finally {
       inFlightRef.current = false
       setAssessing(false)
+    }
+  }
+
+  async function deferRecommendation(rec: AdvisoryRecommendation) {
+    if (!report || updatingApprovals) return
+    setReviewBusyId(rec.id)
+    setUpdatingApprovals(true)
+    setReviewError('')
+    try {
+      const updated = await updateSessionFeasibilityApprovals(sessionId, {
+        report_id: report.report_id,
+        recommendation_decisions: { [rec.id]: 'deferred' },
+      })
+      setSelectedVersionReport(updated)
+      if (!rawReport || updated.report_id === rawReport.report_id) {
+        onReportChange?.(updated)
+      }
+    } catch (cause) {
+      setReviewError(cause instanceof Error ? cause.message : 'Recommendation decision could not be saved.')
+    } finally {
+      setReviewBusyId('')
+      setUpdatingApprovals(false)
+    }
+  }
+
+  async function handlePlanApproval() {
+    if (!report || updatingApprovals) return
+    setUpdatingApprovals(true)
+    setActionError('')
+    setStatusMessage('')
+    try {
+      const updated = await updateSessionFeasibilityApprovals(sessionId, {
+        report_id: report.report_id,
+        approve_plan: true,
+      })
+      setSelectedVersionReport(updated)
+      if (!rawReport || updated.report_id === rawReport.report_id) {
+        onReportChange?.(updated)
+      }
+      setStatusMessage(`Plan approval recorded for report v${updated.report_version}.`)
+    } catch (cause) {
+      setActionError(safeFeasibilityErrorMessage(cause, 'Could not record plan approval.'))
+    } finally {
+      setUpdatingApprovals(false)
     }
   }
 
@@ -232,7 +384,7 @@ export function FeasibilityDashboard({
             placeholder="e.g., 20000"
             className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           />
-          <label htmlFor="feasibility-budget-currency" className="sr-only">Budget currency</label>
+          <label htmlFor="feasibility-budget-currency" className="sr-only">Budget and planning currency</label>
           <select
             id="feasibility-budget-currency"
             disabled={assessing}
@@ -259,8 +411,24 @@ export function FeasibilityDashboard({
           className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
         />
       </div>
+      <div>
+        <label htmlFor="feasibility-hourly-rate-input" className="block text-xs font-semibold text-slate-700">
+          Optional planning hourly rate ({budgetCurrency}/hr)
+        </label>
+        <input
+          id="feasibility-hourly-rate-input"
+          type="number"
+          min="1"
+          step="any"
+          disabled={assessing}
+          value={hourlyRateInput}
+          onChange={(event) => setHourlyRateInput(event.target.value)}
+          placeholder="Enter your rate; leave blank to show effort only"
+          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        />
+      </div>
       <p className="text-xs text-slate-500 sm:col-span-2">
-        Leave blank to evaluate strictly from the original request and saved client answers. Qualitative preferences alone remain marked as unmeasurable.
+        Leave the hourly rate blank to show effort without guessed prices. Configure a client-specific rate to estimate labor cost. Cloud, AI usage, and third-party charges remain quote-required.
       </p>
       <div className="flex justify-end sm:col-span-2">
         <button
@@ -448,9 +616,23 @@ export function FeasibilityDashboard({
                   >
                     {VERDICT_META[report.overall_verdict].label}
                   </span>
+                  {report.project_status && (
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${INTELLIGENCE_STATUS_META[report.project_status].badgeClass}`}
+                    >
+                      {INTELLIGENCE_STATUS_META[report.project_status].label}
+                    </span>
+                  )}
                   <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
                     Version {report.report_version} · {report.report_id}
                   </span>
+                  {report.plan_approval && (
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PLAN_APPROVAL_META[report.plan_approval.status].badgeClass}`}
+                    >
+                      {PLAN_APPROVAL_META[report.plan_approval.status].label}
+                    </span>
+                  )}
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       report.is_stale
@@ -467,6 +649,44 @@ export function FeasibilityDashboard({
                 <p><strong className="text-slate-800">Session revision:</strong> {report.session_revision}</p>
               </div>
             </div>
+
+            {history.length > 1 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/80 px-3 py-2 text-xs">
+                <History className="size-3.5 text-slate-500" aria-hidden="true" />
+                <span className="font-semibold text-slate-700">Report versions:</span>
+                {history.map((item) => {
+                  const selected = item.report_id === report.report_id
+                  return (
+                    <button
+                      key={item.report_id}
+                      type="button"
+                      onClick={() => setSelectedVersionReport(item)}
+                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold transition ${
+                        selected
+                          ? 'border-emerald-700 bg-emerald-700 text-white'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      v{item.report_version}
+                      {item.is_approved ? ' · Approved' : ''}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {report.estimates_provisional && (
+              <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                <p className="font-semibold">
+                  Provisional estimates: some requirements or budget/timeline constraints still need clarification.
+                </p>
+                {report.items_to_clarify && report.items_to_clarify.length > 0 && (
+                  <p className="mt-1 text-amber-900">
+                    Open items ({report.items_to_clarify.length}): {report.items_to_clarify.slice(0, 2).join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
 
             <h3 id="feasibility-overall-heading" className="sr-only">Overall assessment</h3>
             <p className="mt-3 text-sm leading-6 text-slate-800">
@@ -716,7 +936,15 @@ export function FeasibilityDashboard({
             {report.recommendations.length > 0 ? (
               <div className="mt-3 grid gap-3 md:grid-cols-2">
                 {report.recommendations.map((rec) => (
-                  <RecommendationBadgeCard key={rec.id} rec={rec} />
+                  <RecommendationBadgeCard
+                    key={rec.id}
+                    rec={rec}
+                    decisionRecord={report.recommendation_decisions?.[rec.id]}
+                    readOnly={readOnly}
+                    busy={reviewBusyId === rec.id}
+                    onReview={(decision) => void reviewRecommendation(rec, decision)}
+                    onDefer={() => void deferRecommendation(rec)}
+                  />
                 ))}
               </div>
             ) : (
@@ -724,6 +952,7 @@ export function FeasibilityDashboard({
                 No AI recommendations were generated for this report.
               </p>
             )}
+            {reviewError && <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{reviewError}</p>}
 
             {knowledgeSources.length > 0 && (
               <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600">
@@ -798,6 +1027,224 @@ export function FeasibilityDashboard({
               </p>
             )}
           </section>
+
+          {/* G. Cost & Effort Estimation */}
+          {report.cost_estimate && (
+            <section aria-labelledby="feasibility-cost-heading">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="feasibility-cost-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                  G. Effort &amp; cost breakdown
+                </h3>
+                {report.cost_estimate.provisional && (
+                  <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                    Provisional planning range
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <p className="text-xs font-semibold text-slate-500">Estimated Build Effort</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900">
+                    {report.cost_estimate.total_effort_hours_min}–{report.cost_estimate.total_effort_hours_max} hrs
+                  </p>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+                  <p className="text-xs font-semibold text-emerald-800">Estimated Build Cost</p>
+                  <p className="mt-1 text-lg font-bold text-slate-950">
+                    {report.cost_estimate.build_cost_min !== null && report.cost_estimate.build_cost_max !== null && report.cost_estimate.currency
+                      ? formatCurrencyRange(report.cost_estimate.build_cost_min, report.cost_estimate.build_cost_max, report.cost_estimate.currency)
+                      : 'Rate card not configured'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <p className="text-xs font-semibold text-slate-500">Recurring Infra &amp; 3rd-Party (Est.)</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900">
+                    {report.cost_estimate.recurring_monthly_min !== null && report.cost_estimate.recurring_monthly_max !== null && report.cost_estimate.currency
+                      ? formatCurrencyRange(report.cost_estimate.recurring_monthly_min, report.cost_estimate.recurring_monthly_max, report.cost_estimate.currency)
+                      : 'Provider quote required'}
+                    <span className="text-xs font-normal text-slate-600"> / mo</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
+                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2.5 font-semibold">Workstream</th>
+                      <th className="px-3 py-2.5 font-semibold">Scope status</th>
+                      <th className="px-3 py-2.5 font-semibold">Hours</th>
+                      <th className="px-3 py-2.5 font-semibold">Cost range</th>
+                      <th className="px-3 py-2.5 font-semibold">Basis</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {report.cost_estimate.line_items.map((item) => (
+                      <tr key={item.category} className="align-top">
+                        <td className="px-3 py-2.5">
+                          <p className="font-semibold text-slate-900">{item.label}</p>
+                          <p className="text-xs text-slate-600">{item.description}</p>
+                        </td>
+                        <td className="px-3 py-2.5 text-xs">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 font-semibold ${
+                              item.necessity === 'required'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                : 'border-slate-200 bg-slate-50 text-slate-700'
+                            }`}
+                          >
+                            {item.is_recurring ? 'Optional recurring' : item.necessity}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-xs text-slate-700">
+                          {item.effort_hours_min}–{item.effort_hours_max}h{item.hourly_rate !== null && item.currency ? ` @ ${item.currency} ${item.hourly_rate}/h` : ' · rate not configured'}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-900">
+                          {item.cost_min !== null && item.cost_max !== null && item.currency
+                            ? formatCurrencyRange(item.cost_min, item.cost_max, item.currency)
+                            : 'Not priced'}
+                          {item.is_recurring ? '/mo' : ''}
+                        </td>
+                        <td className="px-3 py-2.5 text-xs text-slate-600">{item.calculation_basis}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {report.cost_estimate.recurring_expenses.length > 0 && (
+                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Recurring costs and provider charges</h4>
+                  <ul className="mt-2 space-y-2">
+                    {report.cost_estimate.recurring_expenses.map((item) => (
+                      <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 text-xs">
+                        <div><p className="font-semibold text-slate-800">{item.name}{item.is_optional ? ' · optional' : ''}</p><p className="mt-0.5 text-slate-600">{item.reason}</p></div>
+                        <span className="font-semibold text-slate-700">
+                          {item.pricing_status === 'configured' && item.monthly_cost_min !== null && item.monthly_cost_max !== null && item.currency
+                            ? `${formatCurrencyRange(item.monthly_cost_min, item.monthly_cost_max, item.currency)} / mo`
+                            : 'Quote required'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {(report.cost_estimate.assumptions.length > 0 || report.cost_estimate.exclusions.length > 0) && (
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-xs text-slate-700">
+                    <p className="font-semibold text-slate-900">Assumptions</p>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                      {report.cost_estimate.assumptions.map((entry, idx) => (
+                        <li key={idx}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-xs text-slate-700">
+                    <p className="font-semibold text-slate-900">Exclusions (separate from build quote)</p>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                      {report.cost_estimate.exclusions.map((entry, idx) => (
+                        <li key={idx}>{entry}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+              <p className="mt-2 text-xs text-slate-500">{report.cost_estimate.disclaimer}</p>
+            </section>
+          )}
+
+          {/* H. Dynamic Delivery Timeline & Milestones */}
+          {report.timeline_plan && (
+            <section aria-labelledby="feasibility-timeline-plan-heading">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 id="feasibility-timeline-plan-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                    H. Delivery timeline, milestones &amp; plan approval
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Estimated duration:{' '}
+                    <strong className="text-slate-900">
+                      {report.timeline_plan.total_duration_weeks_min}–{report.timeline_plan.total_duration_weeks_max} weeks
+                    </strong>
+                    {' '}across {report.timeline_plan.milestones.length} scope-driven milestones.
+                  </p>
+                </div>
+
+                {effectiveCanApprovePlan && report.is_stale ? (
+                  <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                    {userRole === 'FREELANCER'
+                      ? 'This report is stale. The project owner must reassess it before plan approval.'
+                      : 'This report is stale. Reassess it before approving the plan.'}
+                  </p>
+                ) : effectiveCanApprovePlan ? (
+                  <button
+                    type="button"
+                    disabled={updatingApprovals}
+                    onClick={() => void handlePlanApproval()}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    <Check className="size-3.5" aria-hidden="true" />
+                    {userRole === 'FREELANCER' ? 'Approve plan (Freelancer)' : 'Approve project plan'}
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {report.timeline_plan.milestones.map((ms) => (
+                  <article key={ms.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-mono text-[11px] font-semibold uppercase text-emerald-800">
+                          {ms.id} · {ms.duration_weeks_min}–{ms.duration_weeks_max} wks
+                        </p>
+                        <h4 className="mt-0.5 text-sm font-semibold text-slate-900">{ms.name}</h4>
+                      </div>
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                        Suggested split: {ms.suggested_payment_percentage}%
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{ms.description}</p>
+
+                    {ms.deliverables.length > 0 && (
+                      <div className="mt-2.5 text-xs">
+                        <p className="font-semibold text-slate-800">Deliverables</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+                          {ms.deliverables.map((d, idx) => (
+                            <li key={idx}>{d}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {ms.acceptance_criteria.length > 0 && (
+                      <div className="mt-2.5 text-xs">
+                        <p className="font-semibold text-slate-800">Acceptance criteria</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+                          {ms.acceptance_criteria.map((ac, idx) => (
+                            <li key={idx}>{ac}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {ms.dependencies.length > 0 && (
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        <Clock className="mr-1 inline size-3" aria-hidden="true" />
+                        Depends on: {ms.dependencies.join(', ')}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+
+              <p className="mt-2.5 text-xs text-slate-500">
+                {report.timeline_plan.payment_disclaimer}
+              </p>
+            </section>
+          )}
         </div>
       )}
     </section>

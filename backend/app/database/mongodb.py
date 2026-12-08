@@ -7,43 +7,89 @@ from app.core.config import get_settings
 _client: MongoClient | None = None
 _status = "disconnected"
 _database_name: str | None = None
+_indexes_created = False
 
 
 def connect() -> None:
-    global _client, _status, _database_name
+    global _client, _status, _database_name, _indexes_created
     uri = get_settings().mongodb_uri
     if not uri:
         _status = "disconnected"
         raise RuntimeError("MONGODB_URI is not configured")
     _client = MongoClient(
         uri,
-        serverSelectionTimeoutMS=5000,
-        connectTimeoutMS=5000,
-        maxPoolSize=20,
+        serverSelectionTimeoutMS=3000,  # Reduced from 5000ms
+        connectTimeoutMS=3000,  # Reduced from 5000ms
+        maxPoolSize=50,  # Increased from 20 for better concurrency
+        minPoolSize=10,  # Added min pool to keep connections ready
+        maxIdleTimeMS=60000,  # Keep idle connections for 1 minute
         retryWrites=True,
         tlsCAFile=certifi.where(),
     )
     _client.admin.command("ping")
     _database_name = get_settings().mongodb_database
-    database = _client[_database_name]
-    database["users"].create_index("email", unique=True)
-    database["users"].create_index([("role", 1), ("status", 1), ("full_name", 1)])
-    database["auth_sessions"].create_index("expires_at", expireAfterSeconds=0)
-    database["auth_sessions"].create_index("user_id")
-    database["clarification_sessions"].create_index("owner_id")
-    database["clarification_sessions"].create_index("assigned_freelancer_ids")
-    database["clarification_sessions"].create_index([("owner_id", 1), ("updated_at", -1)])
-    database["clarification_sessions"].create_index([("assigned_freelancer_ids", 1), ("updated_at", -1)])
-    database["clarification_sessions"].create_index([("status", 1), ("updated_at", -1)])
-    database["briefs"].create_index("owner_id")
-    database["briefs"].create_index([("clarification_session_id", 1), ("brief_id", 1)])
-    database["feasibility_reports"].create_index("session_id")
-    database["assignment_audit_logs"].create_index([("session_id", 1), ("timestamp", -1)])
-    database["assignment_audit_logs"].create_index([("actor_id", 1), ("timestamp", -1)])
-    database["admin_audit_logs"].create_index([("timestamp", -1)])
-    database["admin_audit_logs"].create_index([("target_user_id", 1), ("timestamp", -1)])
-    database["admin_audit_logs"].create_index([("session_id", 1), ("timestamp", -1)])
+    
+    # Only create indexes once per server lifetime (not on every connection)
+    if not _indexes_created:
+        _create_indexes()
+        _indexes_created = True
+    
     _status = "connected"
+
+
+def _create_indexes() -> None:
+    """Create all required indexes in the background."""
+    database = _client[get_settings().mongodb_database]
+    
+    # Users collection - critical for auth performance
+    database["users"].create_index("email", unique=True, background=True)
+    database["users"].create_index([("role", 1), ("status", 1)], background=True)
+    
+    # Auth sessions - critical for login speed
+    database["auth_sessions"].create_index("expires_at", expireAfterSeconds=0, background=True)
+    database["auth_sessions"].create_index("user_id", background=True)
+    
+    # Clarification sessions
+    database["clarification_sessions"].create_index("owner_id", background=True)
+    database["clarification_sessions"].create_index("assigned_freelancer_ids", background=True)
+    database["clarification_sessions"].create_index([("owner_id", 1), ("updated_at", -1)], background=True)
+    database["clarification_sessions"].create_index([("assigned_freelancer_ids", 1), ("updated_at", -1)], background=True)
+    database["clarification_sessions"].create_index([("status", 1), ("updated_at", -1)], background=True)
+    
+    # Briefs
+    database["briefs"].create_index("owner_id", background=True)
+    database["briefs"].create_index([("clarification_session_id", 1), ("brief_id", 1)], background=True)
+    
+    # Feasibility reports
+    database["feasibility_reports"].create_index("session_id", background=True)
+    
+    # Audit logs
+    database["assignment_audit_logs"].create_index([("session_id", 1), ("timestamp", -1)], background=True)
+    database["assignment_audit_logs"].create_index([("actor_id", 1), ("timestamp", -1)], background=True)
+    database["admin_audit_logs"].create_index([("timestamp", -1)], background=True)
+    database["admin_audit_logs"].create_index([("target_user_id", 1), ("timestamp", -1)], background=True)
+    database["admin_audit_logs"].create_index([("session_id", 1), ("timestamp", -1)], background=True)
+    
+    # Profiles
+    database["freelancer_profiles"].create_index("user_id", unique=True, background=True)
+    database["freelancer_profiles"].create_index("availability_status", background=True)
+    database["freelancer_profiles"].create_index([("availability_status", 1), ("updated_at", -1)], background=True)
+    database["client_profiles"].create_index("user_id", unique=True, background=True)
+    
+    # Invitations
+    database["project_invitations"].create_index([("freelancer_id", 1), ("status", 1), ("created_at", -1)], background=True)
+    database["project_invitations"].create_index([("session_id", 1), ("status", 1), ("created_at", -1)], background=True)
+    database["project_invitations"].create_index([("client_id", 1), ("created_at", -1)], background=True)
+    database["project_invitations"].create_index(
+        [("session_id", 1), ("freelancer_id", 1)],
+        unique=True,
+        partialFilterExpression={"status": "PENDING"},
+        background=True,
+    )
+    
+    # Notifications
+    database["notifications"].create_index([("recipient_id", 1), ("is_read", 1), ("created_at", -1)], background=True)
+    database["notifications"].create_index([("recipient_id", 1), ("created_at", -1)], background=True)
 
 
 def close() -> None:
@@ -99,3 +145,27 @@ def admin_audit_logs_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["admin_audit_logs"]
+
+
+def freelancer_profiles_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["freelancer_profiles"]
+
+
+def client_profiles_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["client_profiles"]
+
+
+def project_invitations_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_invitations"]
+
+
+def notifications_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["notifications"]

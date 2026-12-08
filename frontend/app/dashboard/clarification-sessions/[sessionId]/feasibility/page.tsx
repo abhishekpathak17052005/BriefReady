@@ -60,19 +60,23 @@ export default function ClarificationFeasibilityPage() {
           Loading session feasibility workspace…
         </div>
       ) : (
-        <FeasibilityDashboard
-          sessionId={sessionId}
-          report={report}
-          loading={loading}
-          loadError={error}
-          session={session}
-          readOnly={user?.role === 'FREELANCER'}
-          onReportChange={(updated) => {
-            setReport(updated)
-            setError('')
-          }}
-          onRetryLoad={() => void loadAll()}
-        />
+        <>
+          <FeasibilityDashboard
+            sessionId={sessionId}
+            report={report}
+            loading={loading}
+            loadError={error}
+            session={session}
+            readOnly={user?.role === 'FREELANCER'}
+            userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
+            canApprovePlan={user?.role === 'CLIENT' || user?.role === 'FREELANCER'}
+            onReportChange={(updated) => {
+              setReport(updated)
+              setError('')
+            }}
+            onRetryLoad={() => void loadAll()}
+          />
+        </>
       )}
     </div>
   )

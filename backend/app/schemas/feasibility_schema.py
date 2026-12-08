@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from typing_extensions import Annotated
 
 FeasibilityVerdict = Literal[
@@ -183,15 +183,184 @@ class FeasibilityAssessment(BaseModel):
     )
 
 
+IntelligenceStatus = Literal[
+    "FEASIBLE",
+    "FEASIBLE_WITH_MODIFICATIONS",
+    "REQUIRES_CLARIFICATION",
+    "NOT_FEASIBLE",
+]
+
+
+class EstimationRatesConfig(BaseModel):
+    """Client-provided rate card; the service does not assume market prices."""
+
+    model_config = ConfigDict(extra="forbid")
+    currency: Literal["INR", "USD", "EUR", "GBP", "CAD", "AUD"]
+    rate_source: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=160)] = "legacy_unverified"
+    ui_ux_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    frontend_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    backend_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    database_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    security_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    ai_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    integration_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    infra_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    qa_devops_hourly_rate: float = Field(ge=1.0, le=10000.0)
+    maintenance_monthly_rate: float | None = Field(default=None, ge=0.0, le=100000.0)
+    complexity_multiplier: float | None = Field(default=None, ge=0.5, le=3.0)
+
+
+class CostLineItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    category: Literal[
+        "ui_ux_design",
+        "frontend_development",
+        "backend_development",
+        "database_implementation",
+        "authentication_and_security",
+        "ai_integration",
+        "third_party_integrations",
+        "cloud_infrastructure",
+        "testing_and_deployment",
+        "optional_maintenance",
+    ]
+    label: str
+    description: str
+    necessity: Literal["required", "optional", "recurring"]
+    is_recurring: bool = False
+    effort_hours_min: int = Field(ge=0)
+    effort_hours_max: int = Field(ge=0)
+    hourly_rate: float | None = Field(default=None, ge=0.0)
+    cost_min: float | None = Field(default=None, ge=0.0)
+    cost_max: float | None = Field(default=None, ge=0.0)
+    currency: str | None = None
+    calculation_basis: str
+    dependencies: list[str] = Field(default_factory=list)
+
+
+class RecurringCostItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    category: Literal["cloud_infrastructure", "third_party_service", "ai_usage", "maintenance"]
+    monthly_cost_min: float | None = Field(default=None, ge=0.0)
+    monthly_cost_max: float | None = Field(default=None, ge=0.0)
+    currency: str | None = None
+    reason: str
+    is_optional: bool = False
+    pricing_status: Literal["configured", "quote_required"] = "configured"
+
+
+class CostEstimateSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provisional: bool = False
+    pricing_status: Literal["configured", "rate_configuration_missing"] = "configured"
+    currency: str | None = None
+    total_effort_hours_min: int = Field(ge=0)
+    total_effort_hours_max: int = Field(ge=0)
+    build_cost_min: float | None = Field(default=None, ge=0.0)
+    build_cost_max: float | None = Field(default=None, ge=0.0)
+    optional_maintenance_monthly_min: float | None = Field(default=None, ge=0.0)
+    optional_maintenance_monthly_max: float | None = Field(default=None, ge=0.0)
+    recurring_monthly_min: float | None = Field(default=None, ge=0.0)
+    recurring_monthly_max: float | None = Field(default=None, ge=0.0)
+    line_items: list[CostLineItem] = Field(default_factory=list)
+    recurring_expenses: list[RecurringCostItem] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    exclusions: list[str] = Field(default_factory=list)
+    rate_card_used: EstimationRatesConfig | None = None
+    disclaimer: str = (
+        "Effort and cost are planning estimates, not a fixed quote or binding invoice."
+    )
+
+
+class ProjectMilestone(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    order: int = Field(ge=1)
+    name: str
+    description: str
+    tasks: list[str] = Field(default_factory=list)
+    deliverables: list[str] = Field(default_factory=list)
+    duration_weeks_min: float = Field(ge=0.5)
+    duration_weeks_max: float = Field(ge=0.5)
+    dependencies: list[str] = Field(default_factory=list)
+    acceptance_criteria: list[str] = Field(default_factory=list)
+    suggested_payment_percentage: float = Field(ge=0.0, le=100.0)
+    related_requirement_ids: list[str] = Field(default_factory=list)
+
+
+class TimelinePlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provisional: bool = False
+    total_duration_weeks_min: float = Field(ge=0.5)
+    total_duration_weeks_max: float = Field(ge=0.5)
+    milestones: list[ProjectMilestone] = Field(default_factory=list)
+    critical_path: list[str] = Field(default_factory=list)
+    deliverables_summary: list[str] = Field(default_factory=list)
+    acceptance_criteria_summary: list[str] = Field(default_factory=list)
+    payment_disclaimer: str = (
+        "Suggested milestone payment allocations are planning proposals only and require explicit "
+        "approval from both the client and freelancer. BriefReady does not process payments."
+    )
+
+
+class RecommendationDecisionRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    recommendation_id: str
+    decision: Literal["pending", "accepted", "deferred", "ignored"] = "pending"
+    decided_by_user_id: str | None = None
+    decided_at: datetime | None = None
+    note: str | None = None
+
+
+class PlanApprovalRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal[
+        "draft",
+        "client_approved",
+        "freelancer_approved",
+        "mutually_approved",
+        "superseded",
+    ] = "draft"
+    client_approved: bool = False
+    client_approved_by: str | None = None
+    client_approved_at: datetime | None = None
+    freelancer_approved: bool = False
+    freelancer_approved_by: str | None = None
+    freelancer_approved_at: datetime | None = None
+    notes: str | None = None
+
+
 class FeasibilityRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     stated_budget: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
     stated_deadline: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
     force_refresh: bool = False
+    rate_config: EstimationRatesConfig | None = None
+    hourly_rate_override: float | None = Field(default=None, ge=1.0, le=10000.0)
+    hourly_rate_currency: Literal["INR", "USD", "EUR", "GBP", "CAD", "AUD"] = "USD"
+
+    @model_validator(mode="after")
+    def require_rate_source(self):
+        if self.rate_config is not None and self.rate_config.rate_source == "legacy_unverified":
+            raise ValueError("A client-provided rate card must identify its source")
+        return self
+
+
+class FeasibilityApprovalUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    report_id: str | None = None
+    recommendation_decisions: (
+        dict[str, Literal["pending", "accepted", "deferred", "ignored"]] | None
+    ) = None
+    recommendation_notes: dict[str, str] | None = None
+    approve_plan: bool | None = None
+    approval_notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
 
 
 class FeasibilityReportResponse(FeasibilityAssessment):
-    """Persisted feasibility report anchored to a specific clarification-session revision."""
+    """Persisted feasibility and Project Intelligence report anchored to a clarification revision."""
 
     model_config = ConfigDict(extra="forbid")
     report_id: str
@@ -206,3 +375,12 @@ class FeasibilityReportResponse(FeasibilityAssessment):
     stale_reason: str | None = None
     created_at: datetime
     updated_at: datetime
+    project_status: IntelligenceStatus = "REQUIRES_CLARIFICATION"
+    estimates_provisional: bool = False
+    items_to_clarify: list[str] = Field(default_factory=list)
+    requirements_contract_version: str | None = None
+    cost_estimate: CostEstimateSummary | None = None
+    timeline_plan: TimelinePlan | None = None
+    recommendation_decisions: dict[str, RecommendationDecisionRecord] = Field(default_factory=dict)
+    plan_approval: PlanApprovalRecord = Field(default_factory=PlanApprovalRecord)
+    is_approved: bool = False

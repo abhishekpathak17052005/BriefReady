@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { after, afterEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import React from 'react'
@@ -22,6 +23,13 @@ const prdEditor = await vite.ssrLoadModule('/components/app/prd-brief-editor.tsx
 const feasibility = await vite.ssrLoadModule('/lib/feasibility.ts')
 const feasibilityDash = await vite.ssrLoadModule('/components/app/feasibility-dashboard.tsx')
 const freelancerPanel = await vite.ssrLoadModule('/components/app/freelancer-assignment-panel.tsx')
+const freelancerAssignmentPage = await vite.ssrLoadModule('/components/app/freelancer-assignment-page.tsx')
+const freelancerDiscovery = await vite.ssrLoadModule('/components/app/freelancer-discovery.tsx')
+const navConfig = await vite.ssrLoadModule('/components/app/nav-config.ts')
+const profilePages = await vite.ssrLoadModule('/components/app/profile-pages.tsx')
+const invitationViews = await vite.ssrLoadModule('/components/app/invitation-views.tsx')
+const require = createRequire(import.meta.url)
+const { MemoryRouter } = require('react-router-dom')
 const BASE_URL = api.API_BASE_URL
 const originalFetch = globalThis.fetch
 const originalWindow = globalThis.window
@@ -90,7 +98,7 @@ test('discovers active freelancers and gets project assignments through authenti
     calls.push({ url, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : undefined, headers: init.headers })
     if (url.startsWith(`${BASE_URL}/api/v1/users/freelancers`)) {
       assert.equal(init.credentials, 'include')
-      return new Response(JSON.stringify({ items: [{ id: 'freelancer-2', full_name: 'Builder Two' }], total: 21, offset: 20, limit: 20 }), { status: 200 })
+      return new Response(JSON.stringify({ items: [{ id: 'freelancer-2', full_name: 'Builder Two', joined_at: '2024-05-01T00:00:00Z' }], total: 21, offset: 20, limit: 20 }), { status: 200 })
     }
     if (url === `${BASE_URL}/api/v1/clarification-sessions/session-1/assignments` && (!init.method || init.method === 'GET')) {
       return new Response(JSON.stringify({ assigned_freelancers: [{ id: 'freelancer-1', full_name: 'Builder One', active: true }] }), { status: 200 })
@@ -107,6 +115,7 @@ test('discovers active freelancers and gets project assignments through authenti
   await api.updateProjectAssignments('session-1', ['freelancer-1', 'freelancer-2'])
   await api.updateProjectAssignments('session-1', [])
   assert.equal(directory.items[0].id, 'freelancer-2')
+  assert.equal(directory.items[0].joined_at, '2024-05-01T00:00:00Z')
   assert.equal(assignments.assigned_freelancers[0].id, 'freelancer-1')
   const updates = calls.filter((call) => call.method === 'PUT')
   assert.deepEqual(updates.map((call) => call.body), [
@@ -124,6 +133,7 @@ test('auth session restoration uses credentialed /me and treats 401 as unauthent
   }
   assert.deepEqual(await authApi.currentUser(), current)
 
+  authApi.clearUserCache()
   globalThis.fetch = async (_url, init) => {
     assert.equal(init.credentials, 'include')
     return new Response(JSON.stringify({ detail: 'Authentication required' }), { status: 401 })
@@ -141,6 +151,11 @@ test('role login destinations respect server role and reject saved paths for ano
   assert.equal(authNavigation.authenticatedDashboardPath('ADMIN', '/dashboard/projects'), '/dashboard')
   assert.equal(authNavigation.authenticatedDashboardPath('FREELANCER', '/dashboard/clarification-sessions/id'), '/dashboard/clarification-sessions/id')
   assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/projects'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/find-freelancers'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/clarification-sessions/session-1/assign-freelancers'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('ADMIN', '/dashboard/clarification-sessions/session-1/assign-freelancers'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/clarification-sessions/session-1/assign-freelancers'), false)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/find-freelancers'), false)
   assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard'), true)
   assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/assigned'), true)
   assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard'), true)
@@ -784,6 +799,7 @@ test('feasibility API methods handle 200, 404 empty, assess, force_refresh reass
 
   await api.assessSessionFeasibility('session-1', { stated_budget: ' $12,000 ', stated_deadline: ' 8 weeks ' })
   await api.reassessSessionFeasibility('session-1', { stated_budget: '$15,000' })
+  await api.assessSessionFeasibility('session-rate', { hourly_rate_override: 250, hourly_rate_currency: 'INR' })
 
   assert.deepEqual(calls.slice(2), [
     {
@@ -795,6 +811,11 @@ test('feasibility API methods handle 200, 404 empty, assess, force_refresh reass
       url: `${BASE_URL}/api/v1/clarification-sessions/session-1/feasibility`,
       method: 'POST',
       body: { force_refresh: true, stated_budget: '$15,000' },
+    },
+    {
+      url: `${BASE_URL}/api/v1/clarification-sessions/session-rate/feasibility`,
+      method: 'POST',
+      body: { force_refresh: false, hourly_rate_override: 250, hourly_rate_currency: 'INR' },
     },
   ])
 
@@ -828,6 +849,7 @@ test('feasibility API methods handle 200, 404 empty, assess, force_refresh reass
   assert.equal(feasibility.formatBudgetOverride(' 20000 ', 'INR'), 'INR 20000')
   assert.equal(feasibility.formatBudgetOverride(' ', 'INR'), undefined)
 })
+
 
 test('renders empty feasibility state with Generate Feasibility Report action', () => {
   const html = renderToStaticMarkup(React.createElement(feasibilityDash.FeasibilityDashboard, {
@@ -974,11 +996,21 @@ test('normalizes incomplete legacy feasibility reports without missing-field cra
 })
 
 test('renders freelancer assignment panel and read-only PRD / Feasibility controls cleanly', () => {
-  const assignHtml = renderToStaticMarkup(React.createElement(freelancerPanel.FreelancerAssignmentPanel, {
-    sessionId: 'session-1',
-  }))
-  assert.ok(assignHtml.includes('Discover &amp; Assign Freelancers'))
-  assert.ok(assignHtml.includes('Loading current project assignments'))
+  const assignHtml = renderToStaticMarkup(React.createElement(
+    MemoryRouter,
+    null,
+    React.createElement(freelancerPanel.FreelancerAssignmentPanel, { sessionId: 'session-1' }),
+  ))
+  assert.ok(assignHtml.includes('Find and assign freelancers'))
+  assert.ok(assignHtml.includes('Browse freelancers'))
+  assert.ok(assignHtml.includes('/dashboard/clarification-sessions/session-1/assign-freelancers'))
+  const assignmentPageHtml = renderToStaticMarkup(React.createElement(
+    MemoryRouter,
+    null,
+    React.createElement(freelancerAssignmentPage.FreelancerAssignmentPage, { sessionId: 'session-1' }),
+  ))
+  assert.ok(assignmentPageHtml.includes('Find the right freelancer'))
+  assert.ok(assignmentPageHtml.includes('Loading project assignment details'))
 
   const brief = {
     brief_id: 'BR-RO-1',
@@ -1203,4 +1235,722 @@ test('automatically refreshes CSRF token and retries once on 403 CSRF validation
     authApi.clearCachedCsrfToken()
     globalThis.fetch = previousFetch
   }
+})
+
+test('Phase 1 profile and availability API client methods send expected endpoints and CSRF headers', async () => {
+  authApi.clearCachedCsrfToken()
+  const calls = []
+  globalThis.fetch = async (url, init = {}) => {
+    const csrf = csrfMockResponse(url, init)
+    if (csrf) return csrf
+    calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body })
+    if (String(url).endsWith('/api/v1/profiles/me')) {
+      return new Response(
+        JSON.stringify({
+          role: 'FREELANCER',
+          full_name: 'Alice Builder',
+          freelancer_profile: {
+            user_id: 'free-1',
+            full_name: 'Alice Builder',
+            photo_url: null,
+            headline: 'Product Engineer',
+            about_me: 'Ships fast.',
+            location: 'Remote',
+            primary_domains: ['SaaS'],
+            secondary_domains: [],
+            skills: ['Architecture'],
+            technologies_and_tools: ['React'],
+            years_of_experience: 5,
+            preferred_project_types: ['MVP'],
+            portfolio: [],
+            availability_status: 'ACTIVE',
+            availability_updated_at: '2026-12-08T00:00:00Z',
+            preferred_budget_range: null,
+            preferred_project_duration: null,
+            weekly_capacity: null,
+            completion_percentage: 89,
+            missing_required_fields: ['portfolio'],
+            updated_at: '2026-12-08T00:00:00Z',
+          },
+          client_profile: null,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }
+    if (String(url).endsWith('/api/v1/freelancers/me/availability')) {
+      return new Response(
+        JSON.stringify({
+          freelancer_id: 'free-1',
+          availability_status: 'INACTIVE',
+          availability_updated_at: '2026-12-08T01:00:00Z',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }
+    if (String(url).includes('/profile') || String(url).includes('/client-profile')) {
+      return new Response(
+        JSON.stringify({
+          user_id: 'user-x',
+          full_name: 'Sample User',
+          headline: 'Headline',
+          about: 'About text',
+          about_me: 'About text',
+          availability_status: 'ACTIVE',
+          primary_domains: ['SaaS'],
+          secondary_domains: [],
+          skills: [],
+          technologies_and_tools: [],
+          preferred_project_types: [],
+          preferred_project_categories: ['Web App'],
+          portfolio: [],
+          completion_percentage: 50,
+          missing_required_fields: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }
+    return new Response('{}', { status: 404 })
+  }
+
+  await api.getMyProfile()
+  await api.updateMyFreelancerProfile({ headline: 'Product Engineer' })
+  await api.updateMyClientProfile({ headline: 'Clinic Director' })
+  const toggled = await api.updateMyFreelancerAvailability('INACTIVE')
+  assert.equal(toggled.availability_status, 'INACTIVE')
+  await api.getFreelancerPublicProfile('free-1')
+  await api.getClientPublicProfile('client-1')
+  await api.getSessionClientProfile('sess-1')
+
+  assert.equal(calls[0].method, 'GET')
+  assert.equal(calls[1].method, 'PUT')
+  assert.equal(calls[1].headers['X-CSRF-Token'], 'test-csrf')
+  assert.equal(calls[2].method, 'PUT')
+  assert.equal(calls[2].headers['X-CSRF-Token'], 'test-csrf')
+  assert.equal(calls[3].method, 'PATCH')
+  assert.equal(calls[3].headers['X-CSRF-Token'], 'test-csrf')
+  assert.deepEqual(JSON.parse(calls[3].body), { availability_status: 'INACTIVE' })
+  assert.equal(calls[4].url, `${BASE_URL}/api/v1/freelancers/free-1/profile`)
+  assert.equal(calls[5].url, `${BASE_URL}/api/v1/clients/client-1/profile`)
+  assert.equal(calls[6].url, `${BASE_URL}/api/v1/clarification-sessions/sess-1/client-profile`)
+})
+
+test('freelancer discovery sends profile filters and project recommendations through authenticated APIs', async () => {
+  authApi.clearCachedCsrfToken()
+  const calls = []
+  globalThis.fetch = async (url, init = {}) => {
+    const csrf = csrfMockResponse(url, init)
+    if (csrf) return csrf
+    calls.push({ url: String(url), method: init.method ?? 'GET', credentials: init.credentials, body: init.body, headers: init.headers })
+    return new Response(JSON.stringify({ items: [], total: 0, offset: 0, limit: 12, requirements: {}, extraction_method: 'gemini', recommendations: [] }), { status: 200 })
+  }
+  await api.listFreelancers({ search: 'Asha', domain: 'Healthcare', skills: 'React, API design', technologies: 'PostgreSQL', min_experience: 3, max_experience: 12, limit: 12 })
+  await api.getFreelancerRecommendations('A sufficiently detailed description for a test project.')
+  assert.ok(calls[0].url.includes('/api/v1/users/freelancers?'))
+  for (const query of ['search=Asha', 'domain=Healthcare', 'skills=React%2C+API+design', 'technologies=PostgreSQL', 'min_experience=3', 'max_experience=12']) assert.ok(calls[0].url.includes(query))
+  assert.equal(calls[0].credentials, 'include')
+  assert.equal(calls[1].url, `${BASE_URL}/api/v1/freelancers/recommendations`)
+  assert.equal(calls[1].method, 'POST')
+  assert.equal(calls[1].credentials, 'include')
+  assert.equal(calls[1].headers['X-CSRF-Token'], 'test-csrf')
+  assert.deepEqual(JSON.parse(calls[1].body), { project_description: 'A sufficiently detailed description for a test project.' })
+})
+
+test('freelancer discovery page renders filters and the project recommendation form', () => {
+  const html = renderToStaticMarkup(React.createElement(
+    MemoryRouter,
+    null,
+    React.createElement(freelancerDiscovery.FreelancerDiscoveryPage),
+  ))
+  assert.ok(html.includes('Find Freelancers'))
+  assert.ok(html.includes('Minimum experience'))
+  assert.ok(html.includes('Project description'))
+  assert.ok(html.includes('Recommend freelancers'))
+})
+
+test('Phase 1 navigation config, role route guards, and profile/availability components render cleanly', () => {
+  assert.ok(navConfig.ROLE_NAV.CLIENT.some((item) => item.href === '/dashboard/profile' && item.label === 'My Profile'))
+  assert.ok(!navConfig.ROLE_NAV.CLIENT.some((item) => item.href === '/dashboard/availability'))
+  assert.ok(navConfig.ROLE_NAV.FREELANCER.some((item) => item.href === '/dashboard/profile' && item.label === 'My Profile'))
+  assert.ok(navConfig.ROLE_NAV.FREELANCER.some((item) => item.href === '/dashboard/availability' && item.label === 'Availability'))
+
+  assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/profile'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/availability'), false)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/freelancers/free-1'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/profile'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/availability'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/clients/client-1'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/freelancers/free-1'), false)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('ADMIN', '/dashboard/profile'), false)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('ADMIN', '/dashboard/clients/client-1'), true)
+
+  const activeCardHtml = renderToStaticMarkup(React.createElement(profilePages.FreelancerAvailabilityCard, {
+    availability: 'ACTIVE',
+    updatedAt: '2026-12-08T00:00:00Z',
+    saving: false,
+    error: '',
+    onToggle: () => {},
+  }))
+  assert.ok(activeCardHtml.includes('role="switch"'))
+  assert.ok(activeCardHtml.includes('aria-checked="true"'))
+  assert.ok(activeCardHtml.includes('Active · Open to new invitations'))
+
+  const inactiveCardHtml = renderToStaticMarkup(React.createElement(profilePages.FreelancerAvailabilityCard, {
+    availability: 'INACTIVE',
+    updatedAt: null,
+    saving: false,
+    error: 'Could not update availability',
+    onToggle: () => {},
+    compact: true,
+  }))
+  assert.ok(inactiveCardHtml.includes('aria-checked="false"'))
+  assert.ok(inactiveCardHtml.includes('Inactive · Hidden from new discovery'))
+  assert.ok(inactiveCardHtml.includes('Could not update availability'))
+
+  const freelancerHtml = renderToStaticMarkup(React.createElement(profilePages.PublicFreelancerPreview, {
+    profile: {
+      user_id: 'free-1',
+      full_name: 'Alice Builder',
+      photo_url: 'https://cdn.example.com/a.png',
+      headline: 'Full-Stack Architect',
+      about_me: 'Designs reliable cloud applications.',
+      location: 'Remote',
+      primary_domains: ['FinTech'],
+      secondary_domains: ['Analytics'],
+      skills: ['API Design'],
+      technologies_and_tools: ['FastAPI', 'React'],
+      years_of_experience: 7,
+      preferred_project_types: ['Full Build'],
+      portfolio: [{
+        title: 'Treasury Portal',
+        description: 'Multi-currency approvals',
+        domain: 'FinTech',
+        technologies: ['React', 'FastAPI'],
+        project_url: 'https://example.com/treasury',
+        role_and_contribution: 'Principal Architect',
+      }],
+      availability_status: 'ACTIVE',
+      availability_updated_at: '2026-12-08T00:00:00Z',
+      preferred_budget_range: '$10k–$25k',
+      preferred_project_duration: '2 months',
+      weekly_capacity: '30 hrs/week',
+      completion_percentage: 100,
+      missing_required_fields: [],
+      updated_at: '2026-12-08T00:00:00Z',
+    },
+  }))
+  assert.ok(freelancerHtml.includes('Alice Builder'))
+  assert.ok(freelancerHtml.includes('Treasury Portal'))
+  assert.ok(!/rating score|verified reviews|★/i.test(freelancerHtml))
+
+  const clientHtml = renderToStaticMarkup(React.createElement(profilePages.PublicClientPreview, {
+    profile: {
+      user_id: 'client-1',
+      full_name: 'Maya Patel',
+      photo_url: null,
+      headline: 'Product Lead',
+      about: 'Building patient portals.',
+      organization_name: 'CareFirst Clinic',
+      industry: 'Healthcare',
+      location: 'Mumbai',
+      website: 'https://carefirst.example.com',
+      preferred_project_categories: ['Web App', 'Portal'],
+      completion_percentage: 100,
+      missing_required_fields: [],
+      updated_at: '2026-12-08T00:00:00Z',
+    },
+  }))
+  assert.ok(clientHtml.includes('Maya Patel'))
+  assert.ok(clientHtml.includes('CareFirst Clinic'))
+  assert.ok(clientHtml.includes('Preferred project categories'))
+
+  const myProfileWrapper = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(
+        authProvider.AuthProvider,
+        null,
+        React.createElement(profilePages.MyProfilePage, null),
+      ),
+    ),
+  )
+  assert.ok(myProfileWrapper.includes('Loading your profile'))
+})
+
+test('Phase 3 invitation and notification API client methods send expected endpoints and CSRF headers', async () => {
+  authApi.clearCachedCsrfToken()
+  const calls = []
+  globalThis.fetch = async (url, init = {}) => {
+    const csrf = csrfMockResponse(url, init)
+    if (csrf) return csrf
+    calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body })
+    return new Response(
+      JSON.stringify({
+        id: 'inv-1',
+        session_id: 'sess-1',
+        freelancer_id: 'free-1',
+        freelancer_name: 'Alice Builder',
+        client_id: 'client-1',
+        client_name: 'Maya Patel',
+        message: 'Join our portal build',
+        project_title: 'CareFlow Portal',
+        project_summary: 'Patient scheduling workspace',
+        status: 'PENDING',
+        created_at: '2026-12-08T00:00:00Z',
+        updated_at: '2026-12-08T00:00:00Z',
+        responded_at: null,
+        cancelled_at: null,
+        items: [],
+        total: 0,
+        unread_count: 0,
+        offset: 0,
+        limit: 20,
+        message: 'Marked 0 notification(s) as read',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )
+  }
+
+  await api.createInvitation({ session_id: 'sess-1', freelancer_id: 'free-1', message: 'Hello' })
+  await api.createSessionInvitation('sess-1', { freelancer_id: 'free-1', message: 'Join us' })
+  await api.listSessionInvitations('sess-1', { status: 'PENDING' })
+  await api.listInvitations({ status: 'ACCEPTED', sessionId: 'sess-1' })
+  await api.getInvitationDetail('inv-1')
+  await api.acceptInvitation('inv-1')
+  await api.declineInvitation('inv-1')
+  await api.cancelInvitation('inv-1')
+  await api.listNotifications({ unreadOnly: true })
+  await api.markNotificationRead('notif-1')
+  await api.markAllNotificationsRead()
+
+  assert.equal(calls[0].method, 'POST')
+  assert.equal(calls[0].url, `${BASE_URL}/api/v1/invitations`)
+  assert.equal(calls[0].headers['X-CSRF-Token'], 'test-csrf')
+  assert.equal(calls[1].url, `${BASE_URL}/api/v1/clarification-sessions/sess-1/invitations`)
+  assert.equal(calls[1].headers['X-CSRF-Token'], 'test-csrf')
+  assert.ok(calls[2].url.includes('/clarification-sessions/sess-1/invitations?') && calls[2].url.includes('status=PENDING'))
+  assert.ok(calls[3].url.includes('/invitations?') && calls[3].url.includes('status=ACCEPTED') && calls[3].url.includes('session_id=sess-1'))
+  assert.equal(calls[4].url, `${BASE_URL}/api/v1/invitations/inv-1`)
+  assert.equal(calls[5].url, `${BASE_URL}/api/v1/invitations/inv-1/accept`)
+  assert.equal(calls[5].method, 'POST')
+  assert.equal(calls[5].headers['X-CSRF-Token'], 'test-csrf')
+  assert.equal(calls[6].url, `${BASE_URL}/api/v1/invitations/inv-1/decline`)
+  assert.equal(calls[7].url, `${BASE_URL}/api/v1/invitations/inv-1/cancel`)
+  assert.ok(calls[8].url.includes('/notifications?') && calls[8].url.includes('unread_only=true'))
+  assert.equal(calls[9].url, `${BASE_URL}/api/v1/notifications/notif-1/read`)
+  assert.equal(calls[9].method, 'PATCH')
+  assert.equal(calls[9].headers['X-CSRF-Token'], 'test-csrf')
+  assert.equal(calls[10].url, `${BASE_URL}/api/v1/notifications/read-all`)
+  assert.equal(calls[10].method, 'POST')
+})
+
+test('Phase 3 navigation, route guards, and invitation components render cleanly', () => {
+  assert.ok(navConfig.ROLE_NAV.FREELANCER.some((item) => item.href === '/dashboard/invitations' && item.label === 'Invitations'))
+  assert.ok(navConfig.ROLE_NAV.CLIENT.some((item) => item.href === '/dashboard/invitations'))
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/invitations'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/invitations/inv-1'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/invitations'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('ADMIN', '/dashboard/invitations/inv-1'), true)
+
+  const sampleInvitation = {
+    id: 'inv-1',
+    session_id: 'sess-1',
+    freelancer_id: 'free-1',
+    freelancer_name: 'Alice Builder',
+    client_id: 'client-1',
+    client_name: 'Maya Patel',
+    message: 'Would love to work with you on the clinic scheduler.',
+    project_title: 'CareFlow Scheduler',
+    project_summary: 'Patient intake and calendar sync.',
+    status: 'PENDING',
+    created_at: '2026-12-08T10:00:00Z',
+    updated_at: '2026-12-08T10:00:00Z',
+    responded_at: null,
+    cancelled_at: null,
+  }
+
+  const freelancerDetailHtml = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(invitationViews.InvitationDetailCard, {
+        invitation: sampleInvitation,
+        viewerRole: 'FREELANCER',
+        availability: 'ACTIVE',
+      }),
+    ),
+  )
+  assert.ok(freelancerDetailHtml.includes('CareFlow Scheduler'))
+  assert.ok(freelancerDetailHtml.includes('Accept &amp; join project'))
+  assert.ok(freelancerDetailHtml.includes('Decline'))
+  assert.ok(freelancerDetailHtml.includes('View client profile'))
+
+  const inactiveBlockedHtml = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(invitationViews.InvitationDetailCard, {
+        invitation: sampleInvitation,
+        viewerRole: 'FREELANCER',
+        availability: 'INACTIVE',
+      }),
+    ),
+  )
+  assert.ok(inactiveBlockedHtml.includes('Your availability is currently set to'))
+
+  const clientDetailHtml = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(invitationViews.InvitationDetailCard, {
+        invitation: sampleInvitation,
+        viewerRole: 'CLIENT',
+      }),
+    ),
+  )
+  assert.ok(clientDetailHtml.includes('Cancel pending invitation'))
+  assert.ok(!clientDetailHtml.includes('Accept &amp; join project'))
+
+  const dialogHtml = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(invitationViews.InviteFreelancerDialog, {
+        open: true,
+        onClose: () => {},
+        onCreated: () => {},
+        sessionId: 'sess-1',
+        projectTitle: 'CareFlow Scheduler',
+        freelancerId: 'free-1',
+        freelancerName: 'Alice Builder',
+      }),
+    ),
+  )
+  assert.ok(dialogHtml.includes('Invite Freelancer to Project'))
+  assert.ok(dialogHtml.includes('Send invitation'))
+
+  const projectPanelHtml = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(invitationViews.ProjectInvitationsPanel, {
+        sessionId: 'sess-1',
+        projectTitle: 'CareFlow Scheduler',
+      }),
+    ),
+  )
+  assert.ok(projectPanelHtml.includes('Invite &amp; Track Freelancers'))
+})
+
+test('Agent 1 multi-select answers, unresolved proceed, spec approvals, change history, and contract API', async () => {
+  authApi.clearCachedCsrfToken()
+  const calls = []
+  globalThis.fetch = async (url, init = {}) => {
+    const csrf = csrfMockResponse(url, init)
+    if (csrf) return csrf
+    calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body })
+    return new Response(
+      JSON.stringify({
+        contract_version: '1.0',
+        session_id: 'sess-a1',
+        brief_id: 'BR-A1',
+        brief: { title: 'Booking', overview: 'Overview', scope: 'Scope', acceptance_criteria: [] },
+        requirements: [],
+        deliverables: [],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )
+  }
+
+  await api.submitClarificationAnswer('sess-a1', 'Q-001', 'Email, SMS', false, ['Email', 'SMS'])
+  await api.generateClarificationBrief('sess-a1', true)
+  await api.updateBriefApprovals('sess-a1', { overview: 'approved', scope: 'needs_revision' }, 'Checked')
+  await api.getRequirementsContract('sess-a1')
+
+  assert.equal(calls[0].method, 'PUT')
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    answer: 'Email, SMS',
+    skipped: false,
+    selected_options: ['Email', 'SMS'],
+  })
+  assert.equal(calls[1].url, `${BASE_URL}/api/v1/clarification-sessions/sess-a1/generate-brief?allow_unresolved=true`)
+  assert.equal(calls[2].method, 'PATCH')
+  assert.equal(calls[2].url, `${BASE_URL}/api/v1/clarification-sessions/sess-a1/brief/approvals`)
+  assert.equal(calls[2].headers['X-CSRF-Token'], 'test-csrf')
+  assert.deepEqual(JSON.parse(calls[2].body), {
+    section_approvals: { overview: 'approved', scope: 'needs_revision' },
+    note: 'Checked',
+  })
+  assert.equal(calls[3].url, `${BASE_URL}/api/v1/clarification-sessions/sess-a1/requirements-contract`)
+
+  const richBrief = {
+    brief_id: 'BR-RICH-1',
+    brief_version: 2,
+    clarification_session_id: 'sess-a1',
+    draft_status: 'draft_awaiting_client_review',
+    created_at: '2026-12-08T00:00:00Z',
+    updated_at: '2026-12-08T01:00:00Z',
+    original_request: 'Build a clinic portal with SMS reminders.',
+    requirements: [
+      { id: 'REQ-001', status: 'confirmed', requirement: 'Clinic portal', source_quote: 'Build a clinic portal', client_answer: null },
+    ],
+    clarification_questions: [],
+    deliverables: ['Clinic portal web app'],
+    out_of_scope: ['Native mobile apps'],
+    problem_statement: 'Patients cannot book visits online.',
+    objectives: ['Allow online scheduling'],
+    target_users: ['Patients', 'Clinic receptionists'],
+    user_roles_and_permissions: ['Patient: book & cancel own appointments'],
+    features_and_modules: ['Booking scheduler'],
+    non_functional_requirements: ['Accessible WCAG AA forms'],
+    technical_requirements: ['HTTPS web application'],
+    dependencies: ['SMS delivery API'],
+    assumptions: ['Single clinic timezone applies unless specified'],
+    section_approvals: {
+      overview: {
+        status: 'approved',
+        updated_by_id: 'client-1',
+        updated_by_name: 'Maya Patel',
+        updated_by_role: 'CLIENT',
+        note: null,
+        updated_at: '2026-12-08T01:00:00Z',
+      },
+    },
+    change_history: [
+      {
+        revision: 1,
+        actor_id: 'client-1',
+        actor_name: 'Maya Patel',
+        actor_role: 'CLIENT',
+        action: 'updated',
+        sections_changed: ['problem_statement', 'assumptions'],
+        summary: 'Edited sections: problem_statement, assumptions',
+        changed_at: '2026-12-08T01:00:00Z',
+      },
+    ],
+    unresolved_decisions: [],
+    missing_information: [],
+    technical_suggestions: [],
+    brief: {
+      title: 'Clinic Portal',
+      overview: 'Online scheduling portal.',
+      scope: 'Web booking for patients.',
+      acceptance_criteria: ['Patients receive booking confirmation.'],
+    },
+  }
+
+  const ownerHtml = renderToStaticMarkup(React.createElement(prdEditor.PrdBriefEditor, {
+    sessionId: 'sess-a1',
+    initialBrief: richBrief,
+    readOnly: false,
+    onSaved: () => {},
+  }))
+  assert.ok(ownerHtml.includes('Patients cannot book visits online.'))
+  assert.ok(ownerHtml.includes('Accessible WCAG AA forms'))
+  assert.ok(ownerHtml.includes('SMS delivery API'))
+  assert.ok(ownerHtml.includes('Single clinic timezone applies unless specified'))
+  assert.ok(ownerHtml.includes('Not confirmed requirements'))
+  assert.ok(ownerHtml.includes('Section approval status'))
+  assert.ok(ownerHtml.includes('Change history'))
+  assert.ok(ownerHtml.includes('Edited sections: problem_statement, assumptions'))
+  assert.ok(ownerHtml.includes('Maya Patel'))
+  assert.ok(ownerHtml.includes('Approve'))
+
+  const freelancerHtml = renderToStaticMarkup(React.createElement(prdEditor.PrdBriefEditor, {
+    sessionId: 'sess-a1',
+    initialBrief: richBrief,
+    readOnly: true,
+    onSaved: () => {},
+  }))
+  assert.ok(freelancerHtml.includes('Change history'))
+  assert.ok(!freelancerHtml.includes('Needs revision</button>'))
+})
+
+test('project intelligence APIs, cost breakdown, dynamic milestones, and plan approvals work end to end', async () => {
+  const calls = []
+  const piReport = buildSampleFeasibilityReport({
+    project_status: 'FEASIBLE_WITH_MODIFICATIONS',
+    estimates_provisional: true,
+    items_to_clarify: ['Confirm payment deposit workflow'],
+    cost_estimate: {
+      provisional: true,
+      currency: 'USD',
+      total_effort_hours_min: 110,
+      total_effort_hours_max: 165,
+      build_cost_min: 8800,
+      build_cost_max: 13200,
+      optional_maintenance_monthly_min: 350,
+      optional_maintenance_monthly_max: 525,
+      recurring_monthly_min: 45,
+      recurring_monthly_max: 210,
+      line_items: [
+        {
+          category: 'ui_ux_design',
+          label: 'UI/UX Design',
+          description: 'Wireframes & responsive flows.',
+          necessity: 'required',
+          is_recurring: false,
+          effort_hours_min: 20,
+          effort_hours_max: 30,
+          hourly_rate: 70,
+          cost_min: 1400,
+          cost_max: 2100,
+          currency: 'USD',
+          calculation_basis: 'Derived from confirmed booking workflows.',
+          dependencies: [],
+        },
+        {
+          category: 'optional_maintenance',
+          label: 'Optional Post-Launch Maintenance (Monthly)',
+          description: 'Ongoing monitoring retainer.',
+          necessity: 'optional',
+          is_recurring: true,
+          effort_hours_min: 4,
+          effort_hours_max: 8,
+          hourly_rate: 70,
+          cost_min: 350,
+          cost_max: 525,
+          currency: 'USD',
+          calculation_basis: 'Excluded from one-time build total.',
+          dependencies: [],
+        },
+      ],
+      recurring_expenses: [],
+      assumptions: ['Provisional pending payment rule'],
+      exclusions: ['Third-party payment fees'],
+      rate_card_used: {
+        currency: 'USD',
+        ui_ux_hourly_rate: 70,
+        frontend_hourly_rate: 75,
+        backend_hourly_rate: 85,
+        database_hourly_rate: 80,
+        security_hourly_rate: 90,
+        ai_hourly_rate: 95,
+        integration_hourly_rate: 85,
+        infra_hourly_rate: 80,
+        qa_devops_hourly_rate: 70,
+        maintenance_monthly_rate: 350,
+      },
+      disclaimer: 'Planning estimate only, not a binding quote.',
+    },
+    timeline_plan: {
+      provisional: true,
+      total_duration_weeks_min: 4.5,
+      total_duration_weeks_max: 7.0,
+      milestones: [
+        {
+          id: 'M1',
+          order: 1,
+          name: 'Clinic Booking Architecture & Schema',
+          description: 'Design database and patient flows.',
+          tasks: ['Define entities'],
+          deliverables: ['Approved schema & wireframes'],
+          duration_weeks_min: 1.5,
+          duration_weeks_max: 2.5,
+          dependencies: ['Confirmed baseline'],
+          acceptance_criteria: ['Client approves layouts'],
+          suggested_payment_percentage: 50,
+          related_requirement_ids: ['REQ-001'],
+        },
+        {
+          id: 'M2',
+          order: 2,
+          name: 'Booking API & QA Launch',
+          description: 'Build & launch portal.',
+          tasks: ['Implement booking API'],
+          deliverables: ['Production deployment'],
+          duration_weeks_min: 3.0,
+          duration_weeks_max: 4.5,
+          dependencies: ['M1'],
+          acceptance_criteria: ['Booking flow passes E2E tests'],
+          suggested_payment_percentage: 50,
+          related_requirement_ids: ['REQ-001'],
+        },
+      ],
+      critical_path: ['M1', 'M2'],
+      deliverables_summary: ['Approved schema & wireframes', 'Production deployment'],
+      acceptance_criteria_summary: ['Client approves layouts'],
+      payment_disclaimer: 'Suggested split only; requires two-party approval; BriefReady does not process payments.',
+    },
+    recommendation_decisions: {
+      'REC-1': {
+        recommendation_id: 'REC-1',
+        decision: 'deferred',
+        decided_by_user_id: 'client-1',
+        decided_at: '2026-12-08T01:00:00Z',
+        note: null,
+      },
+    },
+    plan_approval: {
+      status: 'client_approved',
+      client_approved: true,
+      client_approved_by: 'client-1',
+      client_approved_at: '2026-12-08T01:00:00Z',
+      freelancer_approved: false,
+      freelancer_approved_by: null,
+      freelancer_approved_at: null,
+      notes: null,
+    },
+    is_approved: true,
+  })
+
+  globalThis.fetch = async (url, init = {}) => {
+    const csrf = csrfMockResponse(url, init)
+    if (csrf) return csrf
+    calls.push({ url, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : undefined, headers: init.headers })
+    if (url.endsWith('/feasibility/history')) return new Response(JSON.stringify([piReport]), { status: 200 })
+    if (url.endsWith('/feasibility/approvals')) return new Response(JSON.stringify(piReport), { status: 200 })
+    if (url.endsWith('/feasibility')) return new Response(JSON.stringify(piReport), { status: 200 })
+    throw new Error(`Unexpected URL: ${url}`)
+  }
+
+  await api.assessSessionFeasibility('session-pi', { hourly_rate_override: 85 })
+  const history = await api.getSessionFeasibilityHistory('session-pi')
+  assert.equal(history.length, 1)
+  await api.updateSessionFeasibilityApprovals('session-pi', {
+    report_id: piReport.report_id,
+    recommendation_decisions: { 'REC-1': 'deferred' },
+    approve_plan: true,
+  })
+  assert.equal(calls[0].body.hourly_rate_override, 85)
+  assert.equal(calls[2].headers['X-CSRF-Token'], 'test-csrf')
+
+  const clientHtml = renderToStaticMarkup(React.createElement(feasibilityDash.FeasibilityDashboard, {
+    sessionId: 'session-pi',
+    report: piReport,
+    userRole: 'CLIENT',
+  }))
+  assert.ok(clientHtml.includes('FEASIBLE WITH MODIFICATIONS'))
+  assert.ok(clientHtml.includes('Provisional estimates'))
+  assert.ok(clientHtml.includes('G. Effort &amp; cost breakdown'))
+  assert.ok(clientHtml.includes('USD 8,800'))
+  assert.ok(clientHtml.includes('Clinic Booking Architecture &amp; Schema'))
+  assert.ok(clientHtml.includes('Suggested split: 50%'))
+  assert.ok(clientHtml.includes('Approve project plan'))
+  assert.ok(clientHtml.includes('Defer'))
+
+  const freelancerHtml = renderToStaticMarkup(React.createElement(feasibilityDash.FeasibilityDashboard, {
+    sessionId: 'session-pi',
+    report: piReport,
+    readOnly: true,
+    userRole: 'FREELANCER',
+  }))
+  assert.ok(freelancerHtml.includes('Approve plan (Freelancer)'))
+  assert.ok(!freelancerHtml.includes('Defer</button>'))
+
+  const adminHtml = renderToStaticMarkup(React.createElement(feasibilityDash.FeasibilityDashboard, {
+    sessionId: 'session-pi',
+    report: piReport,
+    userRole: 'ADMIN',
+  }))
+  assert.ok(!adminHtml.includes('Approve project plan'))
+  assert.ok(!adminHtml.includes('Approve plan (Freelancer)'))
+
+  const staleClientHtml = renderToStaticMarkup(React.createElement(feasibilityDash.FeasibilityDashboard, {
+    sessionId: 'session-pi',
+    report: { ...piReport, is_stale: true },
+    userRole: 'CLIENT',
+  }))
+  assert.ok(staleClientHtml.includes('Reassess it before approving the plan'))
+  assert.ok(!staleClientHtml.includes('Approve project plan'))
 })

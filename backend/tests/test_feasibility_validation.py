@@ -317,6 +317,31 @@ class TestFeasibilityValidation(unittest.IsolatedAsyncioTestCase):
         report = validate_feasibility_report(_sample_context(), normalized)
         self.assertEqual(report.recommendations[0].category, "scope_management")
 
+        change_request = _sample_raw_report()
+        change_request["recommendations"][0].update(
+            {
+                "category": "scope_management",
+                "title": "Review new feature requests",
+                "recommendation": (
+                    "Set a client review and approval process for additional features requested "
+                    "after the agreed scope is signed off."
+                ),
+            }
+        )
+        normalized = normalize_gemini_feasibility_output(change_request)
+        self.assertEqual(normalized["recommendations"][0]["category"], "scope_management")
+
+        generic_project_management = _sample_raw_report()
+        generic_project_management["recommendations"][0].update(
+            {
+                "category": "scope_management",
+                "title": "Review the project",
+                "recommendation": "Hold regular project reviews and send progress updates.",
+            }
+        )
+        with self.assertRaisesRegex(ValueError, "must explicitly describe"):
+            normalize_gemini_feasibility_output(generic_project_management)
+
         ambiguous = _sample_raw_report()
         ambiguous["recommendations"][0].update(
             {

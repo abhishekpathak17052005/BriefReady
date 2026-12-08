@@ -7,9 +7,50 @@ import {
   type FeasibilityEvidenceRef,
   type FeasibilityReport,
   type FeasibilityVerdict,
+  type IntelligenceStatus,
   type KnowledgeSourceRef,
+  type PlanApprovalRecord,
   type RiskSeverity,
 } from './clarification-api'
+
+export const INTELLIGENCE_STATUS_META: Record<
+  IntelligenceStatus,
+  { label: string; badgeClass: string }
+> = {
+  FEASIBLE: {
+    label: 'FEASIBLE',
+    badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+  },
+  FEASIBLE_WITH_MODIFICATIONS: {
+    label: 'FEASIBLE WITH MODIFICATIONS',
+    badgeClass: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  REQUIRES_CLARIFICATION: {
+    label: 'REQUIRES CLARIFICATION',
+    badgeClass: 'border-slate-300 bg-slate-100 text-slate-800',
+  },
+  NOT_FEASIBLE: {
+    label: 'NOT FEASIBLE',
+    badgeClass: 'border-red-300 bg-red-50 text-red-900',
+  },
+}
+
+export const PLAN_APPROVAL_META: Record<
+  PlanApprovalRecord['status'],
+  { label: string; badgeClass: string }
+> = {
+  draft: { label: 'Draft plan', badgeClass: 'border-slate-200 bg-slate-50 text-slate-700' },
+  client_approved: { label: 'Client approved', badgeClass: 'border-sky-200 bg-sky-50 text-sky-900' },
+  freelancer_approved: { label: 'Freelancer approved', badgeClass: 'border-indigo-200 bg-indigo-50 text-indigo-900' },
+  mutually_approved: { label: 'Mutually approved', badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900' },
+  superseded: { label: 'Superseded', badgeClass: 'border-slate-200 bg-slate-100 text-slate-600' },
+}
+
+export function formatCurrencyRange(min: number, max: number, currency = 'USD'): string {
+  const fmt = (val: number) =>
+    `${currency} ${Math.round(Number.isFinite(val) ? val : 0).toLocaleString('en-US')}`
+  return Math.round(min) === Math.round(max) ? fmt(min) : `${fmt(min)} – ${fmt(max)}`
+}
 
 export const VERDICT_META: Record<
   FeasibilityVerdict,
@@ -189,6 +230,24 @@ export function normalizeFeasibilityReport(raw: Partial<FeasibilityReport>): Fea
     stale_reason: raw.stale_reason ?? null,
     created_at: raw.created_at ?? '',
     updated_at: raw.updated_at ?? raw.created_at ?? '',
+    project_status: raw.project_status,
+    estimates_provisional: Boolean(raw.estimates_provisional),
+    items_to_clarify: Array.isArray(raw.items_to_clarify) ? raw.items_to_clarify : [],
+    requirements_contract_version: raw.requirements_contract_version ?? null,
+    cost_estimate: raw.cost_estimate ?? null,
+    timeline_plan: raw.timeline_plan ?? null,
+    recommendation_decisions: raw.recommendation_decisions ?? {},
+    plan_approval: raw.plan_approval ?? {
+      status: 'draft',
+      client_approved: false,
+      client_approved_by: null,
+      client_approved_at: null,
+      freelancer_approved: false,
+      freelancer_approved_by: null,
+      freelancer_approved_at: null,
+      notes: null,
+    },
+    is_approved: Boolean(raw.is_approved),
   }
 }
 

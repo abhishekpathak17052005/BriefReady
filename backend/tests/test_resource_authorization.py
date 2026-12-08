@@ -321,6 +321,7 @@ def test_client_can_list_safe_active_freelancers_but_other_roles_cannot(monkeypa
         {"_id": "client-user", "full_name": "Other Client", "role": "CLIENT", "status": "ACTIVE", "password_hash": "private"},
     ])
     monkeypatch.setattr("app.services.freelancer_directory_service.users_collection", lambda: users)
+    monkeypatch.setattr("app.services.freelancer_directory_service.freelancer_profiles_collection", lambda: None)
     unauth_scope, unauth = make_client()
     with unauth_scope:
         assert unauth.get("/api/v1/freelancers").status_code == 401

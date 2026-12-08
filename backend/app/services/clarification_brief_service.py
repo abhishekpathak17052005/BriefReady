@@ -17,8 +17,12 @@ from app.schemas.brief_schema import GeneratedBrief, Requirement
 from app.schemas.auth_schema import AuthUser
 from app.security.resource_access import project_session_query
 from app.schemas.clarification_brief_schema import (
+    ALLOWED_APPROVAL_SECTIONS,
+    BriefChangeEntry,
+    BriefSectionApproval,
     BriefUnresolvedDecision,
     ClarificationBriefResponse,
+    UpdateBriefSectionApprovalsRequest,
 )
 from app.schemas.clarification_session_schema import (
     ClarificationSessionResponse,
@@ -126,6 +130,8 @@ async def get_generated_clarification_brief(
 async def generate_brief_from_clarification_session(
     session_id: UUID,
     actor: AuthUser,
+    *,
+    allow_unresolved: bool = False,
 ) -> ClarificationBriefResponse:
     sessions = clarification_sessions_collection()
     briefs = briefs_collection()
@@ -160,8 +166,15 @@ async def generate_brief_from_clarification_session(
         if existing is not None:
             return existing
 
-    if session.status != "complete" or session.progress.remaining_questions != 0:
+    if not allow_unresolved and (session.status != "complete" or session.progress.remaining_questions != 0):
         raise InvalidInputError("Answer or skip all required clarification questions before generating a brief")
+    if allow_unresolved:
+        unanswered_required = [
+            q for q in session.questions
+            if q.active and q.required and q.answer is None
+        ]
+        if unanswered_required:
+            raise InvalidInputError("Answer all required clarification questions before generating a brief")
 
     version = len(session.generated_brief_history) + 1
     stable_brief_id = f"BR-CS-{session.session_id.replace('-', '').upper()}-V{version:03d}"
@@ -240,7 +253,98 @@ async def generate_brief_from_clarification_session(
         }
         for item in session.questions if item.active
     ]
+    prior_brief_doc = None
+    if session.generated_brief_history:
+        last_brief_id = session.generated_brief_history[-1]
+        prior_brief_doc = briefs.find_one(
+            {"brief_id": last_brief_id, "clarification_session_id": session.session_id}
+        )
+    prior_approvals = (
+        dict(prior_brief_doc.get("section_approvals", {}))
+        if isinstance(prior_brief_doc, dict)
+        else {}
+    )
+    prior_history = (
+        list(prior_brief_doc.get("change_history", []))
+        if isinstance(prior_brief_doc, dict)
+        else []
+    )
+
+    brief_narrative = {
+        "title": raw_plan["title"],
+        "overview": raw_plan["overview"],
+        "scope": raw_plan["scope"],
+        "acceptance_criteria": raw_plan["acceptance_criteria"],
+    }
+    deliverables_list = list(raw_plan["deliverables"])
+    out_of_scope_list = list(raw_plan["out_of_scope"])
+    problem_statement_val = str(raw_plan.get("problem_statement", "") or "")
+    objectives_list = list(raw_plan.get("objectives", []) or [])
+    target_users_list = list(raw_plan.get("target_users", []) or [])
+    roles_list = list(raw_plan.get("user_roles_and_permissions", []) or [])
+    features_list = list(raw_plan.get("features_and_modules", []) or [])
+    nfr_list = list(raw_plan.get("non_functional_requirements", []) or [])
+    tech_req_list = list(raw_plan.get("technical_requirements", []) or [])
+    deps_list = list(raw_plan.get("dependencies", []) or [])
+    assumptions_list = list(raw_plan.get("assumptions", []) or [])
+
+    # Never allow AI regeneration to silently overwrite client-approved sections.
+    preserved_sections: list[str] = []
+    if isinstance(prior_brief_doc, dict):
+        prior_brief_obj = prior_brief_doc.get("brief") or {}
+        if prior_approvals.get("overview", {}).get("status") == "approved":
+            brief_narrative["title"] = str(prior_brief_obj.get("title") or brief_narrative["title"])
+            brief_narrative["overview"] = str(prior_brief_obj.get("overview") or brief_narrative["overview"])
+            problem_statement_val = str(prior_brief_doc.get("problem_statement", problem_statement_val))
+            objectives_list = list(prior_brief_doc.get("objectives", objectives_list))
+            preserved_sections.append("overview")
+        if prior_approvals.get("scope", {}).get("status") == "approved":
+            brief_narrative["scope"] = str(prior_brief_obj.get("scope") or brief_narrative["scope"])
+            out_of_scope_list = list(prior_brief_doc.get("out_of_scope", out_of_scope_list))
+            preserved_sections.append("scope")
+        if prior_approvals.get("deliverables", {}).get("status") == "approved":
+            deliverables_list = list(prior_brief_doc.get("deliverables", deliverables_list))
+            preserved_sections.append("deliverables")
+        if prior_approvals.get("acceptance_criteria", {}).get("status") == "approved":
+            brief_narrative["acceptance_criteria"] = list(
+                prior_brief_obj.get("acceptance_criteria", brief_narrative["acceptance_criteria"])
+            )
+            preserved_sections.append("acceptance_criteria")
+        if prior_approvals.get("technical_spec", {}).get("status") == "approved":
+            nfr_list = list(prior_brief_doc.get("non_functional_requirements", nfr_list))
+            tech_req_list = list(prior_brief_doc.get("technical_requirements", tech_req_list))
+            deps_list = list(prior_brief_doc.get("dependencies", deps_list))
+            preserved_sections.append("technical_spec")
+
+    section_approvals = {
+        section: (
+            BriefSectionApproval.model_validate(prior_approvals[section]).model_dump()
+            if section in prior_approvals
+            else BriefSectionApproval(status="draft").model_dump()
+        )
+        for section in sorted(ALLOWED_APPROVAL_SECTIONS)
+    }
+
     now = datetime.now(timezone.utc)
+    change_summary = (
+        f"Generated draft v{version} from clarification session"
+        + (" (proceeded with unresolved optional items)" if allow_unresolved and session.progress.remaining_questions > 0 else "")
+        + (f"; preserved approved sections: {', '.join(preserved_sections)}" if preserved_sections else "")
+    )
+    change_history = [
+        *prior_history,
+        BriefChangeEntry(
+            revision=len(prior_history) + 1,
+            actor_id=actor.id,
+            actor_name=actor.full_name,
+            actor_role=actor.role,
+            action="generated",
+            sections_changed=sorted(ALLOWED_APPROVAL_SECTIONS),
+            summary=change_summary,
+            changed_at=now,
+        ).model_dump(),
+    ]
+
     payload = generated.model_dump()
     payload.update(
         {
@@ -249,8 +353,22 @@ async def generate_brief_from_clarification_session(
             "brief_version": version,
             "original_request": session.original_request,
             "requirements": final_requirements,
+            "deliverables": deliverables_list,
+            "brief": brief_narrative,
             "clarification_questions": questions,
-            "out_of_scope": raw_plan["out_of_scope"],
+            "out_of_scope": out_of_scope_list,
+            "problem_statement": problem_statement_val,
+            "objectives": objectives_list,
+            "target_users": target_users_list,
+            "user_roles_and_permissions": roles_list,
+            "features_and_modules": features_list,
+            "non_functional_requirements": nfr_list,
+            "technical_requirements": tech_req_list,
+            "dependencies": deps_list,
+            "assumptions": assumptions_list,
+            "proceeded_with_unresolved": bool(allow_unresolved and session.progress.remaining_questions > 0),
+            "section_approvals": section_approvals,
+            "change_history": change_history,
             "unresolved_decisions": [item.model_dump() for item in unresolved],
             "missing_information": [
                 item.model_dump() for item in unresolved if item.status == "missing"
@@ -331,8 +449,23 @@ async def update_generated_clarification_brief(
         if existing is None:
             raise NotFoundError("Generated brief was not found")
         updated = _without_mongo_id(existing)
+        prev_brief = updated.get("brief") or {}
+        sections_changed: list[str] = []
+        if prev_brief.get("title") != changes.title:
+            sections_changed.append("title")
+        if prev_brief.get("overview") != changes.overview:
+            sections_changed.append("overview")
+        if prev_brief.get("scope") != changes.scope:
+            sections_changed.append("scope")
+        if list(updated.get("deliverables", [])) != changes.deliverables:
+            sections_changed.append("deliverables")
+        if list(prev_brief.get("acceptance_criteria", [])) != changes.acceptance_criteria:
+            sections_changed.append("acceptance_criteria")
+        if list(updated.get("out_of_scope", [])) != changes.out_of_scope:
+            sections_changed.append("out_of_scope")
+
         updated["brief"] = {
-            **updated["brief"],
+            **prev_brief,
             "title": changes.title,
             "overview": changes.overview,
             "scope": changes.scope,
@@ -340,7 +473,70 @@ async def update_generated_clarification_brief(
         }
         updated["deliverables"] = changes.deliverables
         updated["out_of_scope"] = changes.out_of_scope
-        updated["updated_at"] = datetime.now(timezone.utc)
+
+        optional_spec_fields = (
+            "problem_statement",
+            "objectives",
+            "target_users",
+            "user_roles_and_permissions",
+            "features_and_modules",
+            "non_functional_requirements",
+            "technical_requirements",
+            "dependencies",
+            "assumptions",
+        )
+        for spec_field in optional_spec_fields:
+            new_val = getattr(changes, spec_field, None)
+            if new_val is not None:
+                if updated.get(spec_field) != new_val:
+                    sections_changed.append(spec_field)
+                updated[spec_field] = new_val
+
+        now = datetime.now(timezone.utc)
+        approvals = dict(updated.get("section_approvals") or {})
+        approval_reset_map = {
+            "overview": {"title", "overview", "problem_statement", "objectives"},
+            "scope": {"scope", "out_of_scope", "target_users", "user_roles_and_permissions", "features_and_modules"},
+            "deliverables": {"deliverables"},
+            "acceptance_criteria": {"acceptance_criteria"},
+            "technical_spec": {"non_functional_requirements", "technical_requirements", "dependencies", "assumptions"},
+        }
+        changed_set = set(sections_changed)
+        for approval_key, triggers in approval_reset_map.items():
+            if changed_set & triggers and approvals.get(approval_key, {}).get("status") == "approved":
+                approvals[approval_key] = BriefSectionApproval(
+                    status="draft",
+                    updated_by_id=actor.id,
+                    updated_by_name=actor.full_name,
+                    updated_by_role=actor.role,
+                    note="Reset to draft after section content edit",
+                    updated_at=now,
+                ).model_dump()
+        if approvals:
+            updated["section_approvals"] = approvals
+            if any(entry.get("status") != "approved" for entry in approvals.values()):
+                updated["draft_status"] = "draft_awaiting_client_review"
+
+        history = list(updated.get("change_history") or [])
+        summary = (
+            f"Edited sections: {', '.join(sections_changed)}"
+            if sections_changed
+            else "Saved brief without section diffs"
+        )
+        history.append(
+            BriefChangeEntry(
+                revision=len(history) + 1,
+                actor_id=actor.id,
+                actor_name=actor.full_name,
+                actor_role=actor.role,
+                action="updated",
+                sections_changed=sections_changed or ["brief"],
+                summary=summary,
+                changed_at=now,
+            ).model_dump()
+        )
+        updated["change_history"] = history
+        updated["updated_at"] = now
         result = ClarificationBriefResponse.model_validate(updated)
         stored = result.model_dump()
         stored["_id"] = existing.get("_id", f"clarification-session:{session_id}")
@@ -356,3 +552,83 @@ async def update_generated_clarification_brief(
         raise
     except Exception as exc:
         raise DatabaseError("Generated brief could not be updated") from exc
+
+
+async def update_clarification_brief_approvals(
+    session_id: UUID,
+    request: UpdateBriefSectionApprovalsRequest,
+    actor: AuthUser,
+) -> ClarificationBriefResponse:
+    """Update client/admin section-level approval statuses and record change history."""
+    invalid_keys = [k for k in request.section_approvals if k not in ALLOWED_APPROVAL_SECTIONS]
+    if invalid_keys:
+        raise InvalidInputError(f"Unsupported approval sections: {', '.join(sorted(invalid_keys))}")
+
+    sessions = clarification_sessions_collection()
+    briefs = briefs_collection()
+    if sessions is None or briefs is None:
+        raise DatabaseError("Clarification sessions and briefs require an active MongoDB connection")
+    session = sessions.find_one(project_session_query(session_id, actor, "owner"))
+    if session is None:
+        raise NotFoundError("Clarification session was not found")
+    brief_id = session.get("generated_brief_id")
+    if not brief_id:
+        raise NotFoundError("No generated brief is linked to this clarification session")
+
+    existing = briefs.find_one({"brief_id": brief_id, "clarification_session_id": str(session_id)})
+    if existing is None:
+        raise NotFoundError("Generated brief was not found")
+
+    now = datetime.now(timezone.utc)
+    updated = _without_mongo_id(existing)
+    approvals = {
+        section: (
+            BriefSectionApproval.model_validate(updated.get("section_approvals", {})[section]).model_dump()
+            if section in updated.get("section_approvals", {})
+            else BriefSectionApproval(status="draft").model_dump()
+        )
+        for section in sorted(ALLOWED_APPROVAL_SECTIONS)
+    }
+    changed_sections: list[str] = []
+    for section, next_state in request.section_approvals.items():
+        changed_sections.append(f"{section}:{next_state}")
+        approvals[section] = BriefSectionApproval(
+            status=next_state,
+            updated_by_id=actor.id,
+            updated_by_name=actor.full_name,
+            updated_by_role=actor.role,
+            note=request.note,
+            updated_at=now,
+        ).model_dump()
+
+    updated["section_approvals"] = approvals
+    all_approved = all(entry.get("status") == "approved" for entry in approvals.values())
+    updated["draft_status"] = "approved" if all_approved else "draft_awaiting_client_review"
+
+    history = list(updated.get("change_history") or [])
+    history.append(
+        BriefChangeEntry(
+            revision=len(history) + 1,
+            actor_id=actor.id,
+            actor_name=actor.full_name,
+            actor_role=actor.role,
+            action="section_approval_updated",
+            sections_changed=sorted(request.section_approvals.keys()),
+            summary=f"Section approvals updated ({', '.join(changed_sections)})",
+            changed_at=now,
+        ).model_dump()
+    )
+    updated["change_history"] = history
+    updated["updated_at"] = now
+
+    result = ClarificationBriefResponse.model_validate(updated)
+    stored = result.model_dump()
+    stored["_id"] = existing.get("_id", f"clarification-session:{session_id}")
+    saved = briefs.replace_one(
+        {"_id": stored["_id"], "brief_id": brief_id, "clarification_session_id": str(session_id)},
+        stored,
+        upsert=False,
+    )
+    if saved.matched_count != 1:
+        raise DatabaseError("Generated brief approvals could not be saved")
+    return result

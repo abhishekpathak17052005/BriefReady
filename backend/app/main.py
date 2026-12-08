@@ -14,6 +14,9 @@ from app.api.routes.clarification_session_routes import router as clarification_
 from app.api.routes.feasibility_routes import router as feasibility_router
 from app.api.routes.freelancer_routes import router as freelancer_router
 from app.api.routes.health_routes import router as health_router
+from app.api.routes.invitation_routes import router as invitation_router
+from app.api.routes.notification_routes import router as notification_router
+from app.api.routes.profile_routes import router as profile_router
 from app.core.config import get_settings
 from app.database.mongodb import close, connect
 from app.data.knowledge_seed import seed_approved_knowledge
@@ -62,7 +65,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.frontend_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -133,3 +136,6 @@ app.include_router(clarification_sessions_router, prefix=settings.api_v1_prefix)
 app.include_router(feasibility_router, prefix=settings.api_v1_prefix)
 app.include_router(freelancer_router, prefix=settings.api_v1_prefix)
 app.include_router(health_router, prefix=settings.api_v1_prefix)
+app.include_router(invitation_router, prefix=settings.api_v1_prefix)
+app.include_router(notification_router, prefix=settings.api_v1_prefix)
+app.include_router(profile_router, prefix=settings.api_v1_prefix)

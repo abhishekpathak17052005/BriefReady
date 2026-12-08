@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Home from './page'
 import DashboardLayout from './dashboard/layout'
 import Help from './dashboard/help/page'
@@ -13,6 +13,10 @@ import { EASE_OUT } from '@/components/motion/primitives'
 import { useAuth } from '@/components/auth/auth-provider'
 import type { AuthRole } from '@/lib/auth-api'
 import { AccessDeniedPage, ClientProjectsPage, ProjectLookupPage, WorkspaceOverview } from '@/components/app/access-pages'
+import { FreelancerDiscoveryPage } from '@/components/app/freelancer-discovery'
+import { FreelancerAssignmentPage } from '@/components/app/freelancer-assignment-page'
+import { InvitationDetailRoutePage, InvitationsPage } from '@/components/app/invitation-views'
+import { FreelancerAvailabilityPage, MyProfilePage, PublicProfileRoutePage } from '@/components/app/profile-pages'
 import { Link } from '@/components/navigation/link'
 import { roleCanAccessDashboardPath } from '@/lib/auth-navigation'
 
@@ -33,6 +37,11 @@ function DashboardHome() {
     return <WorkspaceOverview role={user.role} />
   }
   return <Navigate to="/sign-in" replace />
+}
+
+function FreelancerAssignmentRoute() {
+  const { sessionId = '' } = useParams()
+  return <FreelancerAssignmentPage sessionId={sessionId} />
 }
 
 export default function AppRouter() {
@@ -84,6 +93,7 @@ export default function AppRouter() {
           <Route index element={<DashboardHome />} />
           <Route element={<RoleGate allowed={['CLIENT']} />}>
             <Route path="projects" element={<ClientProjectsPage />} />
+            <Route path="find-freelancers" element={<FreelancerDiscoveryPage />} />
             <Route path="approved" element={<ClientProjectsPage />} />
             <Route path="briefs" element={<ClientProjectsPage />} />
             <Route path="briefs/:id" element={<Navigate to="/dashboard/projects" replace />} />
@@ -91,15 +101,30 @@ export default function AppRouter() {
             <Route path="new" element={<NewBrief />} />
             <Route path="pending" element={<ClientProjectsPage />} />
           </Route>
+          <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER']} />}>
+            <Route path="profile" element={<MyProfilePage />} />
+          </Route>
           <Route element={<RoleGate allowed={['FREELANCER']} />}>
             <Route path="assigned" element={<ProjectLookupPage role="FREELANCER" />} />
+            <Route path="availability" element={<FreelancerAvailabilityPage />} />
           </Route>
           <Route element={<RoleGate allowed={['ADMIN']} />}>
             <Route path="admin" element={<ProjectLookupPage role="ADMIN" />} />
           </Route>
+          <Route element={<RoleGate allowed={['CLIENT', 'ADMIN']} />}>
+            <Route path="clarification-sessions/:sessionId/assign-freelancers" element={<FreelancerAssignmentRoute />} />
+          </Route>
+          <Route element={<RoleGate allowed={['CLIENT', 'ADMIN']} />}>
+            <Route path="freelancers/:freelancerId" element={<PublicProfileRoutePage targetRole="FREELANCER" />} />
+          </Route>
+          <Route element={<RoleGate allowed={['FREELANCER', 'ADMIN']} />}>
+            <Route path="clients/:clientId" element={<PublicProfileRoutePage targetRole="CLIENT" />} />
+          </Route>
           <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER', 'ADMIN']} />}>
             <Route path="clarification-sessions/:sessionId" element={<ClarificationSession />} />
             <Route path="clarification-sessions/:sessionId/feasibility" element={<ClarificationFeasibility />} />
+            <Route path="invitations" element={<InvitationsPage />} />
+            <Route path="invitations/:invitationId" element={<InvitationDetailRoutePage />} />
             <Route path="settings" element={<Settings />} />
             <Route path="help" element={<Help />} />
           </Route>

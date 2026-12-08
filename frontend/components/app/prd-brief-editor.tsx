@@ -16,13 +16,14 @@ import {
   X,
 } from 'lucide-react'
 import type {
+  BriefApprovalState,
   ClarificationBriefEdits,
   ClarificationGeneratedBrief,
   ClarificationRequirement,
   ClarificationSession,
   FeasibilityReport,
 } from '@/lib/clarification-api'
-import { updateClarificationBrief } from '@/lib/clarification-api'
+import { updateBriefApprovals, updateClarificationBrief } from '@/lib/clarification-api'
 import {
   AI_SUGGESTION_LABEL,
   DEPENDENCY_CATEGORY_LABELS,
@@ -152,7 +153,17 @@ export function PrdBriefEditor({
   const [deliverablesText, setDeliverablesText] = useState((initialBrief.deliverables ?? []).join('\n'))
   const [criteriaText, setCriteriaText] = useState((initialBrief.brief?.acceptance_criteria ?? []).join('\n'))
   const [outOfScopeText, setOutOfScopeText] = useState((initialBrief.out_of_scope ?? []).join('\n'))
+  const [problemStatementText, setProblemStatementText] = useState(initialBrief.problem_statement ?? '')
+  const [objectivesText, setObjectivesText] = useState((initialBrief.objectives ?? []).join('\n'))
+  const [targetUsersText, setTargetUsersText] = useState((initialBrief.target_users ?? []).join('\n'))
+  const [userRolesText, setUserRolesText] = useState((initialBrief.user_roles_and_permissions ?? []).join('\n'))
+  const [featuresText, setFeaturesText] = useState((initialBrief.features_and_modules ?? []).join('\n'))
+  const [nfrText, setNfrText] = useState((initialBrief.non_functional_requirements ?? []).join('\n'))
+  const [techReqText, setTechReqText] = useState((initialBrief.technical_requirements ?? []).join('\n'))
+  const [dependenciesText, setDependenciesText] = useState((initialBrief.dependencies ?? []).join('\n'))
+  const [assumptionsText, setAssumptionsText] = useState((initialBrief.assumptions ?? []).join('\n'))
   const [saving, setSaving] = useState(false)
+  const [approvingSection, setApprovingSection] = useState('')
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
   const [activeNavId, setActiveNavId] = useState<string>(PRD_SECTION_NAV[0].id)
@@ -163,6 +174,15 @@ export function PrdBriefEditor({
     setDeliverablesText((initialBrief.deliverables ?? []).join('\n'))
     setCriteriaText((initialBrief.brief?.acceptance_criteria ?? []).join('\n'))
     setOutOfScopeText((initialBrief.out_of_scope ?? []).join('\n'))
+    setProblemStatementText(initialBrief.problem_statement ?? '')
+    setObjectivesText((initialBrief.objectives ?? []).join('\n'))
+    setTargetUsersText((initialBrief.target_users ?? []).join('\n'))
+    setUserRolesText((initialBrief.user_roles_and_permissions ?? []).join('\n'))
+    setFeaturesText((initialBrief.features_and_modules ?? []).join('\n'))
+    setNfrText((initialBrief.non_functional_requirements ?? []).join('\n'))
+    setTechReqText((initialBrief.technical_requirements ?? []).join('\n'))
+    setDependenciesText((initialBrief.dependencies ?? []).join('\n'))
+    setAssumptionsText((initialBrief.assumptions ?? []).join('\n'))
     setEditing(false)
     setError('')
   }, [initialBrief.updated_at, initialBrief.brief_id])
@@ -174,11 +194,44 @@ export function PrdBriefEditor({
     deliverables: (savedBrief.deliverables ?? []).map((item) => item.trim()).filter(Boolean),
     acceptance_criteria: (savedBrief.brief?.acceptance_criteria ?? []).map((item) => item.trim()).filter(Boolean),
     out_of_scope: (savedBrief.out_of_scope ?? []).map((item) => item.trim()).filter(Boolean),
+    problem_statement: (savedBrief.problem_statement ?? '').trim(),
+    objectives: (savedBrief.objectives ?? []).map((item) => item.trim()).filter(Boolean),
+    target_users: (savedBrief.target_users ?? []).map((item) => item.trim()).filter(Boolean),
+    user_roles_and_permissions: (savedBrief.user_roles_and_permissions ?? []).map((item) => item.trim()).filter(Boolean),
+    features_and_modules: (savedBrief.features_and_modules ?? []).map((item) => item.trim()).filter(Boolean),
+    non_functional_requirements: (savedBrief.non_functional_requirements ?? []).map((item) => item.trim()).filter(Boolean),
+    technical_requirements: (savedBrief.technical_requirements ?? []).map((item) => item.trim()).filter(Boolean),
+    dependencies: (savedBrief.dependencies ?? []).map((item) => item.trim()).filter(Boolean),
+    assumptions: (savedBrief.assumptions ?? []).map((item) => item.trim()).filter(Boolean),
   }), [savedBrief])
 
   const currentEdits = useMemo(
-    () => buildBriefEditsPayload(brief, deliverablesText, criteriaText, outOfScopeText),
-    [brief, deliverablesText, criteriaText, outOfScopeText],
+    () => buildBriefEditsPayload(brief, deliverablesText, criteriaText, outOfScopeText, {
+      problemStatement: problemStatementText,
+      objectivesText,
+      targetUsersText,
+      userRolesText,
+      featuresText,
+      nfrText,
+      techReqText,
+      dependenciesText,
+      assumptionsText,
+    }),
+    [
+      brief,
+      deliverablesText,
+      criteriaText,
+      outOfScopeText,
+      problemStatementText,
+      objectivesText,
+      targetUsersText,
+      userRolesText,
+      featuresText,
+      nfrText,
+      techReqText,
+      dependenciesText,
+      assumptionsText,
+    ],
   )
 
   const hasUnsavedChanges = useMemo(
@@ -245,8 +298,33 @@ export function PrdBriefEditor({
     setDeliverablesText((savedBrief.deliverables ?? []).join('\n'))
     setCriteriaText((savedBrief.brief?.acceptance_criteria ?? []).join('\n'))
     setOutOfScopeText((savedBrief.out_of_scope ?? []).join('\n'))
+    setProblemStatementText(savedBrief.problem_statement ?? '')
+    setObjectivesText((savedBrief.objectives ?? []).join('\n'))
+    setTargetUsersText((savedBrief.target_users ?? []).join('\n'))
+    setUserRolesText((savedBrief.user_roles_and_permissions ?? []).join('\n'))
+    setFeaturesText((savedBrief.features_and_modules ?? []).join('\n'))
+    setNfrText((savedBrief.non_functional_requirements ?? []).join('\n'))
+    setTechReqText((savedBrief.technical_requirements ?? []).join('\n'))
+    setDependenciesText((savedBrief.dependencies ?? []).join('\n'))
+    setAssumptionsText((savedBrief.assumptions ?? []).join('\n'))
     setEditing(false)
     setError('')
+  }
+
+  async function toggleSectionApproval(sectionKey: string, nextState: BriefApprovalState) {
+    if (readOnly || approvingSection || saving) return
+    setApprovingSection(sectionKey)
+    setError('')
+    try {
+      const updated = await updateBriefApprovals(sessionId, { [sectionKey]: nextState })
+      setSavedBrief(updated)
+      setBrief(updated)
+      onSaved(updated)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Section approval could not be updated.')
+    } finally {
+      setApprovingSection('')
+    }
   }
 
   function printBrief() {
@@ -631,15 +709,29 @@ export function PrdBriefEditor({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 p-4">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Problem statement</h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    Not specified as a separate structured field in the generated brief. Refer to Section 02 (Executive summary and original client request).
-                  </p>
+                  {editing ? (
+                    textarea('Problem statement', 'prd-problem-statement-input', problemStatementText, setProblemStatementText, 4)
+                  ) : problemStatementText ? (
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-800">{problemStatementText}</p>
+                  ) : (
+                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                      Not specified as a separate structured field in the generated brief. Refer to Section 02 (Executive summary and original client request).
+                    </p>
+                  )}
                 </div>
                 <div id="prd-objectives" className="scroll-mt-24 rounded-lg border border-slate-200 p-4">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Objectives &amp; expected outcomes</h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    Not specified as separate measurable objectives in the generated brief.
-                  </p>
+                  {editing ? (
+                    textarea('Objectives · one item per line', 'prd-objectives-input', objectivesText, setObjectivesText, 4, true)
+                  ) : model.objectives.length ? (
+                    <div className="mt-2">
+                      <BulletList items={model.objectives} />
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                      Not specified as separate measurable objectives in the generated brief.
+                    </p>
+                  )}
                 </div>
               </div>
             </section>
@@ -647,9 +739,15 @@ export function PrdBriefEditor({
             {/* 04. Target users */}
             <section id="prd-target-users" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="04" title="Target users" />
-              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
-                Not specified as a dedicated user-persona table in the available brief response. Check Section 06 for user roles explicitly mentioned in confirmed requirements.
-              </p>
+              {editing ? (
+                textarea('Target users · one persona or group per line', 'prd-target-users-input', targetUsersText, setTargetUsersText, 3, true)
+              ) : model.targetUsers.length ? (
+                <BulletList items={model.targetUsers} />
+              ) : (
+                <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
+                  Not specified as a dedicated user-persona table in the available brief response. Check Section 06 for user roles explicitly mentioned in confirmed requirements.
+                </p>
+              )}
             </section>
 
             {/* 05. Scope and exclusions */}
@@ -697,31 +795,49 @@ export function PrdBriefEditor({
             {/* 07. Non-functional requirements */}
             <section id="prd-non-functional" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="07" title="Non-functional requirements" />
-              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
-                Not separately classified in the generated brief. No performance targets, uptime SLAs, security standards, or compliance requirements have been inferred.
-              </p>
+              {editing ? (
+                textarea('Non-functional requirements · one item per line', 'prd-nfr-input', nfrText, setNfrText, 3, true)
+              ) : model.nonFunctionalRequirements.length ? (
+                <BulletList items={model.nonFunctionalRequirements} />
+              ) : (
+                <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
+                  Not separately classified in the generated brief. No performance targets, uptime SLAs, security standards, or compliance requirements have been inferred.
+                </p>
+              )}
             </section>
 
             {/* 08. User workflows */}
             <section id="prd-workflows" className="prd-section mb-10 scroll-mt-24">
-              <SectionHeading number="08" title="User workflows" />
-              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                <p className="text-sm font-medium text-slate-700">{PRD_PENDING}</p>
-                <p className="mt-1 text-sm text-slate-500">
-                  No structured user journeys, role permissions matrix, or step-by-step workflow specifications are stored in the brief data.
-                </p>
-              </div>
+              <SectionHeading number="08" title="User workflows & roles" />
+              {editing ? (
+                textarea('User roles & permissions · one entry per line', 'prd-roles-input', userRolesText, setUserRolesText, 3, true)
+              ) : model.userRolesAndPermissions.length ? (
+                <BulletList items={model.userRolesAndPermissions} />
+              ) : (
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4">
+                  <p className="text-sm font-medium text-slate-700">{PRD_PENDING}</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    No structured user journeys, role permissions matrix, or step-by-step workflow specifications are stored in the brief data.
+                  </p>
+                </div>
+              )}
             </section>
 
             {/* 09. Feature specifications */}
             <section id="prd-features" className="prd-section mb-10 scroll-mt-24">
-              <SectionHeading number="09" title="Feature specifications" />
-              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                <p className="text-sm font-medium text-slate-700">{PRD_PENDING}</p>
-                <p className="mt-1 text-sm text-slate-500">
-                  Detailed screen specs, edge cases, and business rules are not separately stored. Refer strictly to the confirmed requirements in Section 06 and deliverables in Section 10.
-                </p>
-              </div>
+              <SectionHeading number="09" title="Feature specifications & modules" />
+              {editing ? (
+                textarea('Features & modules · one module per line', 'prd-features-input', featuresText, setFeaturesText, 4, true)
+              ) : model.featuresAndModules.length ? (
+                <BulletList items={model.featuresAndModules} />
+              ) : (
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4">
+                  <p className="text-sm font-medium text-slate-700">{PRD_PENDING}</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Detailed screen specs, edge cases, and business rules are not separately stored. Refer strictly to the confirmed requirements in Section 06 and deliverables in Section 10.
+                  </p>
+                </div>
+              )}
             </section>
 
             {/* 10. Deliverables */}
@@ -784,30 +900,50 @@ export function PrdBriefEditor({
 
             {/* 12. Technical considerations */}
             <section id="prd-technical" className="prd-section mb-10 scroll-mt-24">
-              <SectionHeading number="12" title="Technical considerations" />
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                    <tr>
-                      <th className="w-56 px-3 py-2 font-semibold">Technical area</th>
-                      <th className="px-3 py-2 font-semibold">Confirmed specification</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {[
-                      ['Platform & stack decisions', 'Not specified in the generated brief.'],
-                      ['External integrations', 'Not specified in the generated brief.'],
-                      ['Security & privacy controls', 'Not specified in the generated brief.'],
-                      ['Hosting & dependencies', 'Not specified in the generated brief.'],
-                    ].map(([area, spec]) => (
-                      <tr key={area}>
-                        <th className="bg-slate-50/70 px-3 py-2.5 font-medium text-slate-700">{area}</th>
-                        <td className="px-3 py-2.5 text-slate-600">{spec}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <SectionHeading number="12" title="Technical specification & assumptions" />
+              {editing ? (
+                <div className="space-y-4">
+                  {textarea('Confirmed technical requirements · one item per line', 'prd-tech-req-input', techReqText, setTechReqText, 3, true)}
+                  {textarea('Dependencies · one dependency per line', 'prd-dependencies-input', dependenciesText, setDependenciesText, 3, true)}
+                  {textarea('Assumptions (kept separate from confirmed scope) · one item per line', 'prd-assumptions-input', assumptionsText, setAssumptionsText, 3, true)}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-lg border border-slate-200 p-4">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Confirmed technical requirements</h3>
+                      <BulletList
+                        items={model.technicalRequirements}
+                        empty="Not specified in the generated brief."
+                      />
+                    </div>
+                    <div className="rounded-lg border border-slate-200 p-4">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Dependencies</h3>
+                      <BulletList
+                        items={model.dependencies}
+                        empty="Not specified in the generated brief."
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-900">
+                        Assumptions · separated from confirmed scope
+                      </h3>
+                      <span className="rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                        Not confirmed requirements
+                      </span>
+                    </div>
+                    <div className="mt-2">
+                      <BulletList
+                        items={model.assumptions}
+                        empty="No implicit assumptions recorded."
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="mt-5 rounded-lg border border-violet-200 bg-violet-50/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1139,6 +1275,96 @@ export function PrdBriefEditor({
                 </table>
               </div>
 
+              <div className="mt-5">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Section approval status
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {(
+                    [
+                      ['overview', 'Project overview'],
+                      ['scope', 'Scope & exclusions'],
+                      ['requirements', 'Requirements'],
+                      ['deliverables', 'Deliverables'],
+                      ['acceptance_criteria', 'Acceptance criteria'],
+                      ['technical_spec', 'Technical specification'],
+                    ] as const
+                  ).map(([sectionKey, label]) => {
+                    const entry = model.sectionApprovals[sectionKey]
+                    const status = entry?.status ?? 'draft'
+                    return (
+                      <div key={sectionKey} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-900">{label}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                              status === 'approved'
+                                ? 'bg-emerald-100 text-emerald-900'
+                                : status === 'needs_revision'
+                                  ? 'bg-amber-100 text-amber-900'
+                                  : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {status.replace('_', ' ')}
+                          </span>
+                        </div>
+                        {entry?.updated_by_name && (
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            By {entry.updated_by_name}
+                            {entry.updated_at ? ` · ${new Date(entry.updated_at).toLocaleDateString()}` : ''}
+                          </p>
+                        )}
+                        {!readOnly && (
+                          <div className="mt-2 flex gap-1.5">
+                            <button
+                              type="button"
+                              disabled={approvingSection === sectionKey || status === 'approved'}
+                              onClick={() => void toggleSectionApproval(sectionKey, 'approved')}
+                              className="rounded border border-emerald-300 bg-white px-2 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-40"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={approvingSection === sectionKey || status === 'needs_revision'}
+                              onClick={() => void toggleSectionApproval(sectionKey, 'needs_revision')}
+                              className="rounded border border-amber-300 bg-white px-2 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-40"
+                            >
+                              Needs revision
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-5">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Change history</h3>
+                {model.changeHistory.length ? (
+                  <ul className="mt-2 divide-y rounded-lg border border-slate-200 bg-white text-xs">
+                    {[...model.changeHistory].reverse().map((entry) => (
+                      <li key={`${entry.revision}-${entry.changed_at}`} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5">
+                        <div>
+                          <p className="font-semibold text-slate-900">
+                            Rev {entry.revision} · {entry.summary}
+                          </p>
+                          <p className="mt-0.5 text-slate-500">
+                            Changed by {entry.actor_name} ({entry.actor_role}) · Sections: {entry.sections_changed.join(', ')}
+                          </p>
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {new Date(entry.changed_at).toLocaleString()}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1 text-sm text-slate-500">No detailed edit history is recorded yet.</p>
+                )}
+              </div>
+
               <div className="mt-4">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Previous brief versions</h3>
                 {versionHistory.length ? (
@@ -1249,14 +1475,18 @@ export function PrdPrintMarkup({
       <section>
         <h2>03 · Problem statement and objectives</h2>
         <ul>
-          <li><strong>Problem statement:</strong> Not specified as a separate structured field in the generated brief.</li>
-          <li><strong>Objectives &amp; expected outcomes:</strong> Not specified as separate measurable objectives.</li>
+          <li><strong>Problem statement:</strong> {model.problemStatement || 'Not specified as a separate structured field in the generated brief.'}</li>
+          <li><strong>Objectives &amp; expected outcomes:</strong> {model.objectives.length ? model.objectives.join(' | ') : 'Not specified as separate measurable objectives.'}</li>
         </ul>
       </section>
 
       <section>
         <h2>04 · Target users</h2>
-        <p>Not specified as a separate user-persona table in the available brief data.</p>
+        {model.targetUsers.length ? (
+          <ul>{model.targetUsers.map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}</ul>
+        ) : (
+          <p>Not specified as a separate user-persona table in the available brief data.</p>
+        )}
       </section>
 
       <section>
@@ -1326,17 +1556,29 @@ export function PrdPrintMarkup({
 
       <section>
         <h2>07 · Non-functional requirements</h2>
-        <p>Not separately classified in the generated brief. No performance or security targets are inferred.</p>
+        {model.nonFunctionalRequirements.length ? (
+          <ul>{model.nonFunctionalRequirements.map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}</ul>
+        ) : (
+          <p>Not separately classified in the generated brief. No performance or security targets are inferred.</p>
+        )}
       </section>
 
       <section>
         <h2>08 · User workflows</h2>
-        <p>{PRD_PENDING} Structured user journeys and workflow diagrams are not stored in the brief data.</p>
+        {model.userRolesAndPermissions.length ? (
+          <ul>{model.userRolesAndPermissions.map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}</ul>
+        ) : (
+          <p>{PRD_PENDING} Structured user journeys and workflow diagrams are not stored in the brief data.</p>
+        )}
       </section>
 
       <section>
         <h2>09 · Feature specifications</h2>
-        <p>{PRD_PENDING} Detailed feature behavior is not stored separately. Refer strictly to Sections 06 and 10.</p>
+        {model.featuresAndModules.length ? (
+          <ul>{model.featuresAndModules.map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}</ul>
+        ) : (
+          <p>{PRD_PENDING} Detailed feature behavior is not stored separately. Refer strictly to Sections 06 and 10.</p>
+        )}
       </section>
 
       <section>
@@ -1383,7 +1625,19 @@ export function PrdPrintMarkup({
 
       <section>
         <h2>12 · Technical considerations</h2>
-        <p>Confirmed platform decisions, integrations, security controls, and dependencies are not specified in the generated brief.</p>
+        <p>
+          <strong>Technical requirements:</strong>{' '}
+          {model.technicalRequirements.length ? model.technicalRequirements.join(' | ') : 'Not specified in the generated brief.'}
+        </p>
+        <p>
+          <strong>Dependencies:</strong>{' '}
+          {model.dependencies.length ? model.dependencies.join(' | ') : 'Not specified in the generated brief.'}
+        </p>
+        {model.assumptions.length > 0 && (
+          <p>
+            <strong>Assumptions (not confirmed scope):</strong> {model.assumptions.join(' | ')}
+          </p>
+        )}
         <h3>AI technical recommendations · advisory only</h3>
         <div className="brief-print-advisory">
           <ul>

@@ -19,16 +19,28 @@ class CreateClarificationSessionRequest(BaseModel):
 class SubmitClarificationAnswerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answer: Annotated[str, StringConstraints(max_length=4000)] | None = None
+    selected_options: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]] | None = Field(
+        default=None, max_length=12
+    )
     skipped: bool = False
 
     @model_validator(mode="after")
     def validate_answer_or_skip(self):
         if self.skipped:
-            if self.answer is not None:
+            if self.answer is not None or self.selected_options:
                 raise ValueError("A skipped question cannot also have an answer")
-        elif self.answer is None or not self.answer.strip():
+            return self
+        if self.selected_options:
+            cleaned = list(dict.fromkeys(opt.strip() for opt in self.selected_options if opt.strip()))
+            self.selected_options = cleaned or None
+            if (self.answer is None or not self.answer.strip()) and cleaned:
+                self.answer = ", ".join(cleaned)
+        if self.answer is None or not self.answer.strip():
             raise ValueError("An answer must contain non-whitespace text")
         return self
+
+
+SpecStringList = list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]]
 
 
 class UpdateClarificationBriefRequest(BaseModel):
@@ -39,6 +51,15 @@ class UpdateClarificationBriefRequest(BaseModel):
     deliverables: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]] = Field(max_length=30)
     acceptance_criteria: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]] = Field(max_length=40)
     out_of_scope: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]] = Field(max_length=30)
+    problem_statement: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+    objectives: SpecStringList | None = Field(default=None, max_length=20)
+    target_users: SpecStringList | None = Field(default=None, max_length=20)
+    user_roles_and_permissions: SpecStringList | None = Field(default=None, max_length=20)
+    features_and_modules: SpecStringList | None = Field(default=None, max_length=30)
+    non_functional_requirements: SpecStringList | None = Field(default=None, max_length=20)
+    technical_requirements: SpecStringList | None = Field(default=None, max_length=20)
+    dependencies: SpecStringList | None = Field(default=None, max_length=20)
+    assumptions: SpecStringList | None = Field(default=None, max_length=20)
 
 
 class ExplainClarificationRequest(BaseModel):
@@ -113,8 +134,10 @@ class SessionQuestion(BaseModel):
     question: str
     why_needed: str
     suggested_options: list[str] = Field(min_length=1, max_length=9)
+    allow_multiple: bool = False
     required: bool
     answer: str | None = None
+    selected_options: list[str] = Field(default_factory=list)
     skipped: bool = False
     parent_question_id: str | None = None
     active: bool = True
@@ -198,6 +221,39 @@ class ProjectListResponse(BaseModel):
     total: int
     offset: int
     limit: int
+
+
+class RequirementsContractScope(BaseModel):
+    brief_id: str | None = None
+    brief_version: int | None = None
+    draft_status: str | None = None
+    title: str | None = None
+    overview: str | None = None
+    scope: str | None = None
+    deliverables: list[str] = Field(default_factory=list)
+    out_of_scope: list[str] = Field(default_factory=list)
+    acceptance_criteria: list[str] = Field(default_factory=list)
+    non_functional_requirements: list[str] = Field(default_factory=list)
+    technical_requirements: list[str] = Field(default_factory=list)
+    dependencies: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+
+
+class RequirementsOutputContract(BaseModel):
+    """Stable versioned requirements contract consumed by Agent 2 (feasibility, pricing, milestones)."""
+
+    contract_version: str = "1.0"
+    session_id: str
+    original_request: str
+    session_status: SessionStatus
+    session_revision: int = 0
+    confirmed_requirements: list[SessionRequirement] = Field(default_factory=list)
+    unclear_requirements: list[SessionRequirement] = Field(default_factory=list)
+    missing_requirements: list[SessionRequirement] = Field(default_factory=list)
+    client_approved_decisions: list[SessionRequirement] = Field(default_factory=list)
+    explicit_constraints: list[SessionRequirement] = Field(default_factory=list)
+    unresolved_questions: list[SessionQuestion] = Field(default_factory=list)
+    project_scope_and_deliverables: RequirementsContractScope = Field(default_factory=RequirementsContractScope)
 
 
 def _expected_progress(questions: list[SessionQuestion]) -> dict[str, Any]:

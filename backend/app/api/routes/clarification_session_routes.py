@@ -9,20 +9,26 @@ from app.schemas.clarification_session_schema import (
     CreateClarificationSessionRequest,
     ExplainClarificationRequest,
     PlainLanguageExplanation,
+    RequirementsOutputContract,
     SubmitClarificationAnswerRequest,
     UpdateClarificationBriefRequest,
     ProjectListResponse,
 )
-from app.schemas.clarification_brief_schema import ClarificationBriefResponse
+from app.schemas.clarification_brief_schema import (
+    ClarificationBriefResponse,
+    UpdateBriefSectionApprovalsRequest,
+)
 from app.services.clarification_brief_service import (
     generate_brief_from_clarification_session,
     get_generated_clarification_brief,
+    update_clarification_brief_approvals,
     update_generated_clarification_brief,
 )
 from app.services.clarification_session_service import (
     SessionConflictError,
     create_clarification_session,
     get_clarification_session,
+    get_requirements_output_contract,
     submit_clarification_answer,
     list_clarification_sessions,
 )
@@ -125,11 +131,16 @@ async def retrieve_session_brief(
 @router.post("/{session_id}/generate-brief", response_model=ClarificationBriefResponse)
 async def generate_session_brief(
     session_id: UUID,
+    allow_unresolved: bool = Query(default=False),
     actor: AuthUser = Depends(require_project_owner_or_admin),
     _: None = Depends(require_csrf),
 ) -> ClarificationBriefResponse:
     try:
-        return await generate_brief_from_clarification_session(session_id, actor)
+        return await generate_brief_from_clarification_session(
+            session_id,
+            actor,
+            allow_unresolved=allow_unresolved,
+        )
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI clarification service is unavailable") from exc
     except SessionConflictError as exc:
@@ -144,6 +155,24 @@ async def update_session_brief(
     _: None = Depends(require_csrf),
 ) -> ClarificationBriefResponse:
     return await update_generated_clarification_brief(session_id, request, actor)
+
+
+@router.patch("/{session_id}/brief/approvals", response_model=ClarificationBriefResponse)
+async def update_session_brief_approvals(
+    session_id: UUID,
+    request: UpdateBriefSectionApprovalsRequest,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
+) -> ClarificationBriefResponse:
+    return await update_clarification_brief_approvals(session_id, request, actor)
+
+
+@router.get("/{session_id}/requirements-contract", response_model=RequirementsOutputContract)
+async def retrieve_requirements_contract(
+    session_id: UUID,
+    actor: AuthUser = Depends(require_project_read_access),
+) -> RequirementsOutputContract:
+    return await get_requirements_output_contract(session_id, actor)
 
 
 @router.put("/{session_id}/assignments", response_model=MessageResponse)

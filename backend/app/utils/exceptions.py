@@ -44,6 +44,11 @@ class NotFoundError(BriefReadyException):
     code = "NOT_FOUND"
 
 
+class ConflictError(BriefReadyException):
+    status_code = status.HTTP_409_CONFLICT
+    code = "CONFLICT"
+
+
 class AIProcessingError(BriefReadyException):
     """Raised when Abhishek's AI module fails or returns an invalid response."""
 

@@ -2,10 +2,15 @@ export type AuthRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
 export interface AuthUser { id: string; full_name: string; email: string; role: AuthRole; status: 'ACTIVE' }
 export interface AuthResult { user: AuthUser }
 const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
-const API_BASE = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8001')
+const API_BASE = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 let csrfToken: string | null = null
 let csrfFetchedAt = 0
 let csrfInFlight: Promise<string | null> | null = null
+
+// User cache to avoid repeated /auth/me calls
+let cachedUser: AuthUser | null | undefined = undefined
+let userCacheFetchedAt = 0
+const USER_CACHE_TTL = 30000 // 30 seconds
 
 function readCsrfCookie(): string | null {
   if (typeof document === 'undefined' || typeof document.cookie !== 'string') return null
@@ -54,6 +59,10 @@ export function clearCachedCsrfToken(): void {
   csrfToken = null
   csrfFetchedAt = 0
 }
+export function clearUserCache(): void {
+  cachedUser = undefined
+  userCacheFetchedAt = 0
+}
 export async function csrfHeaders(): Promise<Record<string, string>> {
   return { 'X-CSRF-Token': (await csrf(false)) ?? '' }
 }
@@ -85,17 +94,37 @@ export async function register(input: { full_name: string; email: string; passwo
   const result = await mutate('register', input)
   csrfToken = null
   csrfFetchedAt = 0
+  clearUserCache()
   return result
 }
 export async function login(input: { email: string; password: string }): Promise<AuthResult> {
   const result = await mutate('login', input)
   csrfToken = null
   csrfFetchedAt = 0
+  clearUserCache()
   return result
 }
-export async function logout(): Promise<void> { await mutate('logout'); csrfToken = null; csrfFetchedAt = 0 }
+export async function logout(): Promise<void> { 
+  await mutate('logout')
+  csrfToken = null
+  csrfFetchedAt = 0
+  clearUserCache()
+}
 export async function currentUser(): Promise<AuthUser | null> {
+  // Check cache first
+  const now = Date.now()
+  if (cachedUser !== undefined && now - userCacheFetchedAt < USER_CACHE_TTL) {
+    return cachedUser
+  }
+  
   const response = await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: 'include' })
-  if (response.status === 401) return null
-  return (await decode(response)).user as AuthUser
+  if (response.status === 401) {
+    cachedUser = null
+    userCacheFetchedAt = now
+    return null
+  }
+  const user = (await decode(response)).user as AuthUser
+  cachedUser = user
+  userCacheFetchedAt = now
+  return user
 }

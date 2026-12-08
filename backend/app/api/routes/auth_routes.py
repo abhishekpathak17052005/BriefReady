@@ -29,6 +29,7 @@ from app.security.rate_limit import (
     enforce_register_rate_limit,
     record_failed_login,
 )
+from app.services.profile_service import ensure_default_freelancer_profile
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 SESSION_COOKIE = "briefready_session"
@@ -136,6 +137,8 @@ def register(payload: RegisterRequest, request: Request, response: Response) -> 
         users.insert_one(document)
     except DuplicateKeyError as exc:
         raise HTTPException(status_code=409, detail="An account with this email already exists") from exc
+    if payload.account_type == "FREELANCER":
+        ensure_default_freelancer_profile(document["_id"])
     session_token = _new_session(document, response)
     _issue_csrf_cookie(response, session_token=session_token)
     return AuthUserResponse(user=_public_user(document))

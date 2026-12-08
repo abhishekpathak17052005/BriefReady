@@ -18,18 +18,40 @@ from app.integrations.feasibility_validator import (
     extract_measurable_constraints,
     validate_feasibility_report,
 )
-from app.schemas.clarification_session_schema import ClarificationSessionResponse
+from app.schemas.clarification_session_schema import (
+    ClarificationSessionResponse,
+    RequirementsContractScope,
+    RequirementsOutputContract,
+)
 from app.schemas.auth_schema import AuthUser
 from app.security.resource_access import project_session_query
-from app.schemas.feasibility_schema import FeasibilityReportResponse, FeasibilityRequest
+from app.schemas.feasibility_schema import (
+    FeasibilityApprovalUpdateRequest,
+    FeasibilityReportResponse,
+    FeasibilityRequest,
+    PlanApprovalRecord,
+    RecommendationDecisionRecord,
+)
 from app.services.clarification_session_service import (
     SessionConflictError,
+    get_requirements_output_contract,
     session_response_from_document,
 )
 from app.services.knowledge_retrieval_service import retrieve_knowledge
+from app.services.project_intelligence_service import (
+    build_cost_estimate,
+    build_timeline_plan,
+    map_intelligence_status,
+    resolve_estimation_rates,
+    suppress_unverified_legacy_prices,
+)
 from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError
 
 logger = logging.getLogger("briefready")
+
+
+class FeasibilityForbiddenError(Exception):
+    """Raised when the authenticated actor lacks permission for a feasibility action."""
 
 STALE_REPORT_REASON = (
     "Clarification session answers or brief scope changed since this feasibility report was generated."
@@ -101,6 +123,8 @@ def _load_linked_brief(brief_id: str | None, session_id: str) -> dict[str, Any] 
     brief_body = clean.get("brief") if isinstance(clean.get("brief"), dict) else {}
     return {
         "brief_id": clean.get("brief_id"),
+        "brief_version": clean.get("brief_version"),
+        "draft_status": clean.get("draft_status"),
         "title": brief_body.get("title"),
         "overview": brief_body.get("overview"),
         "scope": brief_body.get("scope"),
@@ -205,8 +229,16 @@ def _build_contexts(
         "requirements": active_requirements,
         "questions": active_questions,
     }
-    if linked_brief is not None:
-        validation_context["brief"] = linked_brief
+    # A generated brief is a draft until the client has approved every section.
+    # Keep draft text available in Agent 1's contract, but don't let it become
+    # feasibility evidence or project scope before client approval.
+    approved_brief = (
+        linked_brief
+        if linked_brief is not None and linked_brief.get("draft_status") == "approved"
+        else None
+    )
+    if approved_brief is not None:
+        validation_context["brief"] = approved_brief
 
     ai_context = deepcopy(validation_context)
     ai_context["constraint_facts"] = constraints.model_dump()
@@ -215,7 +247,7 @@ def _build_contexts(
         "original_request": session.original_request,
         "requirements": active_requirements,
         "questions": active_questions,
-        "brief": linked_brief,
+        "brief": approved_brief,
         "stated_budget": stated_budget.strip() if isinstance(stated_budget, str) and stated_budget.strip() else None,
         "stated_deadline": (
             stated_deadline.strip() if isinstance(stated_deadline, str) and stated_deadline.strip() else None
@@ -244,6 +276,17 @@ def _list_session_reports(collection, session_id: str) -> list[dict[str, Any]]:
     return cleaned
 
 
+def _report_pricing_matches_request(
+    report: dict[str, Any], request: FeasibilityRequest
+) -> bool:
+    """Compare a cached report's explicit rate card without folding pricing into scope staleness."""
+    estimate = report.get("cost_estimate")
+    saved_card = estimate.get("rate_card_used") if isinstance(estimate, dict) else None
+    requested_card, _ = resolve_estimation_rates(request, "medium")
+    requested_dump = requested_card.model_dump() if requested_card is not None else None
+    return saved_card == requested_dump
+
+
 def _staleness_status(
     report: dict[str, Any],
     session: ClarificationSessionResponse,
@@ -258,13 +301,69 @@ def _staleness_status(
     return False, None
 
 
+async def _resolve_requirements_contract(
+    session_id: UUID,
+    actor: AuthUser,
+    session: ClarificationSessionResponse,
+    linked_brief: dict[str, Any] | None,
+) -> RequirementsOutputContract:
+    """Consume Agent 1's RequirementsOutputContract service, falling back only in isolated tests."""
+    try:
+        return await get_requirements_output_contract(session_id, actor)
+    except (DatabaseError, NotFoundError):
+        active_reqs = [item for item in session.requirements if item.active]
+        confirmed = [item for item in active_reqs if item.status == "confirmed"]
+        unclear = [item for item in active_reqs if item.status == "unclear"]
+        missing = [item for item in active_reqs if item.status == "missing"]
+        client_approved = [item for item in confirmed if item.information_source == "client_answer"]
+        explicit_constraints = [
+            item
+            for item in confirmed
+            if item.information_source == "client_answer"
+            or (item.information_source == "original_request" and (item.evidence or {}).get("verified", False))
+        ]
+        unresolved_questions = [
+            q for q in session.questions if q.active and q.answer is None
+        ]
+        scope_data = RequirementsContractScope()
+        if linked_brief:
+            scope_data = RequirementsContractScope(
+                brief_id=linked_brief.get("brief_id"),
+            brief_version=linked_brief.get("brief_version"),
+            draft_status=linked_brief.get("draft_status"),
+                title=linked_brief.get("title"),
+                overview=linked_brief.get("overview"),
+                scope=linked_brief.get("scope"),
+                deliverables=list(linked_brief.get("deliverables") or []),
+                out_of_scope=list(linked_brief.get("out_of_scope") or []),
+                acceptance_criteria=list(linked_brief.get("acceptance_criteria") or []),
+                non_functional_requirements=list(linked_brief.get("non_functional_requirements") or []),
+                technical_requirements=list(linked_brief.get("technical_requirements") or []),
+                dependencies=list(linked_brief.get("dependencies") or []),
+                assumptions=list(linked_brief.get("assumptions") or []),
+            )
+        return RequirementsOutputContract(
+            session_id=session.session_id,
+            original_request=session.original_request,
+            session_status=session.status,
+            session_revision=session.revision,
+            confirmed_requirements=confirmed,
+            unclear_requirements=unclear,
+            missing_requirements=missing,
+            client_approved_decisions=client_approved,
+            explicit_constraints=explicit_constraints,
+            unresolved_questions=unresolved_questions,
+            project_scope_and_deliverables=scope_data,
+        )
+
+
 async def assess_clarification_session_feasibility(
     session_id: UUID,
     request: FeasibilityRequest | None = None,
     *,
     actor: AuthUser,
 ) -> FeasibilityReportResponse:
-    """Assess feasibility for a clarification session, validate deterministically, and persist."""
+    """Assess feasibility and Project Intelligence for a clarification session and persist."""
     req = request or FeasibilityRequest()
     sessions = clarification_sessions_collection()
     reports = feasibility_reports_collection()
@@ -272,6 +371,7 @@ async def assess_clarification_session_feasibility(
         raise DatabaseError("Feasibility assessment requires an active MongoDB connection")
     _, session = _load_session(sessions, session_id, actor, access="owner")
     linked_brief = _load_linked_brief(session.generated_brief_id, session.session_id)
+    contract = await _resolve_requirements_contract(session_id, actor, session, linked_brief)
     retrieval_status, reference_knowledge, reference_fingerprint = (
         _retrieve_reference_knowledge(_feasibility_retrieval_query(session))
     )
@@ -286,11 +386,17 @@ async def assess_clarification_session_feasibility(
         knowledge_retrieval_status=retrieval_status,
         reference_fingerprint=reference_fingerprint,
     )
-
     validation_context["knowledge_retrieval_status"] = retrieval_status
     validation_context["reference_knowledge"] = reference_knowledge
     if reference_knowledge:
         ai_context["reference_knowledge"] = reference_knowledge
+    ai_context["requirements_contract_summary"] = {
+        "contract_version": contract.contract_version,
+        "confirmed_count": len(contract.confirmed_requirements),
+        "unclear_count": len(contract.unclear_requirements),
+        "missing_count": len(contract.missing_requirements),
+        "unresolved_question_count": len(contract.unresolved_questions),
+    }
 
     existing_reports = _list_session_reports(reports, session.session_id)
     latest = existing_reports[0] if existing_reports else None
@@ -301,6 +407,7 @@ async def assess_clarification_session_feasibility(
         and latest.get("session_revision") == session.revision
         and latest.get("context_hash") == context_hash
         and latest.get("generated_brief_id") == session.generated_brief_id
+        and _report_pricing_matches_request(latest, req)
     ):
         try:
             return FeasibilityReportResponse.model_validate(
@@ -336,6 +443,22 @@ async def assess_clarification_session_feasibility(
             "Clarification session changed while feasibility was being assessed; retry"
         )
 
+    project_status, estimates_provisional, items_to_clarify = map_intelligence_status(
+        validated, contract
+    )
+    cost_estimate = build_cost_estimate(
+        contract,
+        validated,
+        req,
+        provisional=estimates_provisional,
+    )
+    timeline_plan = build_timeline_plan(
+        contract,
+        validated,
+        cost_estimate,
+        provisional=estimates_provisional,
+    )
+
     next_version = (int(latest.get("report_version", 0)) + 1) if latest is not None else 1
     compact_session = session.session_id.replace("-", "").upper()
     report_id = f"FEAS-{compact_session}-V{next_version:03d}"
@@ -357,6 +480,15 @@ async def assess_clarification_session_feasibility(
             "stale_reason": None,
             "created_at": now,
             "updated_at": now,
+            "project_status": project_status,
+            "estimates_provisional": estimates_provisional,
+            "items_to_clarify": items_to_clarify,
+            "requirements_contract_version": contract.contract_version,
+            "cost_estimate": cost_estimate.model_dump(),
+            "timeline_plan": timeline_plan.model_dump(),
+            "recommendation_decisions": {},
+            "plan_approval": PlanApprovalRecord().model_dump(),
+            "is_approved": False,
         }
     )
 
@@ -374,6 +506,18 @@ async def assess_clarification_session_feasibility(
         raise DatabaseError("Feasibility report could not be saved") from exc
 
     return report
+
+
+def _hydrated_report_model(
+    report_doc: dict[str, Any],
+    *,
+    is_stale: bool,
+    stale_reason: str | None,
+) -> FeasibilityReportResponse:
+    cleaned = suppress_unverified_legacy_prices(report_doc)
+    return FeasibilityReportResponse.model_validate(
+        {**cleaned, "is_stale": is_stale, "stale_reason": stale_reason}
+    )
 
 
 async def get_clarification_session_feasibility(
@@ -406,8 +550,176 @@ async def get_clarification_session_feasibility(
     is_stale, stale_reason = _staleness_status(latest, session, current_hash)
 
     try:
-        return FeasibilityReportResponse.model_validate(
-            {**latest, "is_stale": is_stale, "stale_reason": stale_reason}
-        )
+        return _hydrated_report_model(latest, is_stale=is_stale, stale_reason=stale_reason)
     except Exception as exc:
         raise DatabaseError("Saved feasibility report is invalid") from exc
+
+
+async def list_clarification_session_feasibility_history(
+    session_id: UUID,
+    actor: AuthUser,
+) -> list[FeasibilityReportResponse]:
+    """List all persisted feasibility & Project Intelligence versions for a session."""
+    sessions = clarification_sessions_collection()
+    reports = feasibility_reports_collection()
+    if sessions is None or reports is None:
+        raise DatabaseError("Feasibility reports require an active MongoDB connection")
+
+    _, session = _load_session(sessions, session_id, actor, access="read")
+    existing_reports = _list_session_reports(reports, session.session_id)
+    if not existing_reports:
+        return []
+
+    linked_brief = _load_linked_brief(session.generated_brief_id, session.session_id)
+    retrieval_status, _, reference_fingerprint = _retrieve_reference_knowledge(
+        _feasibility_retrieval_query(session)
+    )
+    results: list[FeasibilityReportResponse] = []
+    for item in existing_reports:
+        _, _, current_hash = _build_contexts(
+            session,
+            linked_brief,
+            stated_budget=item.get("stated_budget_override"),
+            stated_deadline=item.get("stated_deadline_override"),
+            knowledge_retrieval_status=retrieval_status,
+            reference_fingerprint=reference_fingerprint,
+        )
+        is_stale, stale_reason = _staleness_status(item, session, current_hash)
+        try:
+            results.append(
+                _hydrated_report_model(item, is_stale=is_stale, stale_reason=stale_reason)
+            )
+        except Exception:
+            continue
+    return results
+
+
+async def update_clarification_session_feasibility_approvals(
+    session_id: UUID,
+    request: FeasibilityApprovalUpdateRequest,
+    *,
+    actor: AuthUser,
+) -> FeasibilityReportResponse:
+    """Record recommendation decisions and explicit client/freelancer plan approvals."""
+    sessions = clarification_sessions_collection()
+    reports = feasibility_reports_collection()
+    if sessions is None or reports is None:
+        raise DatabaseError("Feasibility approvals require an active MongoDB connection")
+
+    raw_session, session = _load_session(sessions, session_id, actor, access="read")
+    existing_reports = _list_session_reports(reports, session.session_id)
+    if not existing_reports:
+        raise NotFoundError("No feasibility report exists for this clarification session")
+
+    target_doc = existing_reports[0]
+    if request.report_id:
+        matched = next(
+            (doc for doc in existing_reports if doc.get("report_id") == request.report_id),
+            None,
+        )
+        if matched is None:
+            raise NotFoundError("Specified feasibility report version was not found")
+        target_doc = matched
+
+    linked_brief = _load_linked_brief(session.generated_brief_id, session.session_id)
+    retrieval_status, _, reference_fingerprint = _retrieve_reference_knowledge(
+        _feasibility_retrieval_query(session)
+    )
+    _, _, current_hash = _build_contexts(
+        session,
+        linked_brief,
+        stated_budget=target_doc.get("stated_budget_override"),
+        stated_deadline=target_doc.get("stated_deadline_override"),
+        knowledge_retrieval_status=retrieval_status,
+        reference_fingerprint=reference_fingerprint,
+    )
+    report_is_stale, stale_reason = _staleness_status(target_doc, session, current_hash)
+    if request.approve_plan is True and report_is_stale:
+        raise SessionConflictError(
+            "Feasibility report is stale; reassess it before approving the plan."
+        )
+
+    is_client_owner = (
+        actor.role == "CLIENT"
+        and str(raw_session.get("owner_id") or "") == actor.id
+    )
+    is_owner_or_admin = actor.role == "ADMIN" or is_client_owner
+    is_assigned_freelancer = (
+        actor.role == "FREELANCER"
+        and actor.id in list(raw_session.get("assigned_freelancer_ids") or [])
+    )
+
+    if request.recommendation_decisions is not None and not is_owner_or_admin:
+        raise FeasibilityForbiddenError(
+            "Only the project owner or an admin can record recommendation decisions"
+        )
+    if request.approve_plan is not None and not (is_client_owner or is_assigned_freelancer):
+        raise FeasibilityForbiddenError(
+            "Only the project owner or an assigned freelancer can approve this plan"
+        )
+
+    valid_rec_ids = {
+        str(rec.get("id"))
+        for rec in list(target_doc.get("recommendations") or [])
+        if isinstance(rec, dict) and rec.get("id")
+    }
+    now = datetime.now(timezone.utc)
+    updated_decisions = dict(target_doc.get("recommendation_decisions") or {})
+    if request.recommendation_decisions is not None:
+        notes_map = request.recommendation_notes or {}
+        for rec_id, decision in request.recommendation_decisions.items():
+            if rec_id not in valid_rec_ids:
+                raise InvalidInputError(f"Unknown recommendation id: {rec_id}")
+            updated_decisions[rec_id] = RecommendationDecisionRecord(
+                recommendation_id=rec_id,
+                decision=decision,
+                decided_by_user_id=actor.id,
+                decided_at=now,
+                note=notes_map.get(rec_id),
+            ).model_dump()
+
+    plan_approval = PlanApprovalRecord.model_validate(target_doc.get("plan_approval") or {})
+    if request.approve_plan is not None:
+        if actor.role == "FREELANCER":
+            plan_approval.freelancer_approved = bool(request.approve_plan)
+            plan_approval.freelancer_approved_by = actor.id if request.approve_plan else None
+            plan_approval.freelancer_approved_at = now if request.approve_plan else None
+        elif actor.role == "CLIENT":
+            plan_approval.client_approved = bool(request.approve_plan)
+            plan_approval.client_approved_by = actor.id if request.approve_plan else None
+            plan_approval.client_approved_at = now if request.approve_plan else None
+
+        if request.approval_notes is not None:
+            plan_approval.notes = request.approval_notes
+
+        if plan_approval.client_approved and plan_approval.freelancer_approved:
+            plan_approval.status = "mutually_approved"
+        elif plan_approval.client_approved:
+            plan_approval.status = "client_approved"
+        elif plan_approval.freelancer_approved:
+            plan_approval.status = "freelancer_approved"
+        else:
+            plan_approval.status = "draft"
+
+    is_approved = plan_approval.client_approved or plan_approval.freelancer_approved
+    next_doc = {
+        **target_doc,
+        "recommendation_decisions": updated_decisions,
+        "plan_approval": plan_approval.model_dump(),
+        "is_approved": is_approved,
+        "is_stale": report_is_stale,
+        "stale_reason": stale_reason,
+        "updated_at": now,
+    }
+    next_doc = suppress_unverified_legacy_prices(next_doc)
+    validated_response = FeasibilityReportResponse.model_validate(next_doc)
+    version = int(validated_response.report_version)
+    storage_id = f"feasibility-session:{session.session_id}:v{version:03d}"
+    persisted_doc = validated_response.model_dump()
+    persisted_doc["_id"] = storage_id
+    try:
+        reports.replace_one({"_id": storage_id}, persisted_doc, upsert=False)
+    except Exception as exc:
+        raise DatabaseError("Feasibility approval state could not be saved") from exc
+
+    return validated_response

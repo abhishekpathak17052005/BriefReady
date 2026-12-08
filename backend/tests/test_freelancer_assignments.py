@@ -237,6 +237,7 @@ def test_users_freelancers_endpoint_lists_only_active_freelancers_with_search_an
         },
     ])
     monkeypatch.setattr("app.services.freelancer_directory_service.users_collection", lambda: users)
+    monkeypatch.setattr("app.services.freelancer_directory_service.freelancer_profiles_collection", lambda: None)
 
     unauth_scope, unauth = _make_client()
     with unauth_scope:

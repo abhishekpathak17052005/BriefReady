@@ -9,12 +9,14 @@ import {
   generateClarificationBrief,
   getClarificationBrief,
   getClarificationSession,
+  getSessionClientProfile,
   getSessionFeasibility,
   rememberClarificationSession,
   submitClarificationAnswer,
   type ClarificationGeneratedBrief,
   type ClarificationQuestion,
   type ClarificationSession,
+  type ClientProfile,
   type FeasibilityReport,
   type PlainLanguageExplanation,
   type RequirementStatus,
@@ -25,6 +27,7 @@ import { cn } from '@/lib/utils'
 import { safeFeasibilityErrorMessage } from '@/lib/feasibility'
 import { FeasibilityDashboard } from '@/components/app/feasibility-dashboard'
 import { FreelancerAssignmentPanel } from '@/components/app/freelancer-assignment-panel'
+import { ProjectInvitationsPanel } from '@/components/app/invitation-views'
 import { PrdBriefEditor } from '@/components/app/prd-brief-editor'
 import { useAuth } from '@/components/auth/auth-provider'
 
@@ -164,11 +167,27 @@ function ExplainButton({
 
 function RequirementReview({ session }: { session: ClarificationSession }) {
   const activeRequirements = session.requirements.filter((item) => item.active)
+  const confirmedCount = activeRequirements.filter((item) => item.status === 'confirmed').length
+  const unclearCount = activeRequirements.filter((item) => item.status === 'unclear').length
+  const missingCount = activeRequirements.filter((item) => item.status === 'missing').length
   return (
     <section aria-labelledby="requirements-heading" className="glass-panel flex flex-col gap-4 rounded-2xl border p-4 md:p-5">
-      <div>
-        <h2 id="requirements-heading" className="text-lg font-semibold">Refined requirements</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Client answers are shown separately from quotes in the original request.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="requirements-heading" className="text-lg font-semibold">Refined requirements</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Client answers are shown separately from quotes in the original request.</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-xs" aria-label="Requirement classification summary">
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
+            Confirmed {confirmedCount}
+          </span>
+          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-semibold text-amber-900">
+            Unclear {unclearCount}
+          </span>
+          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-700">
+            Missing {missingCount}
+          </span>
+        </div>
       </div>
       {STATUS_GROUPS.map((group) => {
         const items = activeRequirements.filter((item) => item.status === group.status)
@@ -227,6 +246,7 @@ export function ClarificationSessionPage() {
   const [session, setSession] = useState<ClarificationSession | null>(null)
   const [selectedQuestionId, setSelectedQuestionId] = useState('')
   const [selectedOption, setSelectedOption] = useState('')
+  const [selectedOptions, setSelectedOptions] = useState<string[]>([])
   const [customAnswer, setCustomAnswer] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -237,6 +257,7 @@ export function ClarificationSessionPage() {
   const [feasibilityReport, setFeasibilityReport] = useState<FeasibilityReport | null>(null)
   const [feasibilityLoading, setFeasibilityLoading] = useState(false)
   const [feasibilityError, setFeasibilityError] = useState('')
+  const [clientProfile, setClientProfile] = useState<ClientProfile | null>(null)
   const briefSectionRef = useRef<HTMLDivElement | null>(null)
 
   async function refreshFeasibility(targetSessionId: string) {
@@ -263,6 +284,7 @@ export function ClarificationSessionPage() {
     setSession(null)
     setGeneratedBrief(null)
     setFeasibilityReport(null)
+    setClientProfile(null)
     setSelectedQuestionId('')
     getClarificationSession(sessionId)
       .then(async (result) => {
@@ -271,9 +293,12 @@ export function ClarificationSessionPage() {
         rememberClarificationSession(result)
         setSelectedQuestionId(result.current_question?.id ?? result.questions.find((item) => item.active)?.id ?? '')
         setFeasibilityLoading(true)
-        const [briefResult, feasibilityResult] = await Promise.allSettled([
+        const [briefResult, feasibilityResult, clientResult] = await Promise.allSettled([
           result.generated_brief_id ? getClarificationBrief(result.session_id) : Promise.resolve(null),
           getSessionFeasibility(result.session_id),
+          canAnswerClarifications
+            ? Promise.resolve(null)
+            : getSessionClientProfile(result.session_id).catch(() => null),
         ])
         if (!active) return
         if (briefResult.status === 'fulfilled' && briefResult.value) {
@@ -287,6 +312,9 @@ export function ClarificationSessionPage() {
           setFeasibilityError(
             safeFeasibilityErrorMessage(feasibilityResult.reason, 'Saved feasibility report could not be loaded.'),
           )
+        }
+        if (clientResult.status === 'fulfilled' && clientResult.value) {
+          setClientProfile(clientResult.value)
         }
         setFeasibilityLoading(false)
       })
@@ -310,24 +338,70 @@ export function ClarificationSessionPage() {
   useEffect(() => {
     if (!question) {
       setSelectedOption('')
+      setSelectedOptions([])
       setCustomAnswer('')
       return
     }
     const answer = question.answer ?? ''
+    if (question.allow_multiple) {
+      const preset = Array.isArray(question.selected_options) && question.selected_options.length
+        ? question.selected_options
+        : answer
+          ? answer.split(',').map((part) => part.trim()).filter(Boolean)
+          : []
+      const known = preset.filter((item) => question.suggested_options.includes(item) && item !== 'Other')
+      const extra = preset.filter((item) => !known.includes(item))
+      setSelectedOptions(known)
+      setSelectedOption(extra.length ? 'Other' : known[0] ?? '')
+      setCustomAnswer(extra.join(', '))
+      return
+    }
+    setSelectedOptions([])
     const option = question.suggested_options.find((item) => item !== 'Other' && item === answer)
     setSelectedOption(option ?? 'Other')
     setCustomAnswer(option ? '' : answer)
   }, [question?.id, question?.answer])
 
+  function toggleMultiOption(optionValue: string) {
+    if (optionValue === 'Other') {
+      setSelectedOption((current) => (current === 'Other' ? '' : 'Other'))
+      return
+    }
+    setSelectedOptions((current) =>
+      current.includes(optionValue)
+        ? current.filter((item) => item !== optionValue)
+        : [...current, optionValue],
+    )
+  }
+
   async function saveAnswer(skipped = false) {
     if (!session || !question || saving) return
-    const answer = skipped ? null : selectedOption === 'Other' ? customAnswer : selectedOption
+    let answer: string | null = null
+    let chosenOptions: string[] | undefined
+    if (!skipped) {
+      if (question.allow_multiple) {
+        const parts = [...selectedOptions]
+        if (selectedOption === 'Other' && customAnswer.trim()) {
+          parts.push(customAnswer.trim())
+        }
+        chosenOptions = Array.from(new Set(parts))
+        answer = chosenOptions.join(', ')
+      } else {
+        answer = selectedOption === 'Other' ? customAnswer : selectedOption
+      }
+    }
     if (!skipped && !(answer ?? '').trim()) return
     setSaving(true)
     setError('')
     setBriefError('')
     try {
-      const updated = await submitClarificationAnswer(session.session_id, question.id, answer, skipped)
+      const updated = await submitClarificationAnswer(
+        session.session_id,
+        question.id,
+        answer,
+        skipped,
+        chosenOptions,
+      )
       setSession(updated)
       setGeneratedBrief(null)
       rememberClarificationSession(updated)
@@ -340,12 +414,12 @@ export function ClarificationSessionPage() {
     }
   }
 
-  async function generateBrief() {
+  async function generateBrief(allowUnresolved = false) {
     if (!session || generatingBrief) return
     setGeneratingBrief(true)
     setBriefError('')
     try {
-      const brief = await generateClarificationBrief(session.session_id)
+      const brief = await generateClarificationBrief(session.session_id, allowUnresolved)
       setGeneratedBrief(brief)
       setSession((current) => current
         ? { ...current, generated_brief_id: brief.brief_id }
@@ -406,7 +480,15 @@ export function ClarificationSessionPage() {
   if (!session) return null
 
   const saved = !!question && (question.answer !== null || question.skipped)
-  const visibleAnswer = selectedOption === 'Other' ? customAnswer : selectedOption
+  const visibleAnswer = question?.allow_multiple
+    ? [...selectedOptions, ...(selectedOption === 'Other' && customAnswer.trim() ? [customAnswer.trim()] : [])].join(', ')
+    : selectedOption === 'Other'
+      ? customAnswer
+      : selectedOption
+  const canProceedWithOptionalUnresolved =
+    canAnswerClarifications
+    && session.progress.remaining_questions > 0
+    && !activeQuestions.some((item) => item.required && item.answer === null)
   const nextQuestion = selectedIndex >= 0 ? activeQuestions[selectedIndex + 1] : undefined
   const previousQuestion = selectedIndex > 0 ? activeQuestions[selectedIndex - 1] : undefined
   const canVisitNext = !!nextQuestion && (nextQuestion.id === session.current_question?.id || nextQuestion.answer !== null || nextQuestion.skipped)
@@ -466,19 +548,27 @@ export function ClarificationSessionPage() {
           </div>
 
           <fieldset disabled={saving || !canAnswerClarifications}>
-            <legend className="mb-2 text-xs font-semibold text-foreground/80">Suggested answers — choose one or enter your own</legend>
+            <legend className="mb-2 text-xs font-semibold text-foreground/80">
+              {question.allow_multiple
+                ? 'Suggested answers — select all that apply or enter your own'
+                : 'Suggested answers — choose one or enter your own'}
+            </legend>
             <p className="mb-2 text-xs text-muted-foreground">{canAnswerClarifications ? 'These are suggestions only. A decision is recorded as confirmed only after you save your answer.' : 'Client answers are read-only for assigned freelancers.'}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {question.suggested_options.map((option) => {
                 const isOther = option.trim().toLowerCase() === 'other'
                 const value = isOther ? 'Other' : option
-                const selected = selectedOption === value
+                const selected = question.allow_multiple
+                  ? (isOther ? selectedOption === 'Other' : selectedOptions.includes(value))
+                  : selectedOption === value
                 return (
                   <button
                     key={option}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => setSelectedOption(value)}
+                    onClick={() =>
+                      question.allow_multiple ? toggleMultiOption(value) : setSelectedOption(value)
+                    }
                     className={cn(
                       'flex min-h-12 items-center justify-between rounded-xl border bg-white/75 px-4 py-3 text-left text-sm transition hover:border-brand/50 hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                       selected && 'border-primary bg-secondary/75 text-primary shadow-sm',
@@ -591,11 +681,39 @@ export function ClarificationSessionPage() {
       <RequirementReview session={session} />
 
       {canAnswerClarifications ? (
-        <FreelancerAssignmentPanel sessionId={session.session_id} />
+        <div className="space-y-4">
+          <FreelancerAssignmentPanel sessionId={session.session_id} />
+          <ProjectInvitationsPanel
+            sessionId={session.session_id}
+            projectTitle={generatedBrief?.brief.title || session.original_request.slice(0, 80)}
+          />
+        </div>
       ) : (
-        <p className="rounded-xl border border-slate-200 bg-white/75 px-4 py-3 text-sm text-slate-600" role="status">
-          <strong>Read-only review mode:</strong> You are viewing an assigned project. Only the project owner or an administrator can edit clarification answers, manage assignments, assess feasibility, or edit the PRD.
-        </p>
+        <div className="space-y-3">
+          <p className="rounded-xl border border-slate-200 bg-white/75 px-4 py-3 text-sm text-slate-600" role="status">
+            <strong>Read-only review mode:</strong> You are viewing an assigned project. Only the project owner or an administrator can edit clarification answers, manage assignments, assess feasibility, or edit the PRD.
+          </p>
+          {clientProfile && (
+            <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Project client</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">
+                  {clientProfile.full_name}
+                  {clientProfile.organization_name ? ` · ${clientProfile.organization_name}` : ''}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {clientProfile.headline || 'Client profile available for your assigned project.'}
+                </p>
+              </div>
+              <Link
+                href={`/dashboard/clients/${encodeURIComponent(clientProfile.user_id)}`}
+                className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100"
+              >
+                View client profile
+              </Link>
+            </div>
+          )}
+        </div>
       )}
 
       <FeasibilityDashboard
@@ -605,6 +723,8 @@ export function ClarificationSessionPage() {
         loadError={feasibilityError}
         session={session}
         readOnly={!canAnswerClarifications}
+        userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
+        canApprovePlan={user?.role === 'CLIENT' || user?.role === 'FREELANCER'}
         onReportChange={(nextReport) => {
           setFeasibilityReport(nextReport)
           setFeasibilityError('')
@@ -628,11 +748,30 @@ export function ClarificationSessionPage() {
           <button
             type="button"
             disabled={generatingBrief}
-            onClick={() => void generateBrief()}
+            onClick={() => void generateBrief(false)}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
             {generatingBrief ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FileText className="size-4" aria-hidden="true" />}
             {generatingBrief ? 'Generating draft...' : session.generated_brief_id ? 'Open saved draft' : 'Generate project brief'}
+          </button>
+        </section>
+      )}
+      {canProceedWithOptionalUnresolved && (
+        <section className="glass-panel flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-foreground">All required questions answered</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              You can generate your draft project brief now while keeping {session.progress.remaining_questions} optional open question(s) visible as unresolved.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={generatingBrief}
+            onClick={() => void generateBrief(true)}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-amber-300 bg-white px-4 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-50 disabled:opacity-50"
+          >
+            {generatingBrief ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <FileText className="size-3.5" aria-hidden="true" />}
+            Proceed with unresolved questions
           </button>
         </section>
       )}

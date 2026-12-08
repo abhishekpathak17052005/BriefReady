@@ -4,11 +4,14 @@ import {
   FolderKanban,
   HelpCircle,
   LayoutGrid,
+  MailCheck,
   MessageSquareText,
   PlusSquare,
   Settings,
-  Users,
   ShieldCheck,
+  ToggleRight,
+  UserCircle2,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import type { AuthRole } from '@/lib/auth-api'
@@ -43,10 +46,15 @@ export const ROLE_NAV: Record<AuthRole, NavItem[]> = {
     { href: '/dashboard/projects', label: 'My Projects', icon: FolderKanban },
     { href: '/dashboard/new', label: 'Create Project', icon: PlusSquare },
     { href: '/dashboard/briefs', label: 'Project Briefs', icon: ClipboardCheck },
+    { href: '/dashboard/invitations', label: 'Sent Invitations', icon: MailCheck },
+    { href: '/dashboard/profile', label: 'My Profile', icon: UserCircle2 },
   ],
   FREELANCER: [
     { href: '/dashboard', label: 'Overview', icon: LayoutGrid },
     { href: '/dashboard/assigned', label: 'Assigned Projects', icon: FolderKanban },
+    { href: '/dashboard/invitations', label: 'Invitations', icon: MailCheck },
+    { href: '/dashboard/profile', label: 'My Profile', icon: UserCircle2 },
+    { href: '/dashboard/availability', label: 'Availability', icon: ToggleRight },
   ],
   ADMIN: [
     { href: '/dashboard', label: 'Platform Overview', icon: LayoutGrid },
@@ -66,5 +74,8 @@ export const PAGE_TITLES: Record<string, string> = {
   '/dashboard/help': 'Help & Support',
   '/dashboard/projects': 'My Projects',
   '/dashboard/assigned': 'Assigned Projects',
+  '/dashboard/invitations': 'Invitations',
+  '/dashboard/profile': 'My Profile',
+  '/dashboard/availability': 'Availability',
   '/dashboard/admin': 'Platform Administration',
 }

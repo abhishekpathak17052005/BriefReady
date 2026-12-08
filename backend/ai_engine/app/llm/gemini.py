@@ -15,13 +15,15 @@ def get_gemini_model() -> ChatGoogleGenerativeAI:
         google_api_key=settings.gemini_api_key.get_secret_value(),
         temperature=settings.ai_temperature,
         max_tokens=settings.ai_max_output_tokens,
-        max_retries=2,
+        max_retries=1,  # Reduced from 2 for faster failures
+        timeout=30,  # Added 30 second timeout
+        request_timeout=30,  # Added request timeout
     )
 
 
 def structured_model(schema):
-    # with_retry covers transient provider failures; max_retries above handles SDK retries.
+    # Reduced retry attempts from 3 to 2 for faster responses
     return get_gemini_model().with_structured_output(schema).with_retry(
-        stop_after_attempt=3,
+        stop_after_attempt=2,  # Reduced from 3
         wait_exponential_jitter=True,
     )

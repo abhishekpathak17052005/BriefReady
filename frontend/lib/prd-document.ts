@@ -1,5 +1,7 @@
 import type {
   AdvisoryRecommendation,
+  BriefChangeEntry,
+  BriefSectionApproval,
   ClarificationBriefEdits,
   ClarificationGeneratedBrief,
   ClarificationRequirement,
@@ -128,6 +130,18 @@ export interface PrdDocumentModel {
   deliverables: string[]
   acceptanceCriteria: string[]
   outOfScope: string[]
+  problemStatement: string
+  objectives: string[]
+  targetUsers: string[]
+  userRolesAndPermissions: string[]
+  featuresAndModules: string[]
+  nonFunctionalRequirements: string[]
+  technicalRequirements: string[]
+  dependencies: string[]
+  assumptions: string[]
+  proceededWithUnresolved: boolean
+  sectionApprovals: Record<string, BriefSectionApproval>
+  changeHistory: BriefChangeEntry[]
   unresolved: NonNullable<ClarificationGeneratedBrief['unresolved_decisions']>
   answeredQuestions: NonNullable<ClarificationGeneratedBrief['clarification_questions']>
   clientAnswersDetailed: PrdClientAnswerItem[]
@@ -229,9 +243,6 @@ export function buildPrdDocumentModel(
     documentType: 'PRD',
     documentTypeLabel: 'Product Requirements Document (PRD)',
     version: typeof source.brief_version === 'number' ? source.brief_version : null,
-    status: source.draft_status === 'draft_awaiting_client_review'
-      ? 'Draft · awaiting client review'
-      : 'Draft',
     draftStatusCode: source.draft_status || 'draft',
     updatedAt: formatDateOnly(rawUpdated),
     createdAt: formatDateOnly(rawCreated),
@@ -249,6 +260,25 @@ export function buildPrdDocumentModel(
     deliverables: Array.isArray(source.deliverables) ? source.deliverables : [],
     acceptanceCriteria: Array.isArray(source.brief?.acceptance_criteria) ? source.brief.acceptance_criteria : [],
     outOfScope: Array.isArray(source.out_of_scope) ? source.out_of_scope : [],
+    problemStatement: typeof source.problem_statement === 'string' ? source.problem_statement : '',
+    objectives: Array.isArray(source.objectives) ? source.objectives : [],
+    targetUsers: Array.isArray(source.target_users) ? source.target_users : [],
+    userRolesAndPermissions: Array.isArray(source.user_roles_and_permissions) ? source.user_roles_and_permissions : [],
+    featuresAndModules: Array.isArray(source.features_and_modules) ? source.features_and_modules : [],
+    nonFunctionalRequirements: Array.isArray(source.non_functional_requirements) ? source.non_functional_requirements : [],
+    technicalRequirements: Array.isArray(source.technical_requirements) ? source.technical_requirements : [],
+    dependencies: Array.isArray(source.dependencies) ? source.dependencies : [],
+    assumptions: Array.isArray(source.assumptions) ? source.assumptions : [],
+    proceededWithUnresolved: Boolean(source.proceeded_with_unresolved),
+    sectionApprovals: source.section_approvals && typeof source.section_approvals === 'object'
+      ? source.section_approvals
+      : {},
+    changeHistory: Array.isArray(source.change_history) ? source.change_history : [],
+    status: source.draft_status === 'approved'
+      ? 'Approved by client'
+      : source.draft_status === 'draft_awaiting_client_review'
+        ? 'Draft · awaiting client review'
+        : 'Draft',
     unresolved,
     answeredQuestions,
     clientAnswersDetailed,
@@ -315,8 +345,19 @@ export function buildBriefEditsPayload(
   deliverablesText: string,
   criteriaText: string,
   outOfScopeText: string,
+  extraSpec?: {
+    problemStatement?: string
+    objectivesText?: string
+    targetUsersText?: string
+    userRolesText?: string
+    featuresText?: string
+    nfrText?: string
+    techReqText?: string
+    dependenciesText?: string
+    assumptionsText?: string
+  },
 ): ClarificationBriefEdits {
-  return {
+  const payload: ClarificationBriefEdits = {
     title: brief.brief.title,
     overview: brief.brief.overview,
     scope: brief.brief.scope,
@@ -324,6 +365,18 @@ export function buildBriefEditsPayload(
     acceptance_criteria: normalizeLinesInput(criteriaText),
     out_of_scope: normalizeLinesInput(outOfScopeText),
   }
+  if (extraSpec) {
+    if (extraSpec.problemStatement !== undefined) payload.problem_statement = extraSpec.problemStatement.trim()
+    if (extraSpec.objectivesText !== undefined) payload.objectives = normalizeLinesInput(extraSpec.objectivesText)
+    if (extraSpec.targetUsersText !== undefined) payload.target_users = normalizeLinesInput(extraSpec.targetUsersText)
+    if (extraSpec.userRolesText !== undefined) payload.user_roles_and_permissions = normalizeLinesInput(extraSpec.userRolesText)
+    if (extraSpec.featuresText !== undefined) payload.features_and_modules = normalizeLinesInput(extraSpec.featuresText)
+    if (extraSpec.nfrText !== undefined) payload.non_functional_requirements = normalizeLinesInput(extraSpec.nfrText)
+    if (extraSpec.techReqText !== undefined) payload.technical_requirements = normalizeLinesInput(extraSpec.techReqText)
+    if (extraSpec.dependenciesText !== undefined) payload.dependencies = normalizeLinesInput(extraSpec.dependenciesText)
+    if (extraSpec.assumptionsText !== undefined) payload.assumptions = normalizeLinesInput(extraSpec.assumptionsText)
+  }
+  return payload
 }
 
 export function areBriefEditsEqual(
@@ -334,15 +387,27 @@ export function areBriefEditsEqual(
     left.title !== right.title
     || left.overview !== right.overview
     || left.scope !== right.scope
+    || (left.problem_statement ?? '') !== (right.problem_statement ?? '')
   ) {
     return false
   }
-  const sameArray = (a: string[], b: string[]) =>
-    a.length === b.length && a.every((item, idx) => item === b[idx])
+  const sameArray = (a?: string[], b?: string[]) => {
+    const aa = a ?? []
+    const bb = b ?? []
+    return aa.length === bb.length && aa.every((item, idx) => item === bb[idx])
+  }
   return (
     sameArray(left.deliverables, right.deliverables)
     && sameArray(left.acceptance_criteria, right.acceptance_criteria)
     && sameArray(left.out_of_scope, right.out_of_scope)
+    && sameArray(left.objectives, right.objectives)
+    && sameArray(left.target_users, right.target_users)
+    && sameArray(left.user_roles_and_permissions, right.user_roles_and_permissions)
+    && sameArray(left.features_and_modules, right.features_and_modules)
+    && sameArray(left.non_functional_requirements, right.non_functional_requirements)
+    && sameArray(left.technical_requirements, right.technical_requirements)
+    && sameArray(left.dependencies, right.dependencies)
+    && sameArray(left.assumptions, right.assumptions)
   )
 }
 

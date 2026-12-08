@@ -13,7 +13,9 @@ from ai_engine.app.schemas import (
 )
 from app.database.mongodb import (
     assignment_audit_logs_collection,
+    briefs_collection,
     clarification_sessions_collection,
+    freelancer_profiles_collection,
     users_collection,
 )
 from app.integrations.ai_integration import (
@@ -33,6 +35,8 @@ from app.security.resource_access import project_list_query, project_session_que
 from app.schemas.clarification_session_schema import (
     AnswerRevision,
     ClarificationSessionResponse,
+    RequirementsContractScope,
+    RequirementsOutputContract,
     SessionProgress,
     SessionQuestion,
     SessionRequirement,
@@ -213,6 +217,7 @@ def _append_decisions(
                 question=proposal.question,
                 why_needed=proposal.why_needed,
                 suggested_options=options,
+                allow_multiple=getattr(proposal, "allow_multiple", False),
                 required=proposal.required,
                 parent_question_id=parent_question_id,
             ).model_dump()
@@ -400,8 +405,13 @@ async def submit_clarification_answer(
             raise InvalidInputError("Answer the current clarification question first")
 
     answer = submission.answer
+    selected_options = list(submission.selected_options or [])
     skipped = submission.skipped
-    if question.get("answer") == answer and question.get("skipped", False) == skipped:
+    if (
+        question.get("answer") == answer
+        and question.get("skipped", False) == skipped
+        and list(question.get("selected_options", [])) == selected_options
+    ):
         return session_response_from_document(document)
 
     _deactivate_followups(document, question_id)
@@ -420,6 +430,7 @@ async def submit_clarification_answer(
         ).model_dump()
     )
     question["answer"] = answer
+    question["selected_options"] = [] if skipped else selected_options
     question["skipped"] = skipped
 
     decision = next(
@@ -483,6 +494,11 @@ async def submit_clarification_answer(
         followup_reference = _retrieve_reference_context(f"{question['question']} {answer}")
         if followup_reference:
             context["reference_knowledge"] = followup_reference
+        prior_confirmed_snapshot = {
+            item["id"]: deepcopy(item)
+            for item in document["requirements"]
+            if item.get("active", True) and item.get("status") == "confirmed"
+        }
         try:
             raw_proposals = await generate_clarification_followups(context)
             proposals = [ClarificationDecisionDraft.model_validate(item) for item in raw_proposals]
@@ -493,6 +509,13 @@ async def submit_clarification_answer(
                 proposals,
                 parent_question_id=question_id,
             )
+            for confirmed_id, confirmed_item in prior_confirmed_snapshot.items():
+                current_match = next(
+                    (item for item in document["requirements"] if item["id"] == confirmed_id),
+                    None,
+                )
+                if current_match != confirmed_item:
+                    raise ValueError("AI follow-ups cannot mutate confirmed requirements")
         except IntegrationUnavailable:
             raise
         except Exception as exc:
@@ -518,44 +541,22 @@ async def submit_clarification_answer(
     return session_response_from_document(document)
 
 
-def update_session_freelancer_assignments(
-    session_id: UUID,
-    freelancer_ids: list[str],
+def _commit_session_assignment_change(
+    *,
+    sessions,
+    audit_logs,
+    session_id: UUID | str,
+    query: dict[str, Any],
+    authorization_revision: int,
+    previous_ids: list[str],
+    normalized_ids: list[str],
     actor: AuthUser,
+    validate_fn,
+    audit_event: str = "project_freelancer_assignments_updated",
+    extra_audit_fields: dict[str, Any] | None = None,
 ) -> None:
-    if actor.role not in {"CLIENT", "ADMIN"}:
-        raise NotFoundError("Project was not found")
-    sessions = clarification_sessions_collection()
-    users = users_collection()
-    if sessions is None or users is None:
-        raise DatabaseError("Project and user data require an active MongoDB connection")
-    query = project_session_query(session_id, actor, "owner")
-    project = sessions.find_one(query)
-    if project is None:
-        raise NotFoundError("Project was not found")
-    authorization_revision = int(project.get("authorization_revision", 0))
-    previous_ids = list(project.get("assigned_freelancer_ids", []))
-    normalized_ids = list(dict.fromkeys(item.strip() for item in freelancer_ids))
-
-    def validate_active_freelancers(*, session=None) -> None:
-        if not normalized_ids:
-            return
-        options = {"session": session} if session is not None else {}
-        eligible = {
-            str(user["_id"])
-            for user in users.find({
-                "_id": {"$in": normalized_ids},
-                "role": "FREELANCER",
-                "status": "ACTIVE",
-            }, {"_id": 1}, **options)
-        }
-        if eligible != set(normalized_ids):
-            raise InvalidInputError("Every assigned user must be an active freelancer")
-
     now = datetime.now(timezone.utc)
-    audit_logs = assignment_audit_logs_collection()
-    if audit_logs is None:
-        raise DatabaseError("Project assignment audit storage is unavailable")
+    extra = extra_audit_fields or {}
 
     # Use a Mongo transaction on replica sets and sharded clusters. Standalone
     # MongoDB uses the write-ahead/compensation protocol below instead.
@@ -567,8 +568,9 @@ def update_session_freelancer_assignments(
         topology_name = ""
     if mongo_client is not None and topology_name in {"ReplicaSetWithPrimary", "Sharded"}:
         audit_id = str(uuid4())
+
         def apply_assignment_transaction(mongo_session):
-            validate_active_freelancers(session=mongo_session)
+            validate_fn(session=mongo_session)
             result = sessions.update_one(
                 {**query, "authorization_revision": authorization_revision},
                 {
@@ -582,7 +584,7 @@ def update_session_freelancer_assignments(
             audit_logs.insert_one(
                 {
                     "_id": audit_id,
-                    "event": "project_freelancer_assignments_updated",
+                    "event": audit_event,
                     "outcome": "committed",
                     "session_id": str(session_id),
                     "actor_id": actor.id,
@@ -591,6 +593,7 @@ def update_session_freelancer_assignments(
                     "new_assigned_freelancer_ids": normalized_ids,
                     "timestamp": now,
                     "committed_at": datetime.now(timezone.utc),
+                    **extra,
                 },
                 session=mongo_session,
             )
@@ -603,7 +606,8 @@ def update_session_freelancer_assignments(
         except Exception as exc:
             raise DatabaseError("Project assignments and audit record could not be saved") from exc
         logger.info(
-            "Project freelancer assignments changed actor_id=%s actor_role=%s project_id=%s previous_ids=%s new_ids=%s timestamp=%s",
+            "Project freelancer assignments changed event=%s actor_id=%s actor_role=%s project_id=%s previous_ids=%s new_ids=%s timestamp=%s",
+            audit_event,
             actor.id,
             actor.role,
             session_id,
@@ -613,7 +617,7 @@ def update_session_freelancer_assignments(
         )
         return
 
-    validate_active_freelancers()
+    validate_fn()
     # Write an intent record before changing authorization state. This works on
     # standalone MongoDB deployments that do not support multi-document transactions.
     # A pending record is never presented as a committed change; finalize it only
@@ -621,7 +625,7 @@ def update_session_freelancer_assignments(
     audit_id = str(uuid4())
     audit_document = {
         "_id": audit_id,
-        "event": "project_freelancer_assignments_updated",
+        "event": audit_event,
         "outcome": "pending",
         "session_id": str(session_id),
         "actor_id": actor.id,
@@ -629,6 +633,7 @@ def update_session_freelancer_assignments(
         "previous_assigned_freelancer_ids": previous_ids,
         "new_assigned_freelancer_ids": normalized_ids,
         "timestamp": now,
+        **extra,
     }
     try:
         audit_logs.insert_one(audit_document)
@@ -702,7 +707,8 @@ def update_session_freelancer_assignments(
             logger.exception("Assignment audit finalization and compensation failed; audit_id=%s", audit_id)
         raise DatabaseError("Project assignment audit record could not be finalized") from exc
     logger.info(
-        "Project freelancer assignments changed actor_id=%s actor_role=%s project_id=%s previous_ids=%s new_ids=%s timestamp=%s",
+        "Project freelancer assignments changed event=%s actor_id=%s actor_role=%s project_id=%s previous_ids=%s new_ids=%s timestamp=%s",
+        audit_event,
         actor.id,
         actor.role,
         session_id,
@@ -710,6 +716,135 @@ def update_session_freelancer_assignments(
         normalized_ids,
         now.isoformat(),
     )
+
+
+def update_session_freelancer_assignments(
+    session_id: UUID,
+    freelancer_ids: list[str],
+    actor: AuthUser,
+) -> None:
+    if actor.role not in {"CLIENT", "ADMIN"}:
+        raise NotFoundError("Project was not found")
+    sessions = clarification_sessions_collection()
+    users = users_collection()
+    audit_logs = assignment_audit_logs_collection()
+    if sessions is None or users is None:
+        raise DatabaseError("Project and user data require an active MongoDB connection")
+    if audit_logs is None:
+        raise DatabaseError("Project assignment audit storage is unavailable")
+    query = project_session_query(session_id, actor, "owner")
+    project = sessions.find_one(query)
+    if project is None:
+        raise NotFoundError("Project was not found")
+    authorization_revision = int(project.get("authorization_revision", 0))
+    previous_ids = list(project.get("assigned_freelancer_ids", []))
+    normalized_ids = list(dict.fromkeys(item.strip() for item in freelancer_ids))
+
+    def validate_active_freelancers(*, session=None) -> None:
+        if not normalized_ids:
+            return
+        options = {"session": session} if session is not None else {}
+        eligible = {
+            str(user["_id"])
+            for user in users.find({
+                "_id": {"$in": normalized_ids},
+                "role": "FREELANCER",
+                "status": "ACTIVE",
+            }, {"_id": 1}, **options)
+        }
+        if eligible != set(normalized_ids):
+            raise InvalidInputError("Every assigned user must be an active freelancer")
+        newly_added = [item for item in normalized_ids if item not in set(previous_ids)]
+        if newly_added:
+            profiles = freelancer_profiles_collection()
+            if profiles is not None:
+                inactive_profiles = {
+                    str(doc["user_id"])
+                    for doc in profiles.find(
+                        {"user_id": {"$in": newly_added}, "availability_status": "INACTIVE"},
+                        {"user_id": 1},
+                        **options,
+                    )
+                }
+                if inactive_profiles:
+                    raise InvalidInputError(
+                        "Inactive freelancers cannot receive new project assignments"
+                    )
+
+    _commit_session_assignment_change(
+        sessions=sessions,
+        audit_logs=audit_logs,
+        session_id=session_id,
+        query=query,
+        authorization_revision=authorization_revision,
+        previous_ids=previous_ids,
+        normalized_ids=normalized_ids,
+        actor=actor,
+        validate_fn=validate_active_freelancers,
+    )
+
+
+def assign_freelancer_from_invitation(
+    session_id: UUID | str,
+    freelancer_id: str,
+    invitation_id: str,
+    actor: AuthUser,
+) -> None:
+    """Assign an invited freelancer through the standard revision-checked & audited assignment pipeline."""
+    if actor.role != "FREELANCER" or actor.id != freelancer_id:
+        raise NotFoundError("Project was not found")
+    sessions = clarification_sessions_collection()
+    users = users_collection()
+    audit_logs = assignment_audit_logs_collection()
+    if sessions is None or users is None:
+        raise DatabaseError("Project and user data require an active MongoDB connection")
+    if audit_logs is None:
+        raise DatabaseError("Project assignment audit storage is unavailable")
+
+    def validate_invited_freelancer(*, session=None) -> None:
+        options = {"session": session} if session is not None else {}
+        user_doc = users.find_one(
+            {"_id": freelancer_id, "role": "FREELANCER", "status": "ACTIVE"},
+            {"_id": 1},
+            **options,
+        )
+        if user_doc is None:
+            raise InvalidInputError("Your freelancer account must be active to accept invitations")
+        profiles = freelancer_profiles_collection()
+        if profiles is not None:
+            profile_doc = profiles.find_one({"user_id": freelancer_id}, {"availability_status": 1}, **options)
+            if profile_doc is not None and profile_doc.get("availability_status") == "INACTIVE":
+                raise InvalidInputError(
+                    "Switch your availability back to Active before accepting new project invitations"
+                )
+
+    query = {"_id": str(session_id)}
+    for attempt in range(2):
+        project = sessions.find_one(query)
+        if project is None:
+            raise NotFoundError("Project was not found")
+        authorization_revision = int(project.get("authorization_revision", 0))
+        previous_ids = list(project.get("assigned_freelancer_ids", []))
+        normalized_ids = list(dict.fromkeys([*previous_ids, freelancer_id]))
+        try:
+            _commit_session_assignment_change(
+                sessions=sessions,
+                audit_logs=audit_logs,
+                session_id=session_id,
+                query=query,
+                authorization_revision=authorization_revision,
+                previous_ids=previous_ids,
+                normalized_ids=normalized_ids,
+                actor=actor,
+                validate_fn=validate_invited_freelancer,
+                audit_event="project_freelancer_assignment_accepted_via_invitation",
+                extra_audit_fields={"invitation_id": invitation_id},
+            )
+            return
+        except SessionConflictError:
+            if attempt == 0:
+                continue
+            raise
 
 
 def get_session_freelancer_assignments(
@@ -748,3 +883,73 @@ def get_session_freelancer_assignments(
         return ProjectAssignmentsResponse(assigned_freelancers=assigned)
     except Exception as exc:
         raise DatabaseError("Project assignments could not be retrieved") from exc
+
+
+async def get_requirements_output_contract(
+    session_id: UUID,
+    actor: AuthUser,
+) -> RequirementsOutputContract:
+    """Return the versioned Agent 1 -> Agent 2 requirements contract without exposing internal state."""
+    collection = clarification_sessions_collection()
+    if collection is None:
+        raise DatabaseError("Clarification sessions are unavailable because MongoDB is disconnected")
+    document = _get_session(collection, session_id, actor)
+    session = session_response_from_document(document)
+    active_reqs = [item for item in session.requirements if item.active]
+
+    confirmed = [item for item in active_reqs if item.status == "confirmed"]
+    unclear = [item for item in active_reqs if item.status == "unclear"]
+    missing = [item for item in active_reqs if item.status == "missing"]
+    client_approved = [
+        item for item in confirmed if item.information_source == "client_answer"
+    ]
+    explicit_constraints = [
+        item
+        for item in confirmed
+        if item.information_source == "client_answer"
+        or (item.information_source == "original_request" and (item.evidence or {}).get("verified", False))
+    ]
+    unresolved_questions = [
+        question
+        for question in session.questions
+        if question.active and question.answer is None
+    ]
+
+    scope_data = RequirementsContractScope()
+    if session.generated_brief_id:
+        briefs = briefs_collection()
+        if briefs is not None:
+            brief_doc = briefs.find_one(
+                {"brief_id": session.generated_brief_id, "clarification_session_id": session.session_id}
+            )
+            if isinstance(brief_doc, dict):
+                narrative = brief_doc.get("brief") or {}
+                scope_data = RequirementsContractScope(
+                    brief_id=str(brief_doc.get("brief_id") or session.generated_brief_id),
+                    brief_version=int(brief_doc.get("brief_version", 1)),
+                    draft_status=str(brief_doc.get("draft_status") or "draft_awaiting_client_review"),
+                    title=narrative.get("title"),
+                    overview=narrative.get("overview"),
+                    scope=narrative.get("scope"),
+                    deliverables=list(brief_doc.get("deliverables") or []),
+                    out_of_scope=list(brief_doc.get("out_of_scope") or []),
+                    acceptance_criteria=list(narrative.get("acceptance_criteria") or []),
+                    non_functional_requirements=list(brief_doc.get("non_functional_requirements") or []),
+                    technical_requirements=list(brief_doc.get("technical_requirements") or []),
+                    dependencies=list(brief_doc.get("dependencies") or []),
+                    assumptions=list(brief_doc.get("assumptions") or []),
+                )
+
+    return RequirementsOutputContract(
+        session_id=session.session_id,
+        original_request=session.original_request,
+        session_status=session.status,
+        session_revision=session.revision,
+        confirmed_requirements=confirmed,
+        unclear_requirements=unclear,
+        missing_requirements=missing,
+        client_approved_decisions=client_approved,
+        explicit_constraints=explicit_constraints,
+        unresolved_questions=unresolved_questions,
+        project_scope_and_deliverables=scope_data,
+    )

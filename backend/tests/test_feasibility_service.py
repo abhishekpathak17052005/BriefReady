@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
 
+from app.api.dependencies import require_csrf
 from app.integrations.ai_integration import IntegrationUnavailable
 from tests.auth_test_helpers import TEST_CLIENT, clear_route_auth_overrides, override_route_auth
 from app.main import app
@@ -190,6 +191,14 @@ class TestFeasibilityRoutesAndPersistence(unittest.IsolatedAsyncioTestCase):
             active_patch.start()
             self.addCleanup(active_patch.stop)
 
+    def test_plan_approval_update_requires_csrf(self) -> None:
+        app.dependency_overrides.pop(require_csrf, None)
+        response = client.patch(
+            f"/api/v1/clarification-sessions/{SESSION_ID}/feasibility/approvals",
+            json={"approve_plan": True},
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_post_assesses_validates_and_persists_report_with_session_revision(self) -> None:
         session_before = deepcopy(self.sessions.documents[SESSION_ID])
         ai_mock = AsyncMock(return_value=_sample_raw_report())
@@ -202,6 +211,7 @@ class TestFeasibilityRoutesAndPersistence(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body["session_id"], SESSION_ID)
         self.assertEqual(body["session_revision"], 1)
         self.assertEqual(body["report_version"], 1)
+        self.assertEqual(body["requirements_contract_version"], "1.0")
         self.assertTrue(body["report_id"].startswith("FEAS-"))
         self.assertFalse(body["is_stale"])
         self.assertIsNone(body["stale_reason"])
@@ -219,6 +229,13 @@ class TestFeasibilityRoutesAndPersistence(unittest.IsolatedAsyncioTestCase):
         sent_context = ai_mock.await_args.args[0]
         self.assertNotIn("_source_evidence_support", sent_context)
         self.assertIn("constraint_facts", sent_context)
+        self.assertEqual(sent_context["original_request"], ORIGINAL_REQUEST)
+        approved_decision = next(
+            item for item in sent_context["requirements"] if item["id"] == "DEC-001"
+        )
+        self.assertEqual(approved_decision["information_source"], "client_answer")
+        self.assertEqual(approved_decision["client_answer"], "I don't know yet")
+        self.assertFalse(sent_context["constraint_facts"]["budget_provided"])
 
     def test_get_returns_latest_report_and_404_when_none_exists(self) -> None:
         self.assertNotIn("current_question", self.sessions.documents[SESSION_ID])
