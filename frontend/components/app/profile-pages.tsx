@@ -395,20 +395,37 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
   )
 }
 
-export function PublicClientPreview({ profile }: { profile: ClientProfile }) {
+export function PublicClientPreview({ profile, onEdit }: { profile: ClientProfile; onEdit?: () => void }) {
+  const hasCategories = profile.preferred_project_categories.length > 0
+
   return (
     <article
       aria-label="Client public profile preview"
-      className="glass-panel flex flex-col gap-6 rounded-2xl border p-5 md:p-7"
+      className="glass-panel flex flex-col gap-5 rounded-2xl border p-5 md:p-6"
     >
-      <header className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-4">
           <ProfileAvatar name={profile.full_name} photoUrl={profile.photo_url} />
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">{profile.full_name}</h2>
-            <p className="mt-1 text-sm font-medium text-primary">
-              {profile.headline || 'Client headline not added yet'}
-            </p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-bold tracking-tight text-foreground">{profile.full_name}</h2>
+              <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-semibold text-primary">
+                Client
+              </span>
+            </div>
+            {profile.headline ? (
+              <p className="mt-1 text-sm font-medium text-primary">{profile.headline}</p>
+            ) : onEdit ? (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="mt-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Add a short profile headline
+              </button>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">Add a short profile headline</p>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               {profile.organization_name && (
                 <span className="inline-flex items-center gap-1 font-medium text-foreground/85">
@@ -437,18 +454,46 @@ export function PublicClientPreview({ profile }: { profile: ClientProfile }) {
             </div>
           </div>
         </div>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="inline-flex h-8 shrink-0 items-center justify-center rounded-[9px] border bg-white/80 px-3 text-xs font-semibold text-foreground hover:bg-muted"
+          >
+            Edit profile
+          </button>
+        )}
       </header>
 
       <section>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">About client / organization</h3>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
-          {profile.about || 'No organization or client overview added yet.'}
-        </p>
+        {profile.about ? (
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
+            {profile.about}
+          </p>
+        ) : (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border/80 bg-white/45 px-3.5 py-2.5">
+            <p className="text-xs text-muted-foreground">
+              Tell freelancers a little about your organization.
+            </p>
+            {onEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Add overview
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
-      <section>
-        <TagRow label="Preferred project categories" items={profile.preferred_project_categories} />
-      </section>
+      {hasCategories && (
+        <section>
+          <TagRow label="Preferred project categories" items={profile.preferred_project_categories} />
+        </section>
+      )}
     </article>
   )
 }
@@ -476,7 +521,7 @@ function CompletionProgressCard({
             {completed ? 'Profile complete and ready for collaborators' : `${percentage}% complete`}
           </p>
         </div>
-        <span className="rounded-full bg-secondary px-3 py-1 font-mono text-xs font-bold text-primary">
+        <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold tabular-nums text-primary">
           {percentage}%
         </span>
       </div>

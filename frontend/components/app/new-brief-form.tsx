@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import * as ReactRouterDom from 'react-router-dom'
-import { ArrowRight, Check, Eraser, FileText, Info, Loader2, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, Eraser, FileText, Info, Loader2 } from 'lucide-react'
+import { BriefReadyAiMark } from '@/components/ui/briefready-ai-mark'
 import { EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { SAMPLE_REQUESTS } from '@/lib/sample-data'
 import {
@@ -50,42 +51,53 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
   const current = PROJECT_ANALYSIS_STEPS[safeStep]
   const total = PROJECT_ANALYSIS_STEPS.length
   const progressPct = Math.round(((safeStep + 1) / total) * 100)
+  const reducedMotion = useReducedMotion()
 
   return (
     <motion.div
       key="analyzing"
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0 }}
-      className="flex flex-col gap-5 p-6 sm:p-8"
+      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+      transition={{ duration: 0.24, ease: EASE_OUT }}
+      className="flex flex-col gap-5 p-5 sm:p-7"
       role="status"
       aria-live="polite"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/20">
-            <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-          </span>
+        <div className="flex items-center gap-3.5">
+          <div className="relative flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200/90 bg-emerald-50/80 shadow-2xs">
+            {!reducedMotion && (
+              <motion.span
+                aria-hidden="true"
+                animate={{ rotate: 360 }}
+                transition={{ duration: 5, repeat: Infinity, ease: 'linear' }}
+                className="absolute inset-1 rounded-lg border border-dashed border-[#10A779]/45"
+              />
+            )}
+            <span className="relative flex size-7 items-center justify-center rounded-lg bg-[#075B46] text-white shadow-2xs">
+              <BriefReadyAiMark className="size-4 text-white" />
+            </span>
+          </div>
           <div>
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-              <Sparkles className="size-3.5" aria-hidden="true" />
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#075B46]">
               Step {safeStep + 1} of {total} · AI project setup
             </p>
             <AnimatePresence mode="wait">
               <motion.h2
                 key={current.id}
-                initial={{ opacity: 0, y: 6 }}
+                initial={reducedMotion ? false : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: EASE_OUT }}
-                className="text-lg font-bold tracking-tight text-foreground"
+                exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="mt-0.5 text-lg font-bold tracking-tight text-foreground"
               >
                 {current.title}
               </motion.h2>
             </AnimatePresence>
           </div>
         </div>
-        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-xs font-semibold text-emerald-900">
+        <span className="inline-flex items-center rounded-full border border-emerald-200/90 bg-emerald-50/85 px-3 py-1 text-xs font-semibold tabular-nums text-[#075B46]">
           {safeStep + 1} / {total} steps ({progressPct}%)
         </span>
       </div>
@@ -93,23 +105,28 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
       <AnimatePresence mode="wait">
         <motion.p
           key={`${current.id}-detail`}
-          initial={{ opacity: 0, x: -6 }}
+          initial={reducedMotion ? false : { opacity: 0, x: -4 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 6 }}
-          transition={{ duration: 0.2, ease: EASE_OUT }}
-          className="text-sm text-muted-foreground"
+          exit={reducedMotion ? undefined : { opacity: 0, x: 4 }}
+          transition={{ duration: 0.18, ease: EASE_OUT }}
+          className="text-sm leading-relaxed text-muted-foreground"
         >
           {current.detail}
         </motion.p>
       </AnimatePresence>
 
-      <div className="h-2 overflow-hidden rounded-full bg-slate-100" aria-label={`Analyzing step ${safeStep + 1} of ${total}`}>
+      <div className="relative h-2 overflow-hidden rounded-full bg-emerald-950/[0.06]" aria-label={`Analyzing step ${safeStep + 1} of ${total}`}>
         <motion.div
-          className="h-full rounded-full bg-gradient-to-r from-[#0b5d45] via-[#16a673] to-[#5ec499]"
-          initial={{ width: '15%' }}
+          className="relative h-full rounded-full bg-gradient-to-r from-[#075B46] via-[#10A779] to-[#5ec499]"
+          initial={reducedMotion ? false : { width: '12%' }}
           animate={{ width: `${progressPct}%` }}
-          transition={{ duration: 0.35, ease: EASE_OUT }}
-        />
+          transition={{ duration: 0.42, ease: EASE_OUT }}
+        >
+          <span
+            aria-hidden="true"
+            className="absolute right-0.5 top-1/2 size-1 -translate-y-1/2 rounded-full bg-white/90 shadow-[0_0_6px_rgba(255,255,255,0.9)]"
+          />
+        </motion.div>
       </div>
 
       <ol className="grid gap-2.5 sm:grid-cols-5">
@@ -119,39 +136,55 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
           return (
             <motion.li
               key={step.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, delay: index * 0.04, ease: EASE_OUT }}
+              initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+              animate={{
+                opacity: 1,
+                y: isActive && !reducedMotion ? -2 : 0,
+              }}
+              transition={{ duration: 0.24, delay: index * 0.035, ease: EASE_OUT }}
               aria-current={isActive ? 'step' : undefined}
               className={cn(
-                'flex flex-col justify-between rounded-xl border p-3 text-left transition',
-                isDone && 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
-                isActive && 'border-primary bg-white shadow-sm ring-2 ring-primary/20',
-                !isDone && !isActive && 'border-slate-200 bg-white/55 text-slate-500',
+                'flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors duration-200',
+                isDone && 'border-emerald-200/90 bg-emerald-50/75 text-emerald-950',
+                isActive && 'border-[#10A779]/60 bg-white/95 shadow-[0_10px_24px_-10px_rgba(16,167,121,0.28)] ring-1 ring-[#10A779]/25',
+                !isDone && !isActive && 'border-border/75 bg-white/50 text-muted-foreground',
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-wider">
+                <span className={cn(
+                  'text-[10px] font-bold uppercase tracking-wider tabular-nums',
+                  isActive ? 'text-[#075B46]' : isDone ? 'text-emerald-800' : 'text-muted-foreground',
+                )}>
                   Step {index + 1}
                 </span>
                 <span
                   className={cn(
-                    'inline-flex size-5 items-center justify-center rounded-full text-[10px] font-bold',
-                    isDone && 'bg-emerald-700 text-white',
-                    isActive && 'bg-primary text-primary-foreground',
-                    !isDone && !isActive && 'bg-slate-200 text-slate-600',
+                    'relative inline-flex size-5 items-center justify-center rounded-full text-[10px] font-bold tabular-nums transition-colors',
+                    isDone && 'bg-[#075B46] text-white',
+                    isActive && 'bg-[#10A779] text-white shadow-2xs',
+                    !isDone && !isActive && 'bg-muted text-muted-foreground',
                   )}
                 >
                   {isDone ? (
-                    <Check className="size-3" aria-hidden="true" />
+                    <motion.span
+                      initial={reducedMotion ? false : { scale: 0.6, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.18, ease: EASE_OUT }}
+                      className="inline-flex"
+                    >
+                      <Check className="size-3" aria-hidden="true" />
+                    </motion.span>
                   ) : isActive ? (
-                    <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                    <Loader2 className={cn('size-3', !reducedMotion && 'animate-spin')} aria-hidden="true" />
                   ) : (
                     index + 1
                   )}
                 </span>
               </div>
-              <p className={cn('mt-2 text-xs font-semibold leading-snug', isActive && 'text-slate-950')}>
+              <p className={cn(
+                'mt-2.5 text-xs font-semibold leading-snug',
+                isActive ? 'text-foreground' : isDone ? 'text-emerald-950' : 'text-muted-foreground',
+              )}>
                 {step.title}
               </p>
             </motion.li>
@@ -185,8 +218,7 @@ export function NewBriefForm() {
     return () => window.clearInterval(timer)
   }, [busy])
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
+  async function runSubmission() {
     if (tooShort || busy) return
     setBusy(true)
     setError('')
@@ -200,6 +232,11 @@ export function NewBriefForm() {
       setError(`${message}${cause instanceof ApiRequestError && cause.requestId ? ` (Request ID: ${cause.requestId})` : ''}`)
       setBusy(false)
     }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    await runSubmission()
   }
 
   return (
@@ -290,9 +327,17 @@ export function NewBriefForm() {
               </p>
 
               {error && (
-                <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-                  {error}
-                </p>
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                  <p className="min-w-0 flex-1">{error}</p>
+                  <button
+                    type="button"
+                    onClick={() => void runSubmission()}
+                    disabled={tooShort || busy}
+                    className="inline-flex h-8 shrink-0 items-center justify-center rounded-[9px] border border-destructive/30 bg-white px-3 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                  >
+                    Retry analysis
+                  </button>
+                </div>
               )}
 
               <div className="flex flex-col-reverse gap-2.5 border-t pt-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -301,18 +346,18 @@ export function NewBriefForm() {
                   type="button"
                   onClick={() => { setText(''); setError('') }}
                   disabled={!text}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border bg-white/75 px-4 py-2 text-xs font-medium text-foreground/80 hover:bg-muted disabled:opacity-40"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border bg-white/75 px-4 text-sm font-medium leading-none whitespace-nowrap text-foreground/85 hover:bg-muted disabled:pointer-events-none disabled:opacity-45"
                 >
-                  <Eraser className="size-3.5" aria-hidden="true" /> Clear input
+                  <Eraser className="size-4 shrink-0" aria-hidden="true" /> Clear input
                 </motion.button>
                 <motion.button
                   whileHover={{ y: -1, scale: 1.01 }}
                   whileTap={{ scale: 0.97 }}
                   type="submit"
                   disabled={tooShort || busy}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-95 disabled:opacity-50"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold leading-none whitespace-nowrap text-primary-foreground shadow-sm transition-opacity hover:opacity-95 disabled:pointer-events-none disabled:opacity-50"
                 >
-                  Start AI clarification <ArrowRight className="size-4" aria-hidden="true" />
+                  Start AI clarification <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
                 </motion.button>
               </div>
               {tooShort && text.length > 0 && (
