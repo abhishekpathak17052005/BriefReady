@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Eraser, Info, Loader2, Sparkles } from 'lucide-react'
+import { ArrowRight, Eraser, FileText, Info, Loader2 } from 'lucide-react'
 import { EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { SAMPLE_REQUESTS } from '@/lib/sample-data'
 import {
   createClarificationSession,
   getRecentClarificationSessions,
   rememberClarificationSession,
+  ApiRequestError,
   type RecentClarificationSession,
 } from '@/lib/clarification-api'
 import { cn } from '@/lib/utils'
@@ -37,7 +38,8 @@ export function NewBriefForm() {
       setRecentSessions(getRecentClarificationSessions())
       navigate(`/dashboard/clarification-sessions/${session.session_id}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The clarification session could not be created. Please try again.')
+      const message = cause instanceof Error ? cause.message : 'The clarification session could not be created. Please try again.'
+      setError(`${message}${cause instanceof ApiRequestError && cause.requestId ? ` (Request ID: ${cause.requestId})` : ''}`)
       setBusy(false)
     }
   }
@@ -93,7 +95,7 @@ export function NewBriefForm() {
             >
               <fieldset className="flex flex-col gap-1.5">
                 <legend className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-foreground/80">
-                  <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
+                  <FileText className="size-3.5 text-primary" aria-hidden="true" />
                   Quick-fill a sample client request:
                 </legend>
                 <motion.div
@@ -125,7 +127,7 @@ export function NewBriefForm() {
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <label htmlFor="description" className="text-xs font-semibold">Project description</label>
-                  <span className="rounded bg-white/80 px-2 py-0.5 text-[11px] text-foreground/80" aria-live="polite">
+                  <span className="rounded bg-white/80 px-2 py-0.5 text-[11px] tabular-nums text-foreground/80" aria-live="polite">
                     {text.length} characters
                   </span>
                 </div>

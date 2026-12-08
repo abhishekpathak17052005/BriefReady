@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { ArrowLeft, CheckCircle2, Quote, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Quote, ShieldCheck, TrendingUp } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
 import { AnimatedCounter, EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { Link } from '@/components/navigation/link'
@@ -126,7 +126,7 @@ export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
             />
             <div className="relative">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-secondary px-3 py-1 text-xs font-semibold text-primary">
-                <Sparkles className="size-3.5" aria-hidden="true" />
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
                 Evidence-backed scoping
               </span>
               <h2 className="mt-5 text-2xl leading-snug font-bold tracking-tight text-balance">
@@ -137,11 +137,7 @@ export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
               </p>
 
               <div className="mt-7 grid gap-3.5">
-                <motion.div
-                  animate={{ y: [0, -4, 0] }}
-                  transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-                  className="rounded-2xl border border-white/80 bg-white/85 p-4 shadow-sm"
-                >
+                <div className="rounded-2xl border border-white/80 bg-white/85 p-4 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                       <Quote className="size-3.5" aria-hidden="true" /> Source evidence
@@ -151,7 +147,7 @@ export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
                     </span>
                   </div>
                   <p className="mt-2 text-sm font-medium">&ldquo;pay online with a card and manage bookings&rdquo;</p>
-                </motion.div>
+                </div>
 
                 <div className="grid grid-cols-2 gap-3.5">
                   <div className="rounded-2xl border border-white/80 bg-white/85 p-4 shadow-sm">

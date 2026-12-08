@@ -4,12 +4,11 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useLocation } from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarDays, ChevronDown, LogOut, Menu, PanelLeftOpen } from 'lucide-react'
+import { Bell, CalendarDays, ChevronDown, Menu, PanelLeftOpen } from 'lucide-react'
 import { actions, openClarifications, useAppState } from '@/lib/store'
 import type { Period } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PAGE_TITLES } from './nav-config'
-import { initials } from './sidebar'
 import { useAuth } from '@/components/auth/auth-provider'
 
 const PERIODS: { value: Period; label: string }[] = [
@@ -46,8 +45,8 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
   const auth = useAuth()
   const role = auth.user?.role ?? 'CLIENT'
   const pathname = useLocation().pathname
-  const { period, briefs, profile } = useAppState()
-  const [menu, setMenu] = useState<'period' | 'notifications' | 'profile' | null>(null)
+  const { period, briefs } = useAppState()
+  const [menu, setMenu] = useState<'period' | 'notifications' | null>(null)
   const close = () => setMenu(null)
   const ref = useDismiss(menu !== null, close)
 
@@ -139,111 +138,50 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
           </AnimatePresence>
         </div>
 
-        <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
-
-        {role === 'CLIENT' && <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenu(menu === 'notifications' ? null : 'notifications')}
-            aria-expanded={menu === 'notifications'}
-            aria-label={`Notifications, ${notifications.length} new`}
-            className="relative rounded-lg p-2 text-muted-foreground hover:bg-muted"
-          >
-            <Bell className="size-5" />
-            {notifications.length > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground ring-2 ring-card">
-                {notifications.length}
-              </span>
-            )}
-          </button>
-          <AnimatePresence>
-            {menu === 'notifications' && (
-              <motion.div
-                initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                transition={{ duration: 0.16 }}
-                className="glass-panel absolute right-0 top-full mt-2 w-80 rounded-xl border p-2 shadow-xl"
+        {role === 'CLIENT' && (
+          <>
+            <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenu(menu === 'notifications' ? null : 'notifications')}
+                aria-expanded={menu === 'notifications'}
+                aria-label={`Notifications, ${notifications.length} new`}
+                className="relative rounded-lg p-2 text-muted-foreground hover:bg-muted"
               >
-                <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notifications</p>
-                <ul className="flex flex-col">
-                  {notifications.map((n) => (
-                    <li key={n.id}>
-                      <Link href={`/dashboard/briefs/${n.id}`} onClick={close} className="block rounded-lg px-3 py-2.5 text-sm leading-relaxed hover:bg-white/70">
-                        {n.text}
-                      </Link>
-                    </li>
-                  ))}
-                  {notifications.length === 0 && <li className="px-3 py-2.5 text-sm text-muted-foreground">You&apos;re all caught up.</li>}
-                </ul>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>}
-
-        <Link
-          href="/sign-in"
-          onClick={(event) => { event.preventDefault(); void auth.signOut() }}
-          className="hidden items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted sm:flex"
-        >
-          <LogOut className="size-4" aria-hidden="true" />
-          Log out
-        </Link>
-
-        <span className="hidden h-10 w-px bg-border md:block" aria-hidden="true" />
-
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenu(menu === 'profile' ? null : 'profile')}
-            aria-expanded={menu === 'profile'}
-            className="flex items-center gap-3 rounded-lg p-1 hover:bg-muted"
-          >
-            <span className="flex size-10 items-center justify-center rounded-full bg-brand text-sm font-bold text-brand-foreground">
-              {initials(auth.user?.full_name || profile.name)}
-            </span>
-            <span className="hidden text-left xl:block">
-              <span className="block text-sm font-semibold">{auth.user?.full_name || profile.name}</span>
-              <span className="mt-0.5 inline-block rounded border border-border bg-muted px-1.5 text-[10px] font-medium">{role === 'CLIENT' ? 'Client' : role === 'ADMIN' ? 'Admin' : 'Freelancer'}</span>
-            </span>
-            <ChevronDown className="hidden size-4 text-muted-foreground xl:block" aria-hidden="true" />
-          </button>
-          <AnimatePresence>
-            {menu === 'profile' && (
-              <motion.ul
-                initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                transition={{ duration: 0.16 }}
-                className="glass-panel absolute right-0 top-full mt-2 w-48 rounded-xl border p-1 shadow-xl"
-              >
-                <li>
-                  <Link href="/dashboard/settings" onClick={close} className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70">
-                    Settings
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/dashboard/help" onClick={close} className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70">
-                    Help & Support
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/sign-in"
-                    onClick={(event) => {
-                      event.preventDefault()
-                      void auth.signOut()
-                      close()
-                    }}
-                    className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70"
+                <Bell className="size-5" />
+                {notifications.length > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground ring-2 ring-card">
+                    {notifications.length}
+                  </span>
+                )}
+              </button>
+              <AnimatePresence>
+                {menu === 'notifications' && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                    transition={{ duration: 0.16 }}
+                    className="glass-panel absolute right-0 top-full z-50 mt-2 w-80 rounded-xl border p-2 shadow-xl"
                   >
-                    Log out
-                  </Link>
-                </li>
-              </motion.ul>
-            )}
-          </AnimatePresence>
-        </div>
+                    <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notifications</p>
+                    <ul className="flex flex-col">
+                      {notifications.map((n) => (
+                        <li key={n.id}>
+                          <Link href={`/dashboard/briefs/${n.id}`} onClick={close} className="block rounded-lg px-3 py-2.5 text-sm leading-relaxed hover:bg-white/70">
+                            {n.text}
+                          </Link>
+                        </li>
+                      ))}
+                      {notifications.length === 0 && <li className="px-3 py-2.5 text-sm text-muted-foreground">You&apos;re all caught up.</li>}
+                    </ul>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </>
+        )}
       </div>
     </header>
   )

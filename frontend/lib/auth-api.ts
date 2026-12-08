@@ -2,7 +2,7 @@ export type AuthRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
 export interface AuthUser { id: string; full_name: string; email: string; role: AuthRole; status: 'ACTIVE' }
 export interface AuthResult { user: AuthUser }
 const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
-const API_BASE = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8001')
+const API_BASE = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 let csrfToken: string | null = null
 let csrfFetchedAt = 0
 let csrfInFlight: Promise<string | null> | null = null

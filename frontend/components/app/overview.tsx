@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,9 +14,7 @@ import {
 } from 'lucide-react'
 import {
   EASE_OUT,
-  SkeletonGlassCard,
   staggerContainer,
-  useShimmerReveal,
 } from '@/components/motion/primitives'
 import { KpiCard } from '@/components/app/kpi-card'
 import { filterByPeriod, openClarifications, useAppState } from '@/lib/store'
@@ -43,7 +41,6 @@ interface Stat {
 export function Overview() {
   const { briefs, period, profile } = useAppState()
   const [refreshKey, setRefreshKey] = useState(0)
-  const ready = useShimmerReveal(refreshKey, 360)
 
   const scoped = filterByPeriod(briefs, period)
   const reqs = scoped.flatMap((b) => b.requirements)
@@ -73,17 +70,14 @@ export function Overview() {
         className="relative flex min-h-[132px] flex-col justify-center overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-r from-[#094e3a] via-[#0b5d45] to-[#117254] px-6 py-6 text-primary-foreground shadow-[0_14px_34px_rgba(11,93,69,0.2)] md:px-8 md:py-7"
       >
         <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full border border-primary-foreground/10" aria-hidden="true" />
-        <motion.div
-          animate={{ scale: [1, 1.04, 1], opacity: [0.1, 0.18, 0.1] }}
-          transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+        <div
           className="pointer-events-none absolute -right-8 top-10 size-56 rounded-full border border-primary-foreground/15"
           aria-hidden="true"
         />
         <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary-foreground/80">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary-foreground/80">
               Operations overview
-              <span className="size-1.5 animate-pulse rounded-full bg-chart-4" aria-hidden="true" />
             </p>
             <h1 className="mt-2 text-balance text-2xl font-bold tracking-tight md:text-[32px]">
               {greeting(now)}, {profile.name.split(' ')[0]}
@@ -93,7 +87,7 @@ export function Overview() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="font-mono text-xs font-medium whitespace-nowrap text-primary-foreground/90">
+            <span className="text-xs font-medium whitespace-nowrap tabular-nums text-primary-foreground/90">
               {fmt(start)} – {fmt(now)}
             </span>
             <motion.button
@@ -117,50 +111,31 @@ export function Overview() {
         </div>
       </motion.section>
 
-      <AnimatePresence mode="wait">
-        {!ready ? (
-          <motion.section
-            key={`skeleton-${refreshKey}`}
-            initial={{ opacity: 0.5 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            aria-label="Loading key metrics"
-            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-          >
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <SkeletonGlassCard key={idx} className="min-h-[142px]" />
-            ))}
-          </motion.section>
-        ) : (
-          <motion.section
-            key={`metrics-${refreshKey}`}
-            aria-label="Key metrics"
-            variants={staggerContainer}
-            initial="hidden"
-            animate="visible"
-            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-          >
-            {stats.map((s) => (
-              <KpiCard
-                key={s.title}
-                label={s.title}
-                value={s.value}
-                numericValue={s.value}
-                description={s.description}
-                footnote={s.footnote}
-                tone={s.tone}
-                icon={s.icon}
-              />
-            ))}
-          </motion.section>
-        )}
-      </AnimatePresence>
+      <motion.section
+        aria-label="Key metrics"
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+      >
+        {stats.map((s) => (
+          <KpiCard
+            key={s.title}
+            label={s.title}
+            value={s.value}
+            numericValue={s.value}
+            description={s.description}
+            footnote={s.footnote}
+            tone={s.tone}
+            icon={s.icon}
+          />
+        ))}
+      </motion.section>
 
       <motion.section
         aria-label="Analytics"
         initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: ready ? 1 : 0.35, y: ready ? 0 : 8 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.12, ease: EASE_OUT }}
         className="grid gap-4 lg:grid-cols-3"
       >
@@ -171,7 +146,7 @@ export function Overview() {
 
       <motion.div
         initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: ready ? 1 : 0.35, y: ready ? 0 : 8 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.18, ease: EASE_OUT }}
       >
         <ScopeTimelineChart briefs={scoped} />

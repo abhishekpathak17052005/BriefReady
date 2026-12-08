@@ -356,18 +356,20 @@ export class ApiRequestError extends Error {
   status: number
   code?: string
   details?: unknown
+  requestId?: string
 
-  constructor(message: string, status: number, code?: string, details?: unknown) {
+  constructor(message: string, status: number, code?: string, details?: unknown, requestId?: string) {
     super(message)
     this.name = 'ApiRequestError'
     this.status = status
     this.code = code
     this.details = details
+    this.requestId = requestId
   }
 }
 
 const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
-export const API_BASE_URL = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8001')
+export const API_BASE_URL = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 const RECENT_SESSIONS_KEY = 'briefready:clarification-sessions:v1'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -404,11 +406,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     let message = `Request failed (${response.status}). Please try again.`
     let code: string | undefined
     let details: unknown
+    let requestId = response.headers.get('x-request-id') ?? undefined
     try {
       const body = await response.json()
       const detail = body?.error?.message ?? body?.detail
       code = typeof body?.error?.code === 'string' ? body.error.code : undefined
       details = body?.error?.details
+      requestId = body?.error?.request_id ?? requestId
       if (typeof detail === 'string') {
         message = detail
       } else if (Array.isArray(detail) && detail.length > 0) {
@@ -418,7 +422,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Keep the safe status-based message when the server did not return JSON.
     }
-    throw new ApiRequestError(message, response.status, code, details)
+    throw new ApiRequestError(message, response.status, code, details, requestId)
   }
 
   return response.json() as Promise<T>
