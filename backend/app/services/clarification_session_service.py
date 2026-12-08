@@ -215,23 +215,28 @@ def _append_decisions(
     }
 
     for index, proposal in enumerate(proposals):
+        if active_question_count >= max_questions:
+            break
         normalized_decision = _normalize(proposal.decision)
         normalized_question = _normalize(proposal.question)
-        if normalized_decision in seen_decisions:
-            raise ValueError(f"Duplicate clarification decision at proposal index {index}")
-        if normalized_question in seen_questions:
-            raise ValueError(f"Duplicate clarification question at proposal index {index}")
-        if proposal.related_requirement_id and proposal.related_requirement_id not in known_ids:
-            raise ValueError(f"Clarification decision references an unknown requirement at index {index}")
+        if not normalized_decision or not normalized_question:
+            continue
+        if normalized_decision in seen_decisions or normalized_question in seen_questions:
+            continue
+        related_req_id = (
+            proposal.related_requirement_id
+            if proposal.related_requirement_id in known_ids
+            else None
+        )
 
         decision_id = _next_identifier(requirements, "DEC")
         question_id = _next_identifier(questions, "Q")
-        if proposal.related_requirement_id and proposal.related_requirement_id.startswith("DEC-"):
-            parent_decision_id = proposal.related_requirement_id
+        if related_req_id and related_req_id.startswith("DEC-"):
+            parent_decision_id = related_req_id
             based_on_requirement_id = None
         else:
             parent_decision_id = None
-            based_on_requirement_id = proposal.related_requirement_id
+            based_on_requirement_id = related_req_id
 
         requirements.append(
             SessionRequirement(
@@ -263,6 +268,7 @@ def _append_decisions(
                 parent_question_id=parent_question_id,
             ).model_dump()
         )
+        active_question_count += 1
         known_ids.add(decision_id)
         seen_decisions.add(normalized_decision)
         seen_questions.add(normalized_question)
@@ -557,84 +563,107 @@ async def submit_clarification_answer(
         remaining_question_capacity = max(
             0, MAX_ACTIVE_CLARIFICATION_QUESTIONS - len(active_questions)
         )
-        context = {
-            "original_request": document["original_request"],
-            "requirements": active_requirements,
-            "requirement_ids": [
-                item["id"] for item in active_requirements
-                if item["information_source"] == "original_request"
-            ],
-            "decision_ids": [
-                item["id"] for item in active_requirements
-                if item["information_source"] != "original_request"
-            ],
-            "active_questions": [
-                {
-                    "id": item["id"],
-                    "requirement_id": item["requirement_id"],
-                    "question": item["question"],
-                    "answer": item.get("answer"),
-                    "skipped": item.get("skipped", False),
-                    "required": item["required"],
-                    "priority": item.get("priority", "required" if item.get("required") else "optional"),
-                }
-                for item in active_questions
-            ],
-            "remaining_question_capacity": remaining_question_capacity,
-            "answered_question": {
-                "id": question["id"],
-                "requirement_id": question["requirement_id"],
-                "question": question["question"],
-                "priority": question.get("priority", "required" if question.get("required") else "optional"),
-                "required": question["required"],
-            },
-            "answer": answer,
-        }
-        if remaining_question_capacity:
+        if remaining_question_capacity > 0:
+            context = {
+                "original_request": document["original_request"],
+                "requirements": active_requirements,
+                "requirement_ids": [
+                    item["id"] for item in active_requirements
+                    if item["information_source"] == "original_request"
+                ],
+                "decision_ids": [
+                    item["id"] for item in active_requirements
+                    if item["information_source"] != "original_request"
+                ],
+                "active_questions": [
+                    {
+                        "id": item["id"],
+                        "requirement_id": item["requirement_id"],
+                        "question": item["question"],
+                        "answer": item.get("answer"),
+                        "skipped": item.get("skipped", False),
+                        "required": item["required"],
+                        "priority": item.get("priority", "required" if item.get("required") else "optional"),
+                    }
+                    for item in active_questions
+                ],
+                "remaining_question_capacity": remaining_question_capacity,
+                "answered_question": {
+                    "id": question["id"],
+                    "requirement_id": question["requirement_id"],
+                    "question": question["question"],
+                    "priority": question.get("priority", "required" if question.get("required") else "optional"),
+                    "required": question["required"],
+                },
+                "answer": answer,
+            }
             followup_reference = _retrieve_reference_context(f"{question['question']} {answer}")
             if followup_reference:
                 context["reference_knowledge"] = followup_reference
-        prior_confirmed_snapshot = {
-            item["id"]: deepcopy(item)
-            for item in document["requirements"]
-            if item.get("active", True) and item.get("status") == "confirmed"
-        }
-        try:
-            raw_proposals = (
-                await generate_clarification_followups(context)
-                if remaining_question_capacity
-                else []
-            )
-            proposals = [
-                ClarificationDecisionDraft.model_validate(item)
-                for item in raw_proposals[:remaining_question_capacity]
-            ]
-            _append_decisions(
-                document,
-                proposals,
-                parent_question_id=question_id,
-            )
-            for confirmed_id, confirmed_item in prior_confirmed_snapshot.items():
-                current_match = next(
-                    (item for item in document["requirements"] if item["id"] == confirmed_id),
-                    None,
+            prior_confirmed_snapshot = {
+                item["id"]: deepcopy(item)
+                for item in document["requirements"]
+                if item.get("active", True) and item.get("status") == "confirmed"
+            }
+            try:
+                raw_proposals = await generate_clarification_followups(context)
+                if raw_proposals is None:
+                    raw_proposals = []
+                elif isinstance(raw_proposals, dict) and isinstance(raw_proposals.get("decisions"), list):
+                    raw_proposals = raw_proposals["decisions"]
+                proposals = []
+                for item in raw_proposals[:remaining_question_capacity]:
+                    try:
+                        proposals.append(ClarificationDecisionDraft.model_validate(item))
+                    except ValidationError as item_exc:
+                        logger.warning(
+                            "Skipped invalid follow-up proposal",
+                            extra={
+                                "request_id": current_request_id(),
+                                "session_id": str(session_id),
+                                "question_id": question_id,
+                                "stage": "followup_validation",
+                                "errors": item_exc.errors(),
+                            },
+                        )
+                if proposals:
+                    candidate_doc = deepcopy(document)
+                    _append_decisions(
+                        candidate_doc,
+                        proposals,
+                        parent_question_id=question_id,
+                    )
+                    for confirmed_id, confirmed_item in prior_confirmed_snapshot.items():
+                        current_match = next(
+                            (item for item in candidate_doc["requirements"] if item["id"] == confirmed_id),
+                            None,
+                        )
+                        if current_match != confirmed_item:
+                            raise ValueError("AI follow-ups cannot mutate confirmed requirements")
+                    document = candidate_doc
+            except Exception as exc:
+                # Follow-up AI failed or returned invalid output: preserve the client's answer anyway.
+                logger.warning(
+                    "Clarification follow-up generation failed; saved answer preserved",
+                    extra={
+                        "request_id": current_request_id(),
+                        "session_id": str(session_id),
+                        "question_id": question_id,
+                        "stage": "followup_ai_workflow",
+                        "exception_type": type(exc).__name__,
+                    },
                 )
-                if current_match != confirmed_item:
-                    raise ValueError("AI follow-ups cannot mutate confirmed requirements")
-        except IntegrationUnavailable:
-            raise
-        except Exception as exc:
-            raise AIProcessingError("Clarification follow-up returned invalid output") from exc
 
     now = datetime.now(timezone.utc)
-    document["revision"] = int(original_document.get("revision", 0)) + 1
+    base_revision = int(original_document.get("revision", 0))
+    document["revision"] = base_revision + 1
     document["updated_at"] = now
     _refresh_progress(document)
     try:
         result = collection.replace_one(
             {
                 **project_session_query(session_id, actor, "owner"),
-                "revision": original_document.get("revision", 0),
+                "revision": base_revision,
             },
             document,
             upsert=False,
