@@ -865,6 +865,9 @@ export function InvitationDetailCard({
         <footer className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border/70 pt-4">
           {isFreelancer ? (
             <>
+              <p className="mr-auto basis-full text-xs leading-relaxed text-muted-foreground">
+                Your decision is based on the clarification, BriefReady brief, and feasibility details above. Feasibility plan approval is a separate step after you accept the project.
+              </p>
               <button
                 type="button"
                 disabled={Boolean(busyAction)}
@@ -884,7 +887,7 @@ export function InvitationDetailCard({
                 ) : (
                   <UserCheck className="size-4" aria-hidden="true" />
                 )}
-                {busyAction === 'accept' ? 'Accepting & joining…' : 'Accept & join project'}
+                {busyAction === 'accept' ? 'Accepting project…' : 'Accept project'}
               </button>
             </>
           ) : (

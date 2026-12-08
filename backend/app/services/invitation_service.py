@@ -179,7 +179,11 @@ def create_invitation(
             recipient_id=freelancer_id,
             notification_type="INVITATION_RECEIVED",
             title=f"New invitation: {project_title}",
-            message=f"{client_name} invited you to review the BriefReady scope and feasibility for \"{project_title}\".",
+            message=(
+                f"{client_name} invited you to review the project clarification, any saved BriefReady brief, "
+                f"and the latest feasibility report if available for \"{project_title}\". Review the details, then accept "
+                "if you want to take on the project or decline."
+            ),
             related_session_id=project_id,
             related_invitation_id=invitation_id,
             link=f"/dashboard/invitations/{invitation_id}",
