@@ -311,8 +311,8 @@ export function CtaFooter() {
         <div className="grid gap-10 pt-12 sm:grid-cols-2 md:grid-cols-4">
           <div className="flex flex-col gap-3">
             <span className="flex items-center gap-3">
-              <LogoMark className="bg-card text-primary" />
-              <span className="text-lg font-bold tracking-tight">BriefReady</span>
+              <LogoMark tone="dark" className="h-9 w-11" />
+              <span className="text-lg font-bold tracking-tight text-white">BriefReady</span>
             </span>
             <p className="text-sm leading-relaxed text-primary-foreground/70">Evidence-backed scoping for clients and the people who build for them.</p>
           </div>

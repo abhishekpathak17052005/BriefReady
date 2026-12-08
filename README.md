@@ -1,6 +1,6 @@
 <div align="center">
 
-# BriefReady AI
+<img src="frontend/public/logo-light.svg" alt="BriefReady logo" width="240" />
 
 ### Turn messy client messages into evidence-backed, build-ready project briefs.
 
@@ -93,7 +93,7 @@ Unlike standard LLM wrappers that blindly trust model citations, [`backend/app/i
 | --- | --- |
 | **Frontend** | React 19, TypeScript 5.7, Vite 6, React Router 7, Tailwind CSS v4, Framer Motion 15, Recharts, Lucide Icons, Fontsource (`Inter`, `JetBrains Mono`) |
 | **Backend API** | Python 3.13, FastAPI, Uvicorn, Pydantic v2, `pydantic-settings` |
-| **AI Engine** | Google Gemini (`gemini-2.5-flash`), `langchain-google-genai`, sequential workflow controller (`ai_engine/`) |
+| **AI Engine** | Google Gemini (`gemini-3.5-flash-lite`), `langchain-google-genai`, sequential workflow controller (`ai_engine/`) |
 | **Storage & Vector (Optional)** | MongoDB Atlas (`pymongo[srv]`), Qdrant Cloud (`qdrant-client`) |
 
 ---
@@ -199,7 +199,7 @@ Template provided in [`backend/.env.example`](backend/.env.example). Never commi
 | `DEBUG` | `true` | Debug flag |
 | `API_V1_PREFIX` | `/api/v1` | Versioned API route prefix |
 | `GEMINI_API_KEY` | — | Google Gemini API credential |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model name |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model name |
 | `AI_TEMPERATURE` | `0.2` | Generation temperature |
 | `AI_MAX_OUTPUT_TOKENS` | `8192` | Max output tokens per LLM stage |
 | `MONGODB_URI` | — | MongoDB Atlas connection string |
