@@ -8,6 +8,9 @@ from ai_engine.app.nodes.analysis import (
 from ai_engine.app.nodes.feasibility import (
     assess_project_feasibility as _assess_project_feasibility,
 )
+from ai_engine.app.nodes.execution_phases import (
+    generate_execution_phases as _generate_execution_phases,
+)
 from ai_engine.app.workflows.brief_workflow import (
     build_brief_workflow,
     build_clarification_workflow,
@@ -93,4 +96,13 @@ async def assess_project_feasibility(context: dict) -> dict:
         return await _assess_project_feasibility(context)
     except Exception:
         logger.exception("Project feasibility assessment failed")
+        raise
+
+
+async def generate_execution_phases(context: dict) -> dict:
+    """Generate strictly ordered serial delivery phases for a clarification session."""
+    try:
+        return await _generate_execution_phases(context)
+    except Exception:
+        logger.exception("Execution phase generation failed")
         raise

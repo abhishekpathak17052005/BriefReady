@@ -169,3 +169,9 @@ def notifications_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["notifications"]
+
+
+def project_execution_phases_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_execution_phases"]

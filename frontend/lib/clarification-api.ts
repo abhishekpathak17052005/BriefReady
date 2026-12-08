@@ -546,6 +546,37 @@ export interface FeasibilityApprovalUpdatePayload {
   approval_notes?: string | null
 }
 
+export type ExecutionPhaseStatus = 'pending' | 'in_progress' | 'completed'
+
+export interface ExecutionPhaseItem {
+  phase_id: string
+  order: number
+  title: string
+  description: string
+  deliverables: string[]
+  estimated_duration: string
+  status: ExecutionPhaseStatus
+  completed_at: string | null
+  completed_by_user_id: string | null
+  completed_by_name: string | null
+  completion_note: string | null
+  email_sent: boolean
+  email_recipient: string | null
+  email_sent_at: string | null
+}
+
+export interface ExecutionPlanResponse {
+  session_id: string
+  project_title: string
+  generation_source: 'gemini_ai' | 'deterministic_fallback'
+  phases: ExecutionPhaseItem[]
+  current_phase_order: number | null
+  completed_count: number
+  total_count: number
+  created_at: string
+  updated_at: string
+}
+
 export interface RecentClarificationSession {
   sessionId: string
   projectDescription: string
@@ -1027,6 +1058,39 @@ export function resolveSessionFeasibilityRevision(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility/revisions/${encodeURIComponent(revisionId)}`,
     {
       method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  )
+}
+
+export function getSessionExecutionPhases(sessionId: string): Promise<ExecutionPlanResponse> {
+  return request<ExecutionPlanResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/phases`,
+  )
+}
+
+export function generateSessionExecutionPhases(
+  sessionId: string,
+  payload: { force_regenerate?: boolean } = {},
+): Promise<ExecutionPlanResponse> {
+  return request<ExecutionPlanResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/phases`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ force_regenerate: Boolean(payload.force_regenerate) }),
+    },
+  )
+}
+
+export function completeExecutionPhase(
+  sessionId: string,
+  phaseId: string,
+  payload: { completion_note?: string | null } = {},
+): Promise<ExecutionPlanResponse> {
+  return request<ExecutionPlanResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/phases/${encodeURIComponent(phaseId)}/complete`,
+    {
+      method: 'POST',
       body: JSON.stringify(payload),
     },
   )

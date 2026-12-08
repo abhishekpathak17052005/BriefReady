@@ -25,6 +25,7 @@ import { Link } from '@/components/navigation/link'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
 import { safeFeasibilityErrorMessage } from '@/lib/feasibility'
+import { ExecutionPhasesPanel } from '@/components/app/execution-phases-panel'
 import { FeasibilityDashboard } from '@/components/app/feasibility-dashboard'
 import { FreelancerAssignmentPanel } from '@/components/app/freelancer-assignment-panel'
 import { ProjectInvitationsPanel } from '@/components/app/invitation-views'
@@ -869,6 +870,11 @@ export function ClarificationSessionPage() {
         }}
         onRetryLoad={() => void refreshFeasibility(session.session_id)}
         onJumpToQuestion={jumpToQuestion}
+      />
+
+      <ExecutionPhasesPanel
+        sessionId={session.session_id}
+        userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
       />
 
       {canAnswerClarifications ? (

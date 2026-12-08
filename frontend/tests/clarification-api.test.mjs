@@ -28,6 +28,8 @@ const freelancerDiscovery = await vite.ssrLoadModule('/components/app/freelancer
 const navConfig = await vite.ssrLoadModule('/components/app/nav-config.ts')
 const profilePages = await vite.ssrLoadModule('/components/app/profile-pages.tsx')
 const invitationViews = await vite.ssrLoadModule('/components/app/invitation-views.tsx')
+const accessPages = await vite.ssrLoadModule('/components/app/access-pages.tsx')
+const executionPhasesPanel = await vite.ssrLoadModule('/components/app/execution-phases-panel.tsx')
 const require = createRequire(import.meta.url)
 const { MemoryRouter } = require('react-router-dom')
 const BASE_URL = api.API_BASE_URL
@@ -1891,6 +1893,24 @@ test('project intelligence APIs, cost breakdown, dynamic milestones, and plan ap
       freelancer_approved_at: null,
       notes: null,
     },
+    revision_requests: [
+      {
+        id: 'REV-001',
+        report_id: 'feasibility-report-1',
+        report_version: 1,
+        requested_by_user_id: 'freelancer-1',
+        requested_by_name: 'Maya Freelancer',
+        requested_by_role: 'FREELANCER',
+        target_area: 'effort_estimate',
+        reason: 'Payment webhook retries need additional QA time.',
+        suggested_correction: 'Add 10 hours to backend integration workstream.',
+        status: 'open',
+        client_response_note: null,
+        resolved_by_user_id: null,
+        resolved_at: null,
+        created_at: '2026-12-08T02:00:00Z',
+      },
+    ],
     is_approved: true,
   })
 
@@ -1900,6 +1920,8 @@ test('project intelligence APIs, cost breakdown, dynamic milestones, and plan ap
     calls.push({ url, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : undefined, headers: init.headers })
     if (url.endsWith('/feasibility/history')) return new Response(JSON.stringify([piReport]), { status: 200 })
     if (url.endsWith('/feasibility/approvals')) return new Response(JSON.stringify(piReport), { status: 200 })
+    if (url.endsWith('/feasibility/revisions/REV-001')) return new Response(JSON.stringify(piReport), { status: 200 })
+    if (url.endsWith('/feasibility/revisions')) return new Response(JSON.stringify(piReport), { status: 200 })
     if (url.endsWith('/feasibility')) return new Response(JSON.stringify(piReport), { status: 200 })
     throw new Error(`Unexpected URL: ${url}`)
   }
@@ -1912,8 +1934,23 @@ test('project intelligence APIs, cost breakdown, dynamic milestones, and plan ap
     recommendation_decisions: { 'REC-1': 'deferred' },
     approve_plan: true,
   })
+  await api.requestSessionFeasibilityRevision('session-pi', {
+    report_id: piReport.report_id,
+    target_area: 'effort_estimate',
+    reason: 'Need extra testing hours.',
+    suggested_correction: 'Add 10 hours to M2.',
+  })
+  await api.resolveSessionFeasibilityRevision('session-pi', 'REV-001', {
+    report_id: piReport.report_id,
+    status: 'addressed',
+    client_response_note: 'Approved extra testing buffer.',
+  })
   assert.equal(calls[0].body.hourly_rate_override, 85)
   assert.equal(calls[2].headers['X-CSRF-Token'], 'test-csrf')
+  assert.equal(calls[3].method, 'POST')
+  assert.equal(calls[3].headers['X-CSRF-Token'], 'test-csrf')
+  assert.equal(calls[4].method, 'PATCH')
+  assert.equal(calls[4].body.status, 'addressed')
 
   const clientHtml = renderToStaticMarkup(React.createElement(feasibilityDash.FeasibilityDashboard, {
     sessionId: 'session-pi',
@@ -1928,6 +1965,11 @@ test('project intelligence APIs, cost breakdown, dynamic milestones, and plan ap
   assert.ok(clientHtml.includes('Suggested split: 50%'))
   assert.ok(clientHtml.includes('Approve project plan'))
   assert.ok(clientHtml.includes('Defer'))
+  assert.ok(clientHtml.includes('Shared review &amp; mutual agreement'))
+  assert.ok(clientHtml.includes('REV-001'))
+  assert.ok(clientHtml.includes('Mark addressed'))
+  assert.ok(clientHtml.includes('Dismiss revision'))
+  assert.ok(!clientHtml.includes('Request Feasibility Revision'))
 
   const freelancerHtml = renderToStaticMarkup(React.createElement(feasibilityDash.FeasibilityDashboard, {
     sessionId: 'session-pi',
@@ -1936,7 +1978,14 @@ test('project intelligence APIs, cost breakdown, dynamic milestones, and plan ap
     userRole: 'FREELANCER',
   }))
   assert.ok(freelancerHtml.includes('Approve plan (Freelancer)'))
+  assert.ok(freelancerHtml.includes('Request Feasibility Revision'))
+  assert.ok(freelancerHtml.includes('Shared review &amp; mutual agreement'))
+  assert.ok(freelancerHtml.includes('Client: Approved'))
+  assert.ok(freelancerHtml.includes('Assigned freelancer: Pending'))
+  assert.ok(freelancerHtml.includes('REV-001'))
   assert.ok(!freelancerHtml.includes('Defer</button>'))
+  assert.ok(!freelancerHtml.includes('Add budget / deadline'))
+  assert.ok(!freelancerHtml.includes('Mark addressed'))
 
   const adminHtml = renderToStaticMarkup(React.createElement(feasibilityDash.FeasibilityDashboard, {
     sessionId: 'session-pi',
@@ -1953,4 +2002,191 @@ test('project intelligence APIs, cost breakdown, dynamic milestones, and plan ap
   }))
   assert.ok(staleClientHtml.includes('Reassess it before approving the plan'))
   assert.ok(!staleClientHtml.includes('Approve project plan'))
+})
+
+test('WorkspaceOverview renders safely for client role', async () => {
+  const overviewHtml = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      { initialEntries: ['/dashboard'] },
+      React.createElement(
+        authProvider.AuthProvider,
+        null,
+        React.createElement(accessPages.WorkspaceOverview, { role: 'CLIENT' }),
+      ),
+    ),
+  )
+  assert.ok(overviewHtml.includes('Operations overview'))
+})
+
+test('execution phases APIs send CSRF and sequential completion UI locks future phases cleanly', async () => {
+  const samplePlan = {
+    session_id: 'session-phases-1',
+    project_title: 'Demo Studio Site',
+    generation_source: 'gemini_ai',
+    current_phase_order: 2,
+    completed_count: 1,
+    total_count: 3,
+    created_at: '2026-12-08T10:00:00Z',
+    updated_at: '2026-12-08T11:00:00Z',
+    phases: [
+      {
+        phase_id: 'PHASE-1',
+        order: 1,
+        title: 'Phase 1: API & Data Architecture Design',
+        description: 'Design schemas and REST endpoints.',
+        deliverables: ['OpenAPI schema'],
+        estimated_duration: '3 days',
+        status: 'completed',
+        completed_at: '2026-12-08T11:00:00Z',
+        completed_by_user_id: 'freelancer-1',
+        completed_by_name: 'Maya Dev',
+        completion_note: 'Schemas locked',
+        email_sent: true,
+        email_recipient: 'maya@example.com',
+        email_sent_at: '2026-12-08T11:00:00Z',
+      },
+      {
+        phase_id: 'PHASE-2',
+        order: 2,
+        title: 'Phase 2: Frontend UI & User Workflows',
+        description: 'Build UI screens.',
+        deliverables: ['Responsive pages'],
+        estimated_duration: '5 days',
+        status: 'in_progress',
+        completed_at: null,
+        completed_by_user_id: null,
+        completed_by_name: null,
+        completion_note: null,
+        email_sent: false,
+        email_recipient: null,
+        email_sent_at: null,
+      },
+      {
+        phase_id: 'PHASE-3',
+        order: 3,
+        title: 'Phase 3: Backend API Testing',
+        description: 'Verify API tests.',
+        deliverables: ['Pytest suite'],
+        estimated_duration: '3 days',
+        status: 'pending',
+        completed_at: null,
+        completed_by_user_id: null,
+        completed_by_name: null,
+        completion_note: null,
+        email_sent: false,
+        email_recipient: null,
+        email_sent_at: null,
+      },
+    ],
+  }
+
+  const calls = []
+  globalThis.fetch = async (url, init = {}) => {
+    const csrf = csrfMockResponse(url, init)
+    if (csrf) return csrf
+    calls.push({ url, method: init.method ?? 'GET', headers: init.headers })
+    return new Response(JSON.stringify(samplePlan), { status: 200 })
+  }
+
+  const fetched = await api.getSessionExecutionPhases('session-phases-1')
+  assert.equal(fetched.total_count, 3)
+  await api.completeExecutionPhase('session-phases-1', 'PHASE-2', { completion_note: 'Done UI' })
+  assert.equal(calls[1].method, 'POST')
+  assert.ok(calls[1].url.endsWith('/clarification-sessions/session-phases-1/phases/PHASE-2/complete'))
+  assert.equal(calls[1].headers['X-CSRF-Token'], 'test-csrf')
+
+  const freelancerHtml = renderToStaticMarkup(React.createElement(executionPhasesPanel.ExecutionPhasesPanel, {
+    sessionId: 'session-phases-1',
+    userRole: 'FREELANCER',
+    initialPlan: samplePlan,
+  }))
+  assert.ok(freelancerHtml.includes('Mark Phase 2 as completed'))
+  assert.ok(!freelancerHtml.includes('Mark Phase 1 as completed'))
+  assert.ok(!freelancerHtml.includes('Mark Phase 3 as completed'))
+  assert.ok(freelancerHtml.includes('Locked · Complete Phase 2 first'))
+  assert.ok(freelancerHtml.includes('Email sent to maya@example.com'))
+
+  const clientHtml = renderToStaticMarkup(React.createElement(executionPhasesPanel.ExecutionPhasesPanel, {
+    sessionId: 'session-phases-1',
+    userRole: 'CLIENT',
+    initialPlan: samplePlan,
+  }))
+  assert.ok(!clientHtml.includes('Mark Phase 2 as completed'))
+  assert.ok(clientHtml.includes('1 of 3 completed (33%)'))
+})
+
+test('PRD brief editor treats unspecified visual design parameters as optional', () => {
+  const briefWithDesignParams = {
+    brief_id: 'BR-DESIGN-1',
+    brief_version: 1,
+    clarification_session_id: 'session-design-1',
+    draft_status: 'draft_awaiting_client_review',
+    created_at: '2026-12-08T00:00:00Z',
+    updated_at: '2026-12-08T00:00:00Z',
+    original_request: 'Build a studio website with case studies.',
+    requirements: [],
+    clarification_questions: [],
+    deliverables: ['Website'],
+    out_of_scope: [],
+    unresolved_decisions: [],
+    missing_information: [],
+    technical_suggestions: [],
+    design_parameters: [
+      {
+        key: 'theme_colors',
+        label: 'Website Theme & Color Palette',
+        status: 'confirmed',
+        selected_value: 'Modern dark theme with accent highlights',
+        question_id: 'Q-001',
+        note: 'Confirmed by client selection in clarification quiz.',
+      },
+      {
+        key: 'font_style',
+        label: 'Typography & Font Style',
+        status: 'missing_rollback_to_client',
+        selected_value: null,
+        question_id: 'Q-002',
+        note: 'Not described by client — rolled back to client for explicit selection before final build.',
+      },
+      {
+        key: 'animation_3d',
+        label: '3D Website & Animation Level',
+        status: 'confirmed',
+        selected_value: 'Interactive 3D website visuals (WebGL / Three.js)',
+        question_id: 'Q-003',
+        note: 'Confirmed by client selection in clarification quiz.',
+      },
+    ],
+    brief: { title: 'Studio Site', overview: 'Overview.', scope: 'Scope.', acceptance_criteria: [] },
+  }
+
+  const prdHtml = renderToStaticMarkup(React.createElement(prdEditor.PrdBriefEditor, {
+    sessionId: 'session-design-1',
+    initialBrief: briefWithDesignParams,
+    readOnly: true,
+    onSaved: () => {},
+  }))
+  assert.ok(prdHtml.includes('Visual design choices'))
+  assert.ok(prdHtml.includes('Unspecified preferences are optional design-stage choices'))
+  assert.ok(prdHtml.includes('Modern dark theme with accent highlights'))
+  assert.ok(prdHtml.includes('Interactive 3D website visuals (WebGL / Three.js)'))
+  assert.ok(prdHtml.includes('Optional later'))
+  assert.ok(prdHtml.includes('Not specified; can be decided during design.'))
+  assert.ok(!prdHtml.includes('Rollback to client'))
+  assert.ok(!prdHtml.includes('Return to client quiz'))
+  assert.ok(!prdHtml.includes('No unclear requirements recorded'))
+  assert.ok(!prdHtml.includes('No missing requirements recorded'))
+})
+
+test('ProjectAnalysisStepper displays total steps, current step, and step titles cleanly', async () => {
+  const newBriefForm = await vite.ssrLoadModule('/components/app/new-brief-form.tsx')
+  const html = renderToStaticMarkup(React.createElement(newBriefForm.ProjectAnalysisStepper, {
+    activeStep: 2,
+  }))
+  assert.ok(html.includes('Step 3 of 5'))
+  assert.ok(html.includes('3 / 5 steps (60%)'))
+  assert.ok(html.includes('Checking scope &amp; design parameters'))
+  assert.ok(html.includes('Preparing clarification quiz'))
+  assert.ok(html.includes('Saving project workspace'))
 })
