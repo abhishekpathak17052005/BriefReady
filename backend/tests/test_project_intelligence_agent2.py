@@ -14,12 +14,15 @@ import unittest
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
+from bson import ObjectId
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient
 
 from ai_engine.app.nodes.feasibility import normalize_gemini_feasibility_output
 from ai_engine.app.schemas import FeasibilityDraft
+from app.schemas.auth_schema import AuthUser
 from app.schemas.clarification_session_schema import (
     ClarificationSessionResponse,
     RequirementsContractScope,
@@ -33,6 +36,7 @@ from app.schemas.feasibility_schema import (
     FeasibilityRequest,
 )
 from app.services.project_intelligence_service import (
+    _scope_corpus,
     build_cost_estimate,
     build_timeline_plan,
     map_intelligence_status,
@@ -190,6 +194,39 @@ def _contract_ai_fintech_saas() -> RequirementsOutputContract:
     )
 
 
+def _contract_architecture_studio() -> RequirementsOutputContract:
+    original_request = (
+        "Build a clean website for our architecture studio with project case studies, "
+        "a gallery for each project, a blog, and a contact form."
+    )
+    requirements = [
+        ("STUDIO-001", "Website for the architecture studio", "website for our architecture studio"),
+        ("STUDIO-002", "Project case studies", "project case studies"),
+        ("STUDIO-003", "A gallery for each project", "a gallery for each project"),
+        ("STUDIO-004", "A blog for the studio", "a blog"),
+        ("STUDIO-005", "A contact form", "contact form"),
+    ]
+    return RequirementsOutputContract(
+        session_id="studio-session",
+        original_request=original_request,
+        session_status="complete",
+        session_revision=1,
+        confirmed_requirements=[
+            SessionRequirement(
+                id=req_id,
+                requirement=description,
+                status="confirmed",
+                reason="Explicitly stated in the original request.",
+                priority="required",
+                source_quote=quote,
+                information_source="original_request",
+                evidence={"verified": True, "method": "exact_substring"},
+            )
+            for req_id, description, quote in requirements
+        ],
+    )
+
+
 class MongoAwareFakeCollection(FakeCollection):
     def find_one(self, query: dict) -> dict | None:
         for doc in self.documents.values():
@@ -280,6 +317,8 @@ class TestProjectIntelligenceEngine(unittest.TestCase):
         )
         self.assertNotIn("brief", validation)
         self.assertNotIn("brief", ai_context)
+        self.assertIn("priority", validation["requirements"][0])
+        self.assertIn("priority", ai_context["questions"][0])
 
         changed_draft = {**draft, "scope": "A different unapproved scope"}
         _, _, changed_draft_hash = _build_contexts(
@@ -601,6 +640,246 @@ class TestProjectIntelligenceEngine(unittest.TestCase):
         infeasible_status, _, _ = map_intelligence_status(infeasible_assessment, clinic_contract)
         self.assertEqual(infeasible_status, "NOT_FEASIBLE")
 
+    def test_architecture_studio_estimate_and_milestones_use_only_confirmed_scope(self) -> None:
+        contract = _contract_architecture_studio()
+        assessment = validate_feasibility_report(
+            _sample_context(original_request=contract.original_request),
+            _sample_raw_report(
+                dependency_analysis={
+                    "status": "feasible",
+                    "summary": "No external service is confirmed.",
+                    "dependencies": [],
+                }
+            ),
+        )
+        self.assertIn(
+            "Not provided",
+            assessment.budget_feasibility.summary,
+        )
+        self.assertIn(
+            "feasibility cannot be fully assessed against this constraint.",
+            assessment.budget_feasibility.summary,
+        )
+        self.assertIn(
+            "feasibility cannot be fully assessed against this constraint.",
+            assessment.timeline_feasibility.summary,
+        )
+
+        cost = build_cost_estimate(contract, assessment, None, provisional=False)
+        line_items = {item.category: item for item in cost.line_items}
+        self.assertTrue(cost.effort_estimate_available)
+        self.assertEqual(line_items["ui_ux_design"].necessity, "required")
+        self.assertEqual(line_items["frontend_development"].necessity, "required")
+        self.assertEqual(line_items["backend_development"].necessity, "required")
+        for category in (
+            "database_implementation",
+            "authentication_and_security",
+            "ai_integration",
+            "third_party_integrations",
+            "cloud_infrastructure",
+        ):
+            self.assertEqual(line_items[category].necessity, "optional")
+            self.assertEqual(line_items[category].effort_hours_max, 0)
+        self.assertEqual(cost.recurring_expenses, [])
+
+        plan = build_timeline_plan(contract, assessment, cost, provisional=False)
+        milestone_text = " ".join(
+            value
+            for milestone in plan.milestones
+            for value in (
+                milestone.name,
+                milestone.description,
+                *milestone.tasks,
+                *milestone.deliverables,
+                *milestone.acceptance_criteria,
+            )
+        ).casefold()
+        for unrequested in ("database", "authentication", "salesforce", "ai workflow", "production deployment"):
+            self.assertNotIn(unrequested, milestone_text)
+        self.assertIn("case studies", milestone_text)
+        self.assertIn("contact form", milestone_text)
+        self.assertAlmostEqual(
+            sum(item.suggested_payment_percentage for item in plan.milestones), 100.0, places=1
+        )
+
+    def test_cms_and_crm_are_estimated_only_when_explicitly_confirmed(self) -> None:
+        assessment = validate_feasibility_report(
+            _sample_context(),
+            _sample_raw_report(
+                dependency_analysis={"status": "feasible", "summary": "No external services.", "dependencies": []}
+            ),
+        )
+        base = _contract_architecture_studio()
+
+        draft_brief = base.project_scope_and_deliverables.model_copy(
+            update={"draft_status": "draft_awaiting_client_review", "scope": "Add a CMS and CRM."}
+        )
+        draft_contract = base.model_copy(update={"project_scope_and_deliverables": draft_brief})
+        draft_cost = build_cost_estimate(draft_contract, assessment, None, provisional=True)
+        draft_items = {item.category: item for item in draft_cost.line_items}
+        self.assertEqual(draft_items["database_implementation"].necessity, "optional")
+        self.assertEqual(draft_items["third_party_integrations"].necessity, "optional")
+
+        cms_quote = "The staff must manage case-study and blog content through a CMS."
+        cms_contract = base.model_copy(
+            update={"original_request": f"{base.original_request} {cms_quote}"}
+        )
+        cms_requirement = SessionRequirement(
+            id="STUDIO-CMS",
+            requirement=cms_quote,
+            status="confirmed",
+            reason="Explicitly requested by the client.",
+            priority="required",
+            source_quote=cms_quote,
+            information_source="original_request",
+            evidence={"verified": True, "method": "exact_substring"},
+        )
+        cms_contract = cms_contract.model_copy(
+            update={"confirmed_requirements": [*base.confirmed_requirements, cms_requirement]}
+        )
+        cms_cost = build_cost_estimate(cms_contract, assessment, None, provisional=False)
+        cms_items = {item.category: item for item in cms_cost.line_items}
+        self.assertEqual(cms_items["database_implementation"].necessity, "required")
+
+        crm_quote = "The contact form must send enquiry details to Salesforce CRM."
+        crm_contract = base.model_copy(
+            update={"original_request": f"{base.original_request} {crm_quote}"}
+        )
+        crm_requirement = SessionRequirement(
+            id="STUDIO-CRM",
+            requirement=crm_quote,
+            status="confirmed",
+            reason="Explicitly requested by the client.",
+            priority="required",
+            source_quote=crm_quote,
+            information_source="original_request",
+            evidence={"verified": True, "method": "exact_substring"},
+        )
+        crm_contract = crm_contract.model_copy(
+            update={"confirmed_requirements": [*base.confirmed_requirements, crm_requirement]}
+        )
+        crm_cost = build_cost_estimate(crm_contract, assessment, None, provisional=False)
+        crm_items = {item.category: item for item in crm_cost.line_items}
+        self.assertEqual(crm_items["third_party_integrations"].necessity, "required")
+        self.assertTrue(any(item.category == "third_party_service" for item in crm_cost.recurring_expenses))
+
+    def test_negated_scope_does_not_add_ai_integrations_security_or_hosting_costs(self) -> None:
+        base = _contract_architecture_studio()
+        exclusion = "The client does not require AI, CRM integration, authentication, a database, or production hosting."
+        requirement = SessionRequirement(
+            id="STUDIO-EXCLUSIONS",
+            requirement=exclusion,
+            status="confirmed",
+            reason="The client explicitly excluded these workstreams.",
+            priority="important",
+            source_quote=exclusion,
+            information_source="original_request",
+            evidence={"verified": True, "method": "exact_substring"},
+        )
+        contract = base.model_copy(
+            update={
+                "original_request": f"{base.original_request} {exclusion}",
+                "confirmed_requirements": [*base.confirmed_requirements, requirement],
+            }
+        )
+        assessment = validate_feasibility_report(
+            _sample_context(original_request=contract.original_request),
+            _sample_raw_report(
+                recommendations=[
+                    {
+                        "category": "simpler_alternative",
+                        "title": "Consider an AI chatbot",
+                        "recommendation": "An AI chatbot could be considered as a future option.",
+                        "plain_language_risk_addressed": "No such feature is confirmed.",
+                        "target_dimension": "technical",
+                        "related_requirement_ids": [],
+                    }
+                ],
+                dependency_analysis={
+                    "status": "feasible",
+                    "summary": "No external service is required by confirmed scope.",
+                    "dependencies": [],
+                },
+            ),
+        )
+        estimate = build_cost_estimate(contract, assessment, None, provisional=False)
+        items = {item.category: item for item in estimate.line_items}
+        for category in (
+            "database_implementation",
+            "authentication_and_security",
+            "ai_integration",
+            "third_party_integrations",
+            "cloud_infrastructure",
+        ):
+            self.assertEqual(items[category].necessity, "optional", category)
+            self.assertEqual(items[category].effort_hours_max, 0, category)
+
+    def test_client_answer_is_not_counted_twice_in_confirmed_scope(self) -> None:
+        base = _contract_architecture_studio()
+        answer = SessionRequirement(
+            id="DEC-001",
+            requirement="The client wants to manage blog content through a CMS.",
+            status="confirmed",
+            reason="The client explicitly selected the option.",
+            priority="optional",
+            client_answer="I want to manage the blog content through a CMS.",
+            information_source="client_answer",
+        )
+        contract = base.model_copy(
+            update={
+                "confirmed_requirements": [*base.confirmed_requirements, answer],
+                "client_approved_decisions": [answer],
+            }
+        )
+        _, entries, _ = _scope_corpus(
+            contract,
+            validate_feasibility_report(
+                _sample_context(original_request=base.original_request),
+                _sample_raw_report(),
+            ),
+        )
+        self.assertEqual([item_id for item_id, _ in entries].count("DEC-001"), 1)
+
+    def test_client_approved_recommendation_can_become_scope_but_unknown_scope_cannot_be_estimated(self) -> None:
+        assessment = validate_feasibility_report(
+            _sample_context(),
+            _sample_raw_report(
+                dependency_analysis={"status": "feasible", "summary": "No external services.", "dependencies": []}
+            ),
+        )
+        base = _contract_architecture_studio()
+        explicit_choice = SessionRequirement(
+            id="DEC-001",
+            requirement="The client manages blog content through a CMS.",
+            status="confirmed",
+            reason="The client explicitly approved this optional recommendation.",
+            priority="optional",
+            client_answer="I want to manage the blog myself using a CMS.",
+            information_source="client_answer",
+        )
+        approved_contract = base.model_copy(
+            update={"confirmed_requirements": [], "client_approved_decisions": [explicit_choice]}
+        )
+        approved_cost = build_cost_estimate(approved_contract, assessment, None, provisional=False)
+        self.assertTrue(approved_cost.effort_estimate_available)
+        self.assertEqual(
+            next(item for item in approved_cost.line_items if item.category == "database_implementation").necessity,
+            "required",
+        )
+
+        unconfirmed = RequirementsOutputContract(
+            session_id="empty-scope",
+            original_request="We are still deciding what the product should do.",
+            session_status="in_progress",
+        )
+        no_scope_cost = build_cost_estimate(unconfirmed, assessment, None, provisional=True)
+        no_scope_plan = build_timeline_plan(unconfirmed, assessment, no_scope_cost, provisional=True)
+        self.assertFalse(no_scope_cost.effort_estimate_available)
+        self.assertIsNone(no_scope_cost.build_cost_min)
+        self.assertEqual(no_scope_cost.total_effort_hours_min, 0)
+        self.assertFalse(no_scope_plan.plan_available)
+        self.assertEqual(no_scope_plan.milestones, [])
+
 
 class TestProjectIntelligenceApiAndPreservation(unittest.TestCase):
     def setUp(self) -> None:
@@ -779,6 +1058,176 @@ class TestProjectIntelligenceApiAndPreservation(unittest.TestCase):
                 json={"report_id": version, "approve_plan": False},
             )
             self.assertEqual(admin_approval.status_code, 403, admin_approval.text)
+
+    def test_collaborative_feasibility_revisions_and_privacy_isolation(self) -> None:
+        unassigned_freelancer = AuthUser(
+            id="freelancer-unassigned",
+            full_name="Unassigned Freelancer",
+            email="unassigned@example.com",
+            role="FREELANCER",
+            status="ACTIVE",
+        )
+        override_route_auth(TEST_CLIENT)
+        with (
+            patch("app.database.mongodb.clarification_sessions_collection", return_value=self.sessions),
+            patch("app.services.feasibility_service.clarification_sessions_collection", return_value=self.sessions),
+            patch("app.services.feasibility_service.feasibility_reports_collection", return_value=self.reports),
+            patch("app.services.feasibility_service.briefs_collection", return_value=None),
+            patch("app.services.clarification_session_service.clarification_sessions_collection", return_value=self.sessions),
+            patch("app.services.clarification_session_service.briefs_collection", return_value=None),
+            patch("app.services.feasibility_service.retrieve_knowledge", return_value=("skipped_unavailable", [])),
+            patch(
+                "app.services.feasibility_service.assess_project_feasibility",
+                new=AsyncMock(return_value=_sample_raw_report()),
+            ),
+            patch("app.services.feasibility_service.notify_project_participants") as mock_notify,
+        ):
+            created = client.post(
+                f"/api/v1/clarification-sessions/{self.session_id}/feasibility",
+                json={"hourly_rate_override": 95.0, "hourly_rate_currency": "USD"},
+            )
+            self.assertEqual(created.status_code, 200, created.text)
+            v1 = created.json()
+            self.assertEqual(v1["revision_requests"], [])
+
+            # Assigned freelancer sees the exact same version.
+            override_route_auth(TEST_FREELANCER)
+            fl_view = client.get(f"/api/v1/clarification-sessions/{self.session_id}/feasibility")
+            self.assertEqual(fl_view.status_code, 200)
+            self.assertEqual(fl_view.json()["report_id"], v1["report_id"])
+            self.assertEqual(fl_view.json()["report_version"], 1)
+
+            # Unassigned freelancer cannot read or submit revisions.
+            override_route_auth(unassigned_freelancer)
+            self.assertEqual(
+                client.get(f"/api/v1/clarification-sessions/{self.session_id}/feasibility").status_code,
+                404,
+            )
+            self.assertEqual(
+                client.post(
+                    f"/api/v1/clarification-sessions/{self.session_id}/feasibility/revisions",
+                    json={
+                        "report_id": v1["report_id"],
+                        "target_area": "effort_estimate",
+                        "reason": "Need extra backend QA budget.",
+                        "suggested_correction": "Add 10 hours for integration testing.",
+                    },
+                ).status_code,
+                404,
+            )
+
+            # Assigned freelancer submits a structured revision request without changing confirmed requirements.
+            override_route_auth(TEST_FREELANCER)
+            before_reqs = deepcopy(self.sessions.documents[self.session_doc["_id"]]["requirements"])
+            rev_res = client.post(
+                f"/api/v1/clarification-sessions/{self.session_id}/feasibility/revisions",
+                json={
+                    "report_id": v1["report_id"],
+                    "target_area": "effort_estimate",
+                    "reason": "Payment webhook reconciliation requires retry testing.",
+                    "suggested_correction": "Increase integration hours by 12h in M2.",
+                },
+            )
+            self.assertEqual(rev_res.status_code, 200, rev_res.text)
+            with_rev = rev_res.json()
+            self.assertEqual(len(with_rev["revision_requests"]), 1)
+            rev = with_rev["revision_requests"][0]
+            self.assertEqual(rev["id"], "REV-001")
+            self.assertEqual(rev["requested_by_role"], "FREELANCER")
+            self.assertEqual(rev["status"], "open")
+            self.assertEqual(
+                self.sessions.documents[self.session_doc["_id"]]["requirements"],
+                before_reqs,
+            )
+            self.assertGreaterEqual(mock_notify.call_count, 2)
+
+            # Assigned freelancer cannot resolve their own revision request.
+            self.assertEqual(
+                client.patch(
+                    f"/api/v1/clarification-sessions/{self.session_id}/feasibility/revisions/REV-001",
+                    json={"report_id": v1["report_id"], "status": "addressed"},
+                ).status_code,
+                403,
+            )
+
+            # Project owner addresses the revision request and both approve v1.
+            override_route_auth(TEST_CLIENT)
+            resolved_res = client.patch(
+                f"/api/v1/clarification-sessions/{self.session_id}/feasibility/revisions/REV-001",
+                json={
+                    "report_id": v1["report_id"],
+                    "status": "addressed",
+                    "client_response_note": "Agreed to allocate extra testing buffer.",
+                },
+            )
+            self.assertEqual(resolved_res.status_code, 200, resolved_res.text)
+            resolved_rev = resolved_res.json()["revision_requests"][0]
+            self.assertEqual(resolved_rev["status"], "addressed")
+            self.assertEqual(resolved_rev["client_response_note"], "Agreed to allocate extra testing buffer.")
+
+            client.patch(
+                f"/api/v1/clarification-sessions/{self.session_id}/feasibility/approvals",
+                json={"report_id": v1["report_id"], "approve_plan": True},
+            )
+            override_route_auth(TEST_FREELANCER)
+            mutual = client.patch(
+                f"/api/v1/clarification-sessions/{self.session_id}/feasibility/approvals",
+                json={"report_id": v1["report_id"], "approve_plan": True},
+            )
+            self.assertEqual(mutual.status_code, 200)
+            self.assertEqual(mutual.json()["plan_approval"]["status"], "mutually_approved")
+
+            # New version starts clean with empty revisions and draft approvals, preserving v1 history.
+            override_route_auth(TEST_CLIENT)
+            v2_res = client.post(
+                f"/api/v1/clarification-sessions/{self.session_id}/feasibility",
+                json={"force_refresh": True, "hourly_rate_override": 110.0, "hourly_rate_currency": "USD"},
+            )
+            self.assertEqual(v2_res.status_code, 200)
+            v2 = v2_res.json()
+            self.assertEqual(v2["revision_requests"], [])
+            self.assertEqual(v2["plan_approval"]["status"], "draft")
+            history_items = client.get(
+                f"/api/v1/clarification-sessions/{self.session_id}/feasibility/history"
+            ).json()
+            self.assertEqual(len(history_items[1]["revision_requests"]), 1)
+
+    def test_legacy_objectid_session_opens_for_assigned_freelancer_while_invalid_id_returns_422(self) -> None:
+        legacy_oid = ObjectId()
+        legacy_oid_str = str(legacy_oid)
+        now = datetime.now(timezone.utc)
+        self.sessions.insert_one(
+            {
+                "_id": legacy_oid,
+                "created_by": TEST_CLIENT.id,
+                "owner_id": TEST_CLIENT.id,
+                "prd_title": "Demo E-Commerce Platform",
+                "prd_original_input": "Build a modern e-commerce platform.",
+                "status": "IN_PROGRESS",
+                "assigned_freelancer_ids": [TEST_FREELANCER.id],
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
+
+        override_route_auth(TEST_FREELANCER)
+        with (
+            patch("app.database.mongodb.clarification_sessions_collection", return_value=self.sessions),
+            patch("app.services.clarification_session_service.clarification_sessions_collection", return_value=self.sessions),
+        ):
+            ok_res = client.get(f"/api/v1/clarification-sessions/{legacy_oid_str}")
+            self.assertEqual(ok_res.status_code, 200, ok_res.text)
+            payload = ok_res.json()
+            self.assertEqual(payload["session_id"], legacy_oid_str)
+            self.assertEqual(payload["original_request"], "Build a modern e-commerce platform.")
+            self.assertEqual(payload["requirements"], [])
+
+            bad_res = client.get("/api/v1/clarification-sessions/not-a-valid-session")
+            self.assertEqual(bad_res.status_code, 422)
+
+            override_route_auth(TEST_OTHER_CLIENT)
+            forbidden_res = client.get(f"/api/v1/clarification-sessions/{legacy_oid_str}")
+            self.assertEqual(forbidden_res.status_code, 404)
 
 
 if __name__ == "__main__":

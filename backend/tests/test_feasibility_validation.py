@@ -289,6 +289,53 @@ class TestFeasibilityValidation(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(normalized["recommendations"][0]["category"], "scope_reduction")
         FeasibilityDraft.model_validate(normalized)
 
+    def test_repeated_feasibility_findings_are_collapsed_after_strict_validation(self) -> None:
+        raw = _sample_raw_report(
+            information_gaps=["Budget is not provided.", "  budget IS not provided!  "],
+            technical_feasibility={
+                **_sample_raw_report()["technical_feasibility"],
+                "implementation_challenges": [
+                    "Preventing spam on public appointment request forms",
+                    "  PREVENTING SPAM on public appointment request forms!  ",
+                ],
+            },
+            dependency_analysis={
+                "status": "feasible",
+                "summary": "No additional dependency is required.",
+                "dependencies": [
+                    {
+                        "name": "Web hosting service",
+                        "category": "hosting_infrastructure",
+                        "necessity": "required_by_scope",
+                        "reason": "Required to publish the clinic appointment website.",
+                        "evidence_refs": [],
+                    },
+                    {
+                        "name": " WEB HOSTING SERVICE ",
+                        "category": "hosting_infrastructure",
+                        "necessity": "required_by_scope",
+                        "reason": "The same web hosting service is needed to publish the site.",
+                        "evidence_refs": [],
+                    },
+                ],
+            },
+            recommendations=[
+                _sample_raw_report()["recommendations"][0],
+                {
+                    **_sample_raw_report()["recommendations"][0],
+                    "title": "Keep the first release small",
+                    "recommendation": "  LAUNCH with simple appointment requests before adding live calendar syncing! ",
+                },
+            ],
+        )
+
+        report = validate_feasibility_report(_sample_context(), raw)
+
+        self.assertEqual(report.information_gaps.count("Budget is not provided."), 1)
+        self.assertEqual(len(report.technical_feasibility.implementation_challenges), 1)
+        self.assertEqual(len(report.dependency_analysis.dependencies), 1)
+        self.assertEqual(len(report.recommendations), 1)
+
         phased = _sample_raw_report()
         phased["recommendations"][0].update(
             {

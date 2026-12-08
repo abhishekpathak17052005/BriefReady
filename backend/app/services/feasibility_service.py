@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from ai_engine.app.nodes.feasibility import FEASIBILITY_PROMPT_VERSION
 from app.database.mongodb import (
     briefs_collection,
     clarification_sessions_collection,
@@ -24,11 +25,18 @@ from app.schemas.clarification_session_schema import (
     RequirementsOutputContract,
 )
 from app.schemas.auth_schema import AuthUser
-from app.security.resource_access import project_session_query
+from app.security.resource_access import (
+    SessionIdentifier,
+    find_project_session_document,
+    project_session_query,
+)
 from app.schemas.feasibility_schema import (
     FeasibilityApprovalUpdateRequest,
     FeasibilityReportResponse,
     FeasibilityRequest,
+    FeasibilityRevisionCreateRequest,
+    FeasibilityRevisionRequestEntry,
+    FeasibilityRevisionResolveRequest,
     PlanApprovalRecord,
     RecommendationDecisionRecord,
 )
@@ -45,6 +53,7 @@ from app.services.project_intelligence_service import (
     resolve_estimation_rates,
     suppress_unverified_legacy_prices,
 )
+from app.services.notification_service import notify_project_participants
 from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError
 
 logger = logging.getLogger("briefready")
@@ -86,16 +95,16 @@ def _without_internal_fields(document: dict[str, Any]) -> dict[str, Any]:
         for key, value in document.items()
         if key not in {
             "_id", "_source_evidence_support", "owner_id",
-            "assigned_freelancer_ids", "authorization_revision",
+            "assigned_freelancer_ids", "authorization_revision", "_ai_metadata",
         }
     }
 
 
 def _load_session(
-    collection, session_id: UUID, actor: AuthUser, access: str = "read"
+    collection, session_id: SessionIdentifier, actor: AuthUser, access: str = "read"
 ) -> tuple[dict[str, Any], ClarificationSessionResponse]:
     try:
-        raw_session = collection.find_one(project_session_query(session_id, actor, access))
+        raw_session = find_project_session_document(collection, session_id, actor, access)
     except Exception as exc:
         raise DatabaseError("Clarification session could not be retrieved") from exc
     if raw_session is None:
@@ -207,6 +216,7 @@ def _build_contexts(
             "requirement_id": item.requirement_id,
             "question": item.question,
             "why_needed": item.why_needed,
+            "priority": item.priority,
             "required": item.required,
             "answer": item.answer,
             "skipped": item.skipped,
@@ -357,6 +367,25 @@ async def _resolve_requirements_contract(
         )
 
 
+def _is_provider_unavailable_error(exc: Exception) -> bool:
+    name = type(exc).__name__
+    msg = str(exc).upper()
+    if name in {
+        "ServiceUnavailable",
+        "ResourceExhausted",
+        "TooManyRequests",
+        "DeadlineExceeded",
+        "TimeoutError",
+        "APIConnectionError",
+    }:
+        return True
+    if name == "GoogleAPIError" and any(
+        token in msg for token in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "DEADLINE_EXCEEDED", "TIMEOUT")
+    ):
+        return True
+    return False
+
+
 async def assess_clarification_session_feasibility(
     session_id: UUID,
     request: FeasibilityRequest | None = None,
@@ -369,7 +398,7 @@ async def assess_clarification_session_feasibility(
     reports = feasibility_reports_collection()
     if sessions is None or reports is None:
         raise DatabaseError("Feasibility assessment requires an active MongoDB connection")
-    _, session = _load_session(sessions, session_id, actor, access="owner")
+    session_document, session = _load_session(sessions, session_id, actor, access="owner")
     linked_brief = _load_linked_brief(session.generated_brief_id, session.session_id)
     contract = await _resolve_requirements_contract(session_id, actor, session, linked_brief)
     retrieval_status, reference_knowledge, reference_fingerprint = (
@@ -422,6 +451,9 @@ async def assess_clarification_session_feasibility(
     except IntegrationUnavailable:
         raise
     except Exception as exc:
+        if _is_provider_unavailable_error(exc):
+            logger.warning("AI feasibility provider unavailable: %s", type(exc).__name__)
+            raise IntegrationUnavailable("AI feasibility service is temporarily unavailable") from exc
         details = _assessment_failure_details("ai_generation", exc)
         raise AIProcessingError("Feasibility assessment failed or returned invalid output", details=details) from exc
 
@@ -488,6 +520,7 @@ async def assess_clarification_session_feasibility(
             "timeline_plan": timeline_plan.model_dump(),
             "recommendation_decisions": {},
             "plan_approval": PlanApprovalRecord().model_dump(),
+            "revision_requests": [],
             "is_approved": False,
         }
     )
@@ -500,10 +533,21 @@ async def assess_clarification_session_feasibility(
 
     document = report.model_dump()
     document["_id"] = storage_id
+    document["_ai_metadata"] = {"feasibility_prompt_version": FEASIBILITY_PROMPT_VERSION}
     try:
         reports.insert_one(document)
     except Exception as exc:
         raise DatabaseError("Feasibility report could not be saved") from exc
+
+    notify_project_participants(
+        session_document,
+        actor_id=actor.id,
+        notification_type="FEASIBILITY_REPORT_READY",
+        title="Feasibility report is ready",
+        message=f"A new feasibility report is available for {report.report_id}.",
+        related_session_id=session.session_id,
+        link=f"/dashboard/clarification-sessions/{session.session_id}/feasibility",
+    )
 
     return report
 
@@ -594,27 +638,30 @@ async def list_clarification_session_feasibility_history(
     return results
 
 
-async def update_clarification_session_feasibility_approvals(
-    session_id: UUID,
-    request: FeasibilityApprovalUpdateRequest,
-    *,
+def _actor_permissions(
+    raw_session: dict[str, Any],
     actor: AuthUser,
-) -> FeasibilityReportResponse:
-    """Record recommendation decisions and explicit client/freelancer plan approvals."""
-    sessions = clarification_sessions_collection()
-    reports = feasibility_reports_collection()
-    if sessions is None or reports is None:
-        raise DatabaseError("Feasibility approvals require an active MongoDB connection")
+) -> tuple[bool, bool, bool]:
+    """Return (is_client_owner, is_owner_or_admin, is_assigned_freelancer) for a session."""
+    is_client_owner = actor.role == "CLIENT" and str(raw_session.get("owner_id") or "") == actor.id
+    is_owner_or_admin = actor.role == "ADMIN" or is_client_owner
+    is_assigned_freelancer = (
+        actor.role == "FREELANCER"
+        and actor.id in list(raw_session.get("assigned_freelancer_ids") or [])
+    )
+    return is_client_owner, is_owner_or_admin, is_assigned_freelancer
 
-    raw_session, session = _load_session(sessions, session_id, actor, access="read")
-    existing_reports = _list_session_reports(reports, session.session_id)
-    if not existing_reports:
-        raise NotFoundError("No feasibility report exists for this clarification session")
 
+def _resolve_target_report_with_staleness(
+    existing_reports: list[dict[str, Any]],
+    report_id: str | None,
+    session: ClarificationSessionResponse,
+) -> tuple[dict[str, Any], bool, str | None]:
+    """Select the target report version (or latest) and compute current staleness status."""
     target_doc = existing_reports[0]
-    if request.report_id:
+    if report_id:
         matched = next(
-            (doc for doc in existing_reports if doc.get("report_id") == request.report_id),
+            (doc for doc in existing_reports if doc.get("report_id") == report_id),
             None,
         )
         if matched is None:
@@ -634,19 +681,57 @@ async def update_clarification_session_feasibility_approvals(
         reference_fingerprint=reference_fingerprint,
     )
     report_is_stale, stale_reason = _staleness_status(target_doc, session, current_hash)
+    return target_doc, report_is_stale, stale_reason
+
+
+def _persist_updated_report(
+    reports: Any,
+    session_id: UUID,
+    next_doc: dict[str, Any],
+    *,
+    error_message: str,
+) -> tuple[FeasibilityReportResponse, Any]:
+    """Validate and update an existing persisted feasibility report version in MongoDB."""
+    cleaned = suppress_unverified_legacy_prices(next_doc)
+    validated_response = FeasibilityReportResponse.model_validate(cleaned)
+    version = int(validated_response.report_version)
+    storage_id = f"feasibility-session:{session_id}:v{version:03d}"
+    persisted_doc = validated_response.model_dump()
+    persisted_doc["_id"] = storage_id
+    try:
+        saved = reports.replace_one({"_id": storage_id}, persisted_doc, upsert=False)
+    except Exception as exc:
+        raise DatabaseError(error_message) from exc
+    return validated_response, saved
+
+
+async def update_clarification_session_feasibility_approvals(
+    session_id: UUID,
+    request: FeasibilityApprovalUpdateRequest,
+    *,
+    actor: AuthUser,
+) -> FeasibilityReportResponse:
+    """Record recommendation decisions and explicit client/freelancer plan approvals."""
+    sessions = clarification_sessions_collection()
+    reports = feasibility_reports_collection()
+    if sessions is None or reports is None:
+        raise DatabaseError("Feasibility approvals require an active MongoDB connection")
+
+    raw_session, session = _load_session(sessions, session_id, actor, access="read")
+    existing_reports = _list_session_reports(reports, session.session_id)
+    if not existing_reports:
+        raise NotFoundError("No feasibility report exists for this clarification session")
+
+    target_doc, report_is_stale, stale_reason = _resolve_target_report_with_staleness(
+        existing_reports, request.report_id, session
+    )
     if request.approve_plan is True and report_is_stale:
         raise SessionConflictError(
             "Feasibility report is stale; reassess it before approving the plan."
         )
 
-    is_client_owner = (
-        actor.role == "CLIENT"
-        and str(raw_session.get("owner_id") or "") == actor.id
-    )
-    is_owner_or_admin = actor.role == "ADMIN" or is_client_owner
-    is_assigned_freelancer = (
-        actor.role == "FREELANCER"
-        and actor.id in list(raw_session.get("assigned_freelancer_ids") or [])
+    is_client_owner, is_owner_or_admin, is_assigned_freelancer = _actor_permissions(
+        raw_session, actor
     )
 
     if request.recommendation_decisions is not None and not is_owner_or_admin:
@@ -679,6 +764,8 @@ async def update_clarification_session_feasibility_approvals(
             ).model_dump()
 
     plan_approval = PlanApprovalRecord.model_validate(target_doc.get("plan_approval") or {})
+    previous_client_approval = plan_approval.client_approved
+    previous_freelancer_approval = plan_approval.freelancer_approved
     if request.approve_plan is not None:
         if actor.role == "FREELANCER":
             plan_approval.freelancer_approved = bool(request.approve_plan)
@@ -711,15 +798,180 @@ async def update_clarification_session_feasibility_approvals(
         "stale_reason": stale_reason,
         "updated_at": now,
     }
-    next_doc = suppress_unverified_legacy_prices(next_doc)
-    validated_response = FeasibilityReportResponse.model_validate(next_doc)
-    version = int(validated_response.report_version)
-    storage_id = f"feasibility-session:{session.session_id}:v{version:03d}"
-    persisted_doc = validated_response.model_dump()
-    persisted_doc["_id"] = storage_id
-    try:
-        reports.replace_one({"_id": storage_id}, persisted_doc, upsert=False)
-    except Exception as exc:
-        raise DatabaseError("Feasibility approval state could not be saved") from exc
+    validated_response, saved = _persist_updated_report(
+        reports,
+        session.session_id,
+        next_doc,
+        error_message="Feasibility approval state could not be saved",
+    )
 
+    approval_changed = (
+        previous_client_approval != plan_approval.client_approved
+        or previous_freelancer_approval != plan_approval.freelancer_approved
+    )
+    if saved.matched_count == 1 and approval_changed:
+        approval_status = plan_approval.status.replace("_", " ")
+        notify_project_participants(
+            raw_session,
+            actor_id=actor.id,
+            notification_type="FEASIBILITY_PLAN_APPROVAL_UPDATED",
+            title="Feasibility plan approval updated",
+            message=f"The feasibility plan for report {validated_response.report_id} is now {approval_status}.",
+            related_session_id=session.session_id,
+            link=f"/dashboard/clarification-sessions/{session.session_id}/feasibility",
+        )
+
+    return validated_response
+
+
+async def request_feasibility_revision(
+    session_id: UUID,
+    request: FeasibilityRevisionCreateRequest,
+    *,
+    actor: AuthUser,
+) -> FeasibilityReportResponse:
+    """Record a collaborative feasibility revision request from an assigned freelancer without altering confirmed scope."""
+    sessions = clarification_sessions_collection()
+    reports = feasibility_reports_collection()
+    if sessions is None or reports is None:
+        raise DatabaseError("Feasibility revision requests require an active MongoDB connection")
+
+    raw_session, session = _load_session(sessions, session_id, actor, access="read")
+    is_client_owner, is_owner_or_admin, is_assigned_freelancer = _actor_permissions(
+        raw_session, actor
+    )
+    if not (is_assigned_freelancer or is_owner_or_admin or is_client_owner):
+        raise FeasibilityForbiddenError(
+            "Only project collaborators can request a feasibility revision"
+        )
+
+    existing_reports = _list_session_reports(reports, session.session_id)
+    if not existing_reports:
+        raise NotFoundError("No feasibility report exists for this clarification session")
+
+    target_doc, report_is_stale, stale_reason = _resolve_target_report_with_staleness(
+        existing_reports, request.report_id, session
+    )
+    now = datetime.now(timezone.utc)
+    existing_revisions = [
+        dict(entry)
+        for entry in list(target_doc.get("revision_requests") or [])
+        if isinstance(entry, dict)
+    ]
+    used_ids = {str(entry.get("id") or "") for entry in existing_revisions}
+    counter = len(existing_revisions) + 1
+    revision_id = f"REV-{counter:03d}"
+    while revision_id in used_ids:
+        counter += 1
+        revision_id = f"REV-{counter:03d}"
+
+    new_entry = FeasibilityRevisionRequestEntry(
+        id=revision_id,
+        report_id=str(target_doc.get("report_id") or ""),
+        report_version=int(target_doc.get("report_version") or 1),
+        requested_by_user_id=actor.id,
+        requested_by_name=actor.full_name,
+        requested_by_role=actor.role,
+        target_area=request.target_area,
+        reason=request.reason,
+        suggested_correction=request.suggested_correction,
+        status="open",
+        created_at=now,
+    ).model_dump()
+
+    next_doc = {
+        **target_doc,
+        "revision_requests": [*existing_revisions, new_entry],
+        "is_stale": report_is_stale,
+        "stale_reason": stale_reason,
+        "updated_at": now,
+    }
+    validated_response, saved = _persist_updated_report(
+        reports,
+        session.session_id,
+        next_doc,
+        error_message="Feasibility revision request could not be saved",
+    )
+    if saved.matched_count == 1:
+        area_label = request.target_area.replace("_", " ")
+        notify_project_participants(
+            raw_session,
+            actor_id=actor.id,
+            notification_type="FEASIBILITY_PLAN_APPROVAL_UPDATED",
+            title="Feasibility revision requested",
+            message=f"{actor.full_name} requested a feasibility revision ({revision_id}) on {area_label}.",
+            related_session_id=session.session_id,
+            link=f"/dashboard/clarification-sessions/{session.session_id}/feasibility",
+        )
+    return validated_response
+
+
+async def resolve_feasibility_revision(
+    session_id: UUID,
+    revision_id: str,
+    request: FeasibilityRevisionResolveRequest,
+    *,
+    actor: AuthUser,
+) -> FeasibilityReportResponse:
+    """Allow the project owner or an admin to mark a feasibility revision request as addressed or dismissed."""
+    sessions = clarification_sessions_collection()
+    reports = feasibility_reports_collection()
+    if sessions is None or reports is None:
+        raise DatabaseError("Feasibility revision resolution requires an active MongoDB connection")
+
+    raw_session, session = _load_session(sessions, session_id, actor, access="read")
+    _, is_owner_or_admin, _ = _actor_permissions(raw_session, actor)
+    if not is_owner_or_admin:
+        raise FeasibilityForbiddenError(
+            "Only the project owner or an admin can resolve feasibility revision requests"
+        )
+
+    existing_reports = _list_session_reports(reports, session.session_id)
+    if not existing_reports:
+        raise NotFoundError("No feasibility report exists for this clarification session")
+
+    target_doc, report_is_stale, stale_reason = _resolve_target_report_with_staleness(
+        existing_reports, request.report_id, session
+    )
+    now = datetime.now(timezone.utc)
+    updated_revisions: list[dict[str, Any]] = []
+    matched = False
+    for entry in list(target_doc.get("revision_requests") or []):
+        if not isinstance(entry, dict):
+            continue
+        item = dict(entry)
+        if item.get("id") == revision_id:
+            item["status"] = request.status
+            item["client_response_note"] = request.client_response_note
+            item["resolved_by_user_id"] = actor.id
+            item["resolved_at"] = now
+            matched = True
+        updated_revisions.append(item)
+
+    if not matched:
+        raise NotFoundError("Feasibility revision request was not found")
+
+    next_doc = {
+        **target_doc,
+        "revision_requests": updated_revisions,
+        "is_stale": report_is_stale,
+        "stale_reason": stale_reason,
+        "updated_at": now,
+    }
+    validated_response, saved = _persist_updated_report(
+        reports,
+        session.session_id,
+        next_doc,
+        error_message="Feasibility revision update could not be saved",
+    )
+    if saved.matched_count == 1:
+        notify_project_participants(
+            raw_session,
+            actor_id=actor.id,
+            notification_type="FEASIBILITY_PLAN_APPROVAL_UPDATED",
+            title="Feasibility revision updated",
+            message=f"{actor.full_name} marked feasibility revision {revision_id} as {request.status}.",
+            related_session_id=session.session_id,
+            link=f"/dashboard/clarification-sessions/{session.session_id}/feasibility",
+        )
     return validated_response

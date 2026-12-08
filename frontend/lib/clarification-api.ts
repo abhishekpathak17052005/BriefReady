@@ -384,6 +384,7 @@ export interface RecurringCostItem {
 }
 
 export interface CostEstimateSummary {
+  effort_estimate_available?: boolean
   provisional: boolean
   pricing_status: 'configured' | 'rate_configuration_missing'
   currency: string | null
@@ -419,6 +420,7 @@ export interface ProjectMilestone {
 }
 
 export interface TimelinePlan {
+  plan_available?: boolean
   provisional: boolean
   total_duration_weeks_min: number
   total_duration_weeks_max: number
@@ -430,6 +432,46 @@ export interface TimelinePlan {
 }
 
 export type RecommendationDecisionStatus = 'pending' | 'accepted' | 'deferred' | 'ignored'
+
+export type RevisionTargetArea =
+  | 'effort_estimate'
+  | 'budget'
+  | 'timeline'
+  | 'dependencies'
+  | 'risks'
+  | 'milestones'
+  | 'recommendations'
+  | 'scope_requirements'
+
+export interface FeasibilityRevisionRequestEntry {
+  id: string
+  report_id: string
+  report_version: number
+  requested_by_user_id: string
+  requested_by_name: string
+  requested_by_role: 'CLIENT' | 'FREELANCER' | 'ADMIN'
+  target_area: RevisionTargetArea
+  reason: string
+  suggested_correction: string
+  status: 'open' | 'addressed' | 'dismissed'
+  client_response_note: string | null
+  resolved_by_user_id: string | null
+  resolved_at: string | null
+  created_at: string
+}
+
+export interface FeasibilityRevisionCreatePayload {
+  report_id?: string | null
+  target_area: RevisionTargetArea
+  reason: string
+  suggested_correction: string
+}
+
+export interface FeasibilityRevisionResolvePayload {
+  report_id?: string | null
+  status: 'addressed' | 'dismissed'
+  client_response_note?: string | null
+}
 
 export interface RecommendationDecisionRecord {
   recommendation_id: string
@@ -483,6 +525,7 @@ export interface FeasibilityReport {
   timeline_plan?: TimelinePlan | null
   recommendation_decisions?: Record<string, RecommendationDecisionRecord>
   plan_approval?: PlanApprovalRecord
+  revision_requests?: FeasibilityRevisionRequestEntry[]
   is_approved?: boolean
 }
 
@@ -955,6 +998,33 @@ export function updateSessionFeasibilityApprovals(
 ): Promise<FeasibilityReport> {
   return request<FeasibilityReport>(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility/approvals`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  )
+}
+
+export function requestSessionFeasibilityRevision(
+  sessionId: string,
+  payload: FeasibilityRevisionCreatePayload,
+): Promise<FeasibilityReport> {
+  return request<FeasibilityReport>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility/revisions`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  )
+}
+
+export function resolveSessionFeasibilityRevision(
+  sessionId: string,
+  revisionId: string,
+  payload: FeasibilityRevisionResolvePayload,
+): Promise<FeasibilityReport> {
+  return request<FeasibilityReport>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility/revisions/${encodeURIComponent(revisionId)}`,
     {
       method: 'PATCH',
       body: JSON.stringify(payload),

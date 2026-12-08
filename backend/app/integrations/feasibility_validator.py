@@ -126,6 +126,19 @@ _BUDGET_QUESTION_CUE = re.compile(r"\b(?:budget|cost|spend|spending|pricing|pric
 _TIMELINE_QUESTION_CUE = re.compile(r"\b(?:timeline|deadline|launch|timeframe|target\s+date|schedule|when)\b", re.IGNORECASE)
 
 
+def _dedupe_text_items(values: list[str]) -> list[str]:
+    """Remove repeated findings after whitespace/case/punctuation normalization."""
+    result: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        cleaned = " ".join(value.split()).strip()
+        key = re.sub(r"[^a-z0-9]+", " ", cleaned.casefold()).strip()
+        if cleaned and key and key not in seen:
+            seen.add(key)
+            result.append(cleaned)
+    return result
+
+
 def _split_clauses(text: str) -> list[str]:
     return [match.group(0).strip() for match in re.finditer(r"[^.!?\n;]+", text) if match.group(0).strip()]
 
@@ -679,8 +692,8 @@ def validate_feasibility_report(
         complexity_level=tech_draft.complexity_level,
         risk_severity=tech_draft.risk_severity,
         summary=tech_draft.summary.strip(),
-        technical_constraints=list(tech_draft.technical_constraints),
-        implementation_challenges=list(tech_draft.implementation_challenges),
+        technical_constraints=_dedupe_text_items(tech_draft.technical_constraints),
+        implementation_challenges=_dedupe_text_items(tech_draft.implementation_challenges),
         evidence_refs=_verify_refs(tech_draft.evidence_refs, "Technical feasibility"),
     )
 
@@ -703,13 +716,11 @@ def validate_feasibility_report(
         pref_note = constraints.budget_preference_only or budget_draft.vague_preference_noted
         if pref_note:
             budget_summary = (
-                f'You mentioned "{pref_note}", which expresses a preference rather than a fixed spending limit. '
-                "Without a specific budget figure, we cannot yet confirm whether the requested features fit your budget."
+                f'Not provided — feasibility cannot be fully assessed against this constraint. '
+                f'"{pref_note}" is a preference, not a measurable spending limit.'
             )
         else:
-            budget_summary = (
-                "No budget was provided, so we cannot yet determine whether the requested features fit your spending limit."
-            )
+            budget_summary = "Not provided — feasibility cannot be fully assessed against this constraint."
         budget = BudgetFeasibility(
             status="insufficient_information",
             budget_provided=False,
@@ -717,7 +728,7 @@ def validate_feasibility_report(
             vague_preference_noted=pref_note,
             budget_evidence=None,
             summary=budget_summary,
-            cost_drivers=list(budget_draft.cost_drivers),
+            cost_drivers=_dedupe_text_items(budget_draft.cost_drivers),
             risks=[],
         )
     else:
@@ -734,8 +745,8 @@ def validate_feasibility_report(
             vague_preference_noted=budget_draft.vague_preference_noted,
             budget_evidence=resolved_budget_ev,
             summary=budget_draft.summary.strip(),
-            cost_drivers=list(budget_draft.cost_drivers),
-            risks=list(budget_draft.risks),
+            cost_drivers=_dedupe_text_items(budget_draft.cost_drivers),
+            risks=_dedupe_text_items(budget_draft.risks),
         )
 
     timeline_draft = draft.timeline_feasibility
@@ -748,13 +759,11 @@ def validate_feasibility_report(
         pref_note = constraints.deadline_preference_only or timeline_draft.vague_preference_noted
         if pref_note:
             timeline_summary = (
-                f'You mentioned "{pref_note}", which expresses a preference rather than a target launch date. '
-                "Without a specific timeline or deadline, we cannot yet evaluate schedule feasibility."
+                f'Not provided — feasibility cannot be fully assessed against this constraint. '
+                f'"{pref_note}" is a preference, not a measurable target date.'
             )
         else:
-            timeline_summary = (
-                "No target deadline or timeline was provided, so schedule feasibility cannot yet be confirmed."
-            )
+            timeline_summary = "Not provided — feasibility cannot be fully assessed against this constraint."
         timeline = TimelineFeasibility(
             status="insufficient_information",
             deadline_provided=False,
@@ -778,20 +787,28 @@ def validate_feasibility_report(
             vague_preference_noted=timeline_draft.vague_preference_noted,
             deadline_evidence=resolved_deadline_ev,
             summary=timeline_draft.summary.strip(),
-            critical_path_risks=list(timeline_draft.critical_path_risks),
+            critical_path_risks=_dedupe_text_items(timeline_draft.critical_path_risks),
         )
 
     # Dependency analysis
-    dep_items = [
-        DependencyItem(
+    dep_items: list[DependencyItem] = []
+    seen_dependencies: set[tuple[str, str, str]] = set()
+    for item in draft.dependency_analysis.dependencies:
+        dependency_key = (
+            re.sub(r"\W+", " ", item.name.casefold()).strip(),
+            item.category,
+            item.necessity,
+        )
+        if dependency_key in seen_dependencies:
+            continue
+        seen_dependencies.add(dependency_key)
+        dep_items.append(DependencyItem(
             name=item.name.strip(),
             category=item.category,
             necessity=item.necessity,
             reason=item.reason.strip(),
             evidence_refs=_verify_refs(item.evidence_refs, f"Dependency '{item.name}'"),
-        )
-        for item in draft.dependency_analysis.dependencies
-    ]
+        ))
     dependencies = DependencyAnalysis(
         status=draft.dependency_analysis.status,
         assessment_completeness=draft.dependency_analysis.assessment_completeness,
@@ -853,10 +870,18 @@ def validate_feasibility_report(
                 )
 
     recommendations: list[AdvisoryRecommendation] = []
-    for index, rec in enumerate(draft.recommendations, start=1):
+    seen_recommendations: set[tuple[str, str]] = set()
+    for rec in draft.recommendations:
         related_ids = _validate_requirement_ids(
-            rec.related_requirement_ids, f"Recommendation REC-{index:03d}"
+            rec.related_requirement_ids, f"Recommendation REC-{len(recommendations) + 1:03d}"
         )
+        rec_key = (
+            rec.category,
+            re.sub(r"\W+", " ", rec.recommendation.casefold()).strip(),
+        )
+        if rec_key in seen_recommendations:
+            continue
+        seen_recommendations.add(rec_key)
         verified_sources: list[KnowledgeSourceRef] = []
         seen_doc_ids: set[str] = set()
         for src_ref in rec.source_references:
@@ -867,7 +892,7 @@ def validate_feasibility_report(
 
         recommendations.append(
             AdvisoryRecommendation(
-                id=f"REC-{index:03d}",
+                id=f"REC-{len(recommendations) + 1:03d}",
                 category=rec.category,
                 title=rec.title.strip(),
                 recommendation=rec.recommendation.strip(),
@@ -881,7 +906,9 @@ def validate_feasibility_report(
         )
 
     # Information gaps: always include missing budget / timeline deterministically
-    info_gaps = [gap.strip() for gap in draft.information_gaps if isinstance(gap, str) and gap.strip()]
+    info_gaps = _dedupe_text_items(
+        [gap for gap in draft.information_gaps if isinstance(gap, str) and gap.strip()]
+    )
     if not constraints.budget_provided and not any("budget" in g.lower() for g in info_gaps):
         info_gaps.append("A specific project budget has not been provided yet.")
     if not constraints.deadline_provided and not any(

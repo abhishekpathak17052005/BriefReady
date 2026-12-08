@@ -22,12 +22,16 @@ import {
 import {
   assessSessionFeasibility,
   getSessionFeasibilityHistory,
+  requestSessionFeasibilityRevision,
+  resolveSessionFeasibilityRevision,
   updateSessionFeasibilityApprovals,
   type AdvisoryRecommendation,
   type ClarificationSession,
   type FeasibilityEvidenceRef,
   type FeasibilityReport,
+  type FeasibilityRevisionRequestEntry,
   type RecommendationDecisionRecord,
+  type RevisionTargetArea,
 } from '@/lib/clarification-api'
 import {
   AI_SUGGESTION_LABEL,
@@ -45,6 +49,8 @@ import {
   PLAN_APPROVAL_META,
   RECOMMENDATION_CATEGORY_LABELS,
   RECOMMENDATION_TARGET_DIMENSION_LABELS,
+  REVISION_STATUS_META,
+  REVISION_TARGET_AREA_LABELS,
   RISK_SEVERITY_META,
   safeFeasibilityErrorMessage,
   VERDICT_META,
@@ -223,13 +229,24 @@ export function FeasibilityDashboard({
   const [actionError, setActionError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
   const [showConstraintInputs, setShowConstraintInputs] = useState(false)
+  const [showAllRisks, setShowAllRisks] = useState(false)
   const [budgetInput, setBudgetInput] = useState('')
   const [budgetCurrency, setBudgetCurrency] = useState<(typeof SUPPORTED_BUDGET_CURRENCIES)[number]>('INR')
   const [deadlineInput, setDeadlineInput] = useState('')
   const [hourlyRateInput, setHourlyRateInput] = useState('')
   const [reviewBusyId, setReviewBusyId] = useState('')
   const [reviewError, setReviewError] = useState('')
+  const [showRevisionForm, setShowRevisionForm] = useState(false)
+  const [revisionTargetArea, setRevisionTargetArea] = useState<RevisionTargetArea>('effort_estimate')
+  const [revisionReason, setRevisionReason] = useState('')
+  const [revisionSuggestion, setRevisionSuggestion] = useState('')
+  const [submittingRevision, setSubmittingRevision] = useState(false)
+  const [revisionError, setRevisionError] = useState('')
+  const [resolvingRevisionId, setResolvingRevisionId] = useState('')
+  const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({})
   const inFlightRef = useRef(false)
+  const isFreelancerView = userRole === 'FREELANCER'
+  const canManageScope = !readOnly && !isFreelancerView
 
   useEffect(() => {
     setSelectedVersionReport(null)
@@ -277,6 +294,19 @@ export function FeasibilityDashboard({
 
   const dimensions = useMemo(() => (report ? buildFeasibilityDimensions(report) : []), [report])
   const risks = useMemo(() => (report ? buildRiskAndConflictItems(report) : []), [report])
+  const visibleRisks = useMemo(() => {
+    const severityRank = { critical: 0, high: 1, medium: 2, low: 3 } as const
+    const prioritized = [...risks].sort(
+      (left, right) => severityRank[left.severity] - severityRank[right.severity],
+    )
+    return showAllRisks ? prioritized : prioritized.slice(0, 3)
+  }, [risks, showAllRisks])
+  const visibleCostItems = useMemo(
+    () => report?.cost_estimate?.line_items.filter(
+      (item) => item.necessity === 'required' || item.effort_hours_max > 0,
+    ) ?? [],
+    [report?.cost_estimate?.line_items],
+  )
   const missingItems = useMemo(
     () => (report ? buildMissingInformationItems(report, session) : []),
     [report, session],
@@ -366,11 +396,79 @@ export function FeasibilityDashboard({
     }
   }
 
+  async function handleRequestRevision() {
+    if (!report || submittingRevision || !sessionId) return
+    const reason = revisionReason.trim()
+    const suggested = revisionSuggestion.trim()
+    if (reason.length < 5 || suggested.length < 5) {
+      setRevisionError('Provide both a clear reason and suggested correction (at least 5 characters each).')
+      return
+    }
+    setSubmittingRevision(true)
+    setRevisionError('')
+    setStatusMessage('')
+    try {
+      const updated = await requestSessionFeasibilityRevision(sessionId, {
+        report_id: report.report_id,
+        target_area: revisionTargetArea,
+        reason,
+        suggested_correction: suggested,
+      })
+      setSelectedVersionReport(updated)
+      if (!rawReport || updated.report_id === rawReport.report_id) {
+        onReportChange?.(updated)
+      }
+      setRevisionReason('')
+      setRevisionSuggestion('')
+      setShowRevisionForm(false)
+      setStatusMessage(`Feasibility revision request submitted on report v${updated.report_version}.`)
+    } catch (cause) {
+      setRevisionError(safeFeasibilityErrorMessage(cause, 'Could not submit feasibility revision request.'))
+    } finally {
+      setSubmittingRevision(false)
+    }
+  }
+
+  async function handleResolveRevision(
+    entry: FeasibilityRevisionRequestEntry,
+    status: 'addressed' | 'dismissed',
+  ) {
+    if (!report || resolvingRevisionId || !sessionId) return
+    setResolvingRevisionId(entry.id)
+    setRevisionError('')
+    setStatusMessage('')
+    try {
+      const note = resolutionNotes[entry.id]?.trim() || undefined
+      const updated = await resolveSessionFeasibilityRevision(sessionId, entry.id, {
+        report_id: report.report_id,
+        status,
+        client_response_note: note ?? null,
+      })
+      setSelectedVersionReport(updated)
+      if (!rawReport || updated.report_id === rawReport.report_id) {
+        onReportChange?.(updated)
+      }
+      setStatusMessage(`Revision request ${entry.id} marked as ${status}.`)
+    } catch (cause) {
+      setRevisionError(safeFeasibilityErrorMessage(cause, 'Could not update feasibility revision request.'))
+    } finally {
+      setResolvingRevisionId('')
+    }
+  }
+
+  const budgetMissing = !report?.budget_feasibility?.budget_provided || report?.budget_feasibility?.status === 'insufficient_information'
+
   const constraintForm = showConstraintInputs && (
-    <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
+    <div className="mt-4 grid gap-3 rounded-xl border-2 border-emerald-400 bg-emerald-50/70 p-4 shadow-sm sm:grid-cols-2">
+      <div className="flex items-center gap-2 border-b border-emerald-200 pb-2 sm:col-span-2">
+        <CircleDollarSign className="size-4 text-emerald-700" aria-hidden="true" />
+        <p className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+          Budget, deadline &amp; rate configuration
+        </p>
+      </div>
       <div>
-        <label htmlFor="feasibility-budget-input" className="block text-xs font-semibold text-slate-700">
-          Optional measurable budget
+        <label htmlFor="feasibility-budget-input" className="block text-xs font-bold text-emerald-950">
+          Optional measurable budget (highlighted)
         </label>
         <div className="mt-1 grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
           <input
@@ -382,7 +480,7 @@ export function FeasibilityDashboard({
             value={budgetInput}
             onChange={(event) => setBudgetInput(event.target.value)}
             placeholder="e.g., 20000"
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="w-full rounded-md border-2 border-emerald-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           />
           <label htmlFor="feasibility-budget-currency" className="sr-only">Budget and planning currency</label>
           <select
@@ -468,14 +566,19 @@ export function FeasibilityDashboard({
           </p>
         </div>
 
-        {report && !readOnly && (
+        {report && canManageScope && (
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setShowConstraintInputs((prev) => !prev)}
               disabled={assessing}
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className={`inline-flex items-center gap-1.5 rounded-md border-2 px-3.5 py-2 text-xs font-bold shadow-sm transition disabled:opacity-50 ${
+                budgetMissing
+                  ? 'border-amber-500 bg-amber-50 text-amber-950 ring-2 ring-amber-400/30 hover:bg-amber-100'
+                  : 'border-emerald-600 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-500/20 hover:bg-emerald-100'
+              }`}
             >
+              <CircleDollarSign className={`size-4 ${budgetMissing ? 'text-amber-700' : 'text-emerald-700'}`} aria-hidden="true" />
               {showConstraintInputs ? 'Hide constraints' : 'Add budget / deadline'}
             </button>
             <button
@@ -493,9 +596,108 @@ export function FeasibilityDashboard({
             </button>
           </div>
         )}
+
+        {report && isFreelancerView && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowRevisionForm((prev) => !prev)}
+              disabled={submittingRevision}
+              className="inline-flex items-center gap-1.5 rounded-md border-2 border-indigo-500 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-950 shadow-sm transition hover:bg-indigo-100 disabled:opacity-50"
+            >
+              <ShieldAlert className="size-4 text-indigo-700" aria-hidden="true" />
+              {showRevisionForm ? 'Close revision form' : 'Request Feasibility Revision'}
+            </button>
+          </div>
+        )}
       </div>
 
-      {constraintForm}
+      {canManageScope && constraintForm}
+
+      {report && isFreelancerView && showRevisionForm && (
+        <div className="mt-4 rounded-xl border-2 border-indigo-300 bg-indigo-50/70 p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2 border-b border-indigo-200 pb-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-indigo-950">
+              Request Feasibility Revision (Version {report.report_version})
+            </p>
+            <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-800 border border-indigo-200">
+              Does not alter client-confirmed scope
+            </span>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="feasibility-revision-area" className="block text-xs font-semibold text-slate-800">
+                Section or estimate to challenge
+              </label>
+              <select
+                id="feasibility-revision-area"
+                value={revisionTargetArea}
+                disabled={submittingRevision}
+                onChange={(event) => setRevisionTargetArea(event.target.value as RevisionTargetArea)}
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+              >
+                {(Object.keys(REVISION_TARGET_AREA_LABELS) as RevisionTargetArea[]).map((areaKey) => (
+                  <option key={areaKey} value={areaKey}>
+                    {REVISION_TARGET_AREA_LABELS[areaKey]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="feasibility-revision-reason" className="block text-xs font-semibold text-slate-800">
+                Why needs revision
+              </label>
+              <textarea
+                id="feasibility-revision-reason"
+                rows={3}
+                disabled={submittingRevision}
+                value={revisionReason}
+                onChange={(event) => setRevisionReason(event.target.value)}
+                placeholder="e.g., Payment webhook reconciliation and retry handling add backend testing effort."
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+              />
+            </div>
+            <div>
+              <label htmlFor="feasibility-revision-suggestion" className="block text-xs font-semibold text-slate-800">
+                Suggested adjustment
+              </label>
+              <textarea
+                id="feasibility-revision-suggestion"
+                rows={3}
+                disabled={submittingRevision}
+                value={revisionSuggestion}
+                onChange={(event) => setRevisionSuggestion(event.target.value)}
+                placeholder="e.g., Increase backend integration estimate by 12–16 hours and add a dependency risk item."
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+              />
+            </div>
+          </div>
+          {revisionError && (
+            <p role="alert" className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-800">
+              {revisionError}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              disabled={submittingRevision}
+              onClick={() => setShowRevisionForm(false)}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={submittingRevision}
+              onClick={() => void handleRequestRevision()}
+              className="inline-flex items-center gap-1.5 rounded-md bg-indigo-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+            >
+              {submittingRevision && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+              {submittingRevision ? 'Submitting…' : 'Submit revision request'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {statusMessage && (
         <p role="status" className="mt-4 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900">
@@ -556,8 +758,9 @@ export function FeasibilityDashboard({
                 type="button"
                 disabled={assessing}
                 onClick={() => setShowConstraintInputs((prev) => !prev)}
-                className="rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-md border-2 border-emerald-600 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-950 shadow-sm ring-2 ring-emerald-500/20 transition hover:bg-emerald-100 disabled:opacity-50"
               >
+                <CircleDollarSign className="size-4 text-emerald-700" aria-hidden="true" />
                 {showConstraintInputs ? 'Hide budget / deadline inputs' : 'Provide budget / deadline'}
               </button>
             </div>
@@ -586,7 +789,7 @@ export function FeasibilityDashboard({
                   </p>
                 </div>
               </div>
-              {!readOnly && (
+              {canManageScope && (
                 <button
                   type="button"
                   disabled={assessing}
@@ -692,6 +895,40 @@ export function FeasibilityDashboard({
             <p className="mt-3 text-sm leading-6 text-slate-800">
               {report.verdict_summary || VERDICT_META[report.overall_verdict].description}
             </p>
+            {report.plan_approval && (
+              <div className="mt-3 rounded-lg border border-slate-200 bg-white/85 px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">
+                    Shared review &amp; mutual agreement (Version {report.report_version})
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-semibold ${
+                        report.plan_approval.client_approved
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                          : 'border-slate-200 bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      Client: {report.plan_approval.client_approved ? 'Approved' : 'Pending'}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-semibold ${
+                        report.plan_approval.freelancer_approved
+                          ? 'border-indigo-300 bg-indigo-50 text-indigo-900'
+                          : 'border-slate-200 bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      Assigned freelancer: {report.plan_approval.freelancer_approved ? 'Approved' : 'Pending'}
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-1.5 text-slate-600">
+                  {isFreelancerView
+                    ? 'You see the exact same report version as the client. Challenge estimates or risks via Request Feasibility Revision, or approve this plan version while the client retains scope & budget control.'
+                    : 'Both client and assigned freelancer review this exact report version and must approve the same non-stale version before proceeding.'}
+                </p>
+              </div>
+            )}
             {report.disclaimer && (
               <p className="mt-3 text-xs text-slate-600">{report.disclaimer}</p>
             )}
@@ -706,16 +943,28 @@ export function FeasibilityDashboard({
               {dimensions.map((dim) => {
                 const Icon = DIMENSION_ICONS[dim.key]
                 const statusMeta = DIMENSION_STATUS_META[dim.status]
+                const isBudget = dim.key === 'budget'
+                const cardClass = isBudget
+                  ? dim.status === 'insufficient_information' || dim.status === 'infeasible'
+                    ? 'border-2 border-amber-400 bg-amber-50/40 shadow-sm ring-2 ring-amber-400/20'
+                    : 'border-2 border-emerald-400 bg-emerald-50/40 shadow-sm ring-2 ring-emerald-500/15'
+                  : 'border border-slate-200 bg-white'
                 return (
                   <article
                     key={dim.key}
-                    className={`flex flex-col rounded-xl border border-slate-200 bg-white p-4 ${
+                    className={`flex flex-col rounded-xl p-4 ${cardClass} ${
                       dim.key === 'conflicts' ? 'md:col-span-2' : ''
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="flex size-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                        <span
+                          className={`flex size-8 items-center justify-center rounded-lg ${
+                            isBudget
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
                           <Icon className="size-4" aria-hidden="true" />
                         </span>
                         <h4 className="text-sm font-semibold text-slate-900">{dim.title}</h4>
@@ -864,6 +1113,15 @@ export function FeasibilityDashboard({
             <h3 id="feasibility-risks-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
               D. Risks and conflicts
             </h3>
+            {risks.length > 3 && (
+              <button
+                type="button"
+                className="mt-2 text-xs font-semibold text-emerald-800 underline underline-offset-2"
+                onClick={() => setShowAllRisks((shown) => !shown)}
+              >
+                {showAllRisks ? 'Show top three' : `Show all ${risks.length} risks`}
+              </button>
+            )}
             {risks.length > 0 ? (
               <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
@@ -877,7 +1135,7 @@ export function FeasibilityDashboard({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
-                    {risks.map((risk) => {
+                    {visibleRisks.map((risk) => {
                       const sev = RISK_SEVERITY_META[risk.severity]
                       return (
                         <tr key={risk.id} className="align-top">
@@ -1046,13 +1304,17 @@ export function FeasibilityDashboard({
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                   <p className="text-xs font-semibold text-slate-500">Estimated Build Effort</p>
                   <p className="mt-1 text-lg font-bold text-slate-900">
-                    {report.cost_estimate.total_effort_hours_min}–{report.cost_estimate.total_effort_hours_max} hrs
+                    {report.cost_estimate.effort_estimate_available === false
+                      ? 'Not available until scope is confirmed'
+                      : `${report.cost_estimate.total_effort_hours_min}–${report.cost_estimate.total_effort_hours_max} hrs`}
                   </p>
                 </div>
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
                   <p className="text-xs font-semibold text-emerald-800">Estimated Build Cost</p>
                   <p className="mt-1 text-lg font-bold text-slate-950">
-                    {report.cost_estimate.build_cost_min !== null && report.cost_estimate.build_cost_max !== null && report.cost_estimate.currency
+                    {report.cost_estimate.effort_estimate_available === false
+                      ? 'Not available until scope is confirmed'
+                      : report.cost_estimate.build_cost_min !== null && report.cost_estimate.build_cost_max !== null && report.cost_estimate.currency
                       ? formatCurrencyRange(report.cost_estimate.build_cost_min, report.cost_estimate.build_cost_max, report.cost_estimate.currency)
                       : 'Rate card not configured'}
                   </p>
@@ -1060,14 +1322,21 @@ export function FeasibilityDashboard({
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                   <p className="text-xs font-semibold text-slate-500">Recurring Infra &amp; 3rd-Party (Est.)</p>
                   <p className="mt-1 text-lg font-bold text-slate-900">
-                    {report.cost_estimate.recurring_monthly_min !== null && report.cost_estimate.recurring_monthly_max !== null && report.cost_estimate.currency
+                    {report.cost_estimate.recurring_expenses.length === 0
+                      ? 'No recurring providers confirmed'
+                      : report.cost_estimate.recurring_monthly_min !== null && report.cost_estimate.recurring_monthly_max !== null && report.cost_estimate.currency
                       ? formatCurrencyRange(report.cost_estimate.recurring_monthly_min, report.cost_estimate.recurring_monthly_max, report.cost_estimate.currency)
                       : 'Provider quote required'}
-                    <span className="text-xs font-normal text-slate-600"> / mo</span>
+                    {report.cost_estimate.recurring_expenses.length > 0 && <span className="text-xs font-normal text-slate-600"> / mo</span>}
                   </p>
                 </div>
               </div>
 
+              {report.cost_estimate.effort_estimate_available === false ? (
+                <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-600">
+                  Workstream estimates will appear after at least one requirement or client decision is confirmed.
+                </p>
+              ) : (
               <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
                   <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
@@ -1080,7 +1349,7 @@ export function FeasibilityDashboard({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
-                    {report.cost_estimate.line_items.map((item) => (
+                    {visibleCostItems.map((item) => (
                       <tr key={item.category} className="align-top">
                         <td className="px-3 py-2.5">
                           <p className="font-semibold text-slate-900">{item.label}</p>
@@ -1098,7 +1367,11 @@ export function FeasibilityDashboard({
                           </span>
                         </td>
                         <td className="px-3 py-2.5 font-mono text-xs text-slate-700">
-                          {item.effort_hours_min}–{item.effort_hours_max}h{item.hourly_rate !== null && item.currency ? ` @ ${item.currency} ${item.hourly_rate}/h` : ' · rate not configured'}
+                          {report.cost_estimate?.effort_estimate_available === false
+                            ? 'Not estimated · scope unconfirmed'
+                            : item.necessity === 'optional' && item.effort_hours_max === 0
+                              ? 'Not included in confirmed scope'
+                              : `${item.effort_hours_min}–${item.effort_hours_max}h${item.hourly_rate !== null && item.currency ? ` @ ${item.currency} ${item.hourly_rate}/h` : ' · rate not configured'}`}
                         </td>
                         <td className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-900">
                           {item.cost_min !== null && item.cost_max !== null && item.currency
@@ -1112,6 +1385,7 @@ export function FeasibilityDashboard({
                   </tbody>
                 </table>
               </div>
+              )}
 
               {report.cost_estimate.recurring_expenses.length > 0 && (
                 <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
@@ -1165,11 +1439,9 @@ export function FeasibilityDashboard({
                     H. Delivery timeline, milestones &amp; plan approval
                   </h3>
                   <p className="mt-1 text-xs text-slate-600">
-                    Estimated duration:{' '}
-                    <strong className="text-slate-900">
-                      {report.timeline_plan.total_duration_weeks_min}–{report.timeline_plan.total_duration_weeks_max} weeks
-                    </strong>
-                    {' '}across {report.timeline_plan.milestones.length} scope-driven milestones.
+                    {report.timeline_plan.plan_available === false
+                      ? 'A delivery plan will be available after project scope is confirmed.'
+                      : <>Estimated duration: <strong className="text-slate-900">{report.timeline_plan.total_duration_weeks_min}–{report.timeline_plan.total_duration_weeks_max} weeks</strong> across {report.timeline_plan.milestones.length} scope-driven milestones.</>}
                   </p>
                 </div>
 
@@ -1179,7 +1451,7 @@ export function FeasibilityDashboard({
                       ? 'This report is stale. The project owner must reassess it before plan approval.'
                       : 'This report is stale. Reassess it before approving the plan.'}
                   </p>
-                ) : effectiveCanApprovePlan ? (
+                ) : effectiveCanApprovePlan && report.timeline_plan.plan_available !== false ? (
                   <button
                     type="button"
                     disabled={updatingApprovals}
@@ -1243,6 +1515,121 @@ export function FeasibilityDashboard({
               <p className="mt-2.5 text-xs text-slate-500">
                 {report.timeline_plan.payment_disclaimer}
               </p>
+            </section>
+          )}
+
+          {/* I. Collaborative Feasibility Revision Requests */}
+          {((report.revision_requests?.length ?? 0) > 0 || isFreelancerView) && (
+            <section aria-labelledby="feasibility-revisions-heading">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 id="feasibility-revisions-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                    I. Collaborative revision requests
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {isFreelancerView
+                      ? 'Suggest effort, risk, dependency, budget, or milestone revisions for the client to review without modifying confirmed client requirements.'
+                      : 'Revision challenges raised by the assigned freelancer. If you change scope, budget, or timeline to address a request, run Reassess to create a new version for mutual re-approval.'}
+                  </p>
+                </div>
+                {isFreelancerView && !showRevisionForm && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRevisionForm(true)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-900 hover:bg-indigo-100"
+                  >
+                    <ShieldAlert className="size-3.5" aria-hidden="true" />
+                    Request Feasibility Revision
+                  </button>
+                )}
+              </div>
+
+              {revisionError && !showRevisionForm && (
+                <p role="alert" className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  {revisionError}
+                </p>
+              )}
+
+              {report.revision_requests && report.revision_requests.length > 0 ? (
+                <ul className="mt-3 space-y-3">
+                  {report.revision_requests.map((entry) => {
+                    const statusMeta = REVISION_STATUS_META[entry.status] ?? REVISION_STATUS_META.open
+                    const busy = resolvingRevisionId === entry.id
+                    return (
+                      <li key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-mono text-[11px] font-semibold text-slate-600">
+                              {entry.id} · {REVISION_TARGET_AREA_LABELS[entry.target_area] ?? entry.target_area} · v{entry.report_version}
+                            </p>
+                            <p className="mt-0.5 text-xs font-medium text-slate-800">
+                              Raised by {entry.requested_by_name} ({entry.requested_by_role.toLowerCase()})
+                            </p>
+                          </div>
+                          <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}>
+                            {statusMeta.label}
+                          </span>
+                        </div>
+                        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                          <div className="rounded border border-slate-200 bg-white p-2.5">
+                            <p className="font-semibold text-slate-700">Reason</p>
+                            <p className="mt-0.5 text-slate-700">{entry.reason}</p>
+                          </div>
+                          <div className="rounded border border-indigo-200 bg-indigo-50/40 p-2.5">
+                            <p className="font-semibold text-indigo-950">Suggested correction</p>
+                            <p className="mt-0.5 text-slate-700">{entry.suggested_correction}</p>
+                          </div>
+                        </div>
+                        {entry.client_response_note && (
+                          <p className="mt-2 rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-emerald-950">
+                            <strong>Client note:</strong> {entry.client_response_note}
+                          </p>
+                        )}
+                        {canManageScope && entry.status === 'open' && (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
+                            <input
+                              type="text"
+                              disabled={busy}
+                              value={resolutionNotes[entry.id] ?? ''}
+                              onChange={(event) =>
+                                setResolutionNotes((prev) => ({
+                                  ...prev,
+                                  [entry.id]: event.target.value,
+                                }))
+                              }
+                              placeholder="Optional client response note…"
+                              aria-label={`Response note for ${entry.id}`}
+                              className="min-w-[14rem] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                            />
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleResolveRevision(entry, 'addressed')}
+                                className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                              >
+                                {busy ? 'Saving…' : 'Mark addressed'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleResolveRevision(entry, 'dismissed')}
+                                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                              >
+                                Dismiss revision
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-4 text-xs text-slate-600">
+                  No feasibility revision requests have been raised on report v{report.report_version} yet.
+                </p>
+              )}
             </section>
           )}
         </div>

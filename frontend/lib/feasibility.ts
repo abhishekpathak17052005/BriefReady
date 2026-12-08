@@ -6,12 +6,34 @@ import {
   type DimensionStatus,
   type FeasibilityEvidenceRef,
   type FeasibilityReport,
+  type FeasibilityRevisionRequestEntry,
   type FeasibilityVerdict,
   type IntelligenceStatus,
   type KnowledgeSourceRef,
   type PlanApprovalRecord,
+  type RevisionTargetArea,
   type RiskSeverity,
 } from './clarification-api'
+
+export const REVISION_TARGET_AREA_LABELS: Record<RevisionTargetArea, string> = {
+  effort_estimate: 'Effort & hours estimate',
+  budget: 'Budget feasibility',
+  timeline: 'Timeline feasibility',
+  dependencies: 'Dependencies & integrations',
+  risks: 'Technical & delivery risks',
+  milestones: 'Milestones & deliverables',
+  recommendations: 'AI recommendations',
+  scope_requirements: 'Scope & requirements',
+}
+
+export const REVISION_STATUS_META: Record<
+  FeasibilityRevisionRequestEntry['status'],
+  { label: string; badgeClass: string }
+> = {
+  open: { label: 'Open request', badgeClass: 'border-amber-300 bg-amber-50 text-amber-900' },
+  addressed: { label: 'Addressed by client', badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900' },
+  dismissed: { label: 'Dismissed', badgeClass: 'border-slate-300 bg-slate-100 text-slate-700' },
+}
 
 export const INTELLIGENCE_STATUS_META: Record<
   IntelligenceStatus,
@@ -247,6 +269,7 @@ export function normalizeFeasibilityReport(raw: Partial<FeasibilityReport>): Fea
       freelancer_approved_at: null,
       notes: null,
     },
+    revision_requests: Array.isArray(raw.revision_requests) ? raw.revision_requests : [],
     is_approved: Boolean(raw.is_approved),
   }
 }

@@ -202,9 +202,13 @@ def _scope_corpus(
 ) -> tuple[str, list[tuple[str, str]], list[str]]:
     """Collect confirmed-only scope corpus (never treating unclear/missing scope as confirmed)."""
     confirmed_entries: list[tuple[str, str]] = []
-    for item in contract.confirmed_requirements:
-        confirmed_entries.append((item.id, item.requirement))
-    for item in contract.client_approved_decisions:
+    seen_requirement_ids: set[str] = set()
+    for item in (*contract.confirmed_requirements, *contract.client_approved_decisions):
+        # Client-approved decisions are also in confirmed_requirements. Keep a
+        # single scope entry so one answer cannot count twice in an estimate.
+        if item.id in seen_requirement_ids:
+            continue
+        seen_requirement_ids.add(item.id)
         confirmed_entries.append((item.id, item.requirement))
 
     brief = contract.project_scope_and_deliverables
@@ -221,24 +225,135 @@ def _scope_corpus(
         text_parts.extend(brief.non_functional_requirements)
         text_parts.extend(brief.dependencies)
 
+    confirmed_ids = {
+        item.id for item in (*contract.confirmed_requirements, *contract.client_approved_decisions)
+    }
     dep_names = [
         dep.name
         for dep in assessment.dependency_analysis.dependencies
-        if dep.necessity in {"required_by_scope", "conditional_on_unresolved_decision"}
+        if dep.necessity == "required_by_scope"
+        and dep.category in {"external_api", "third_party_service", "integration"}
+        and any(ref.verified and ref.requirement_id in confirmed_ids for ref in dep.evidence_refs)
     ]
+    if approved_brief:
+        dep_names.extend(brief.dependencies)
     text_parts.extend(dep_names)
-    corpus = " ".join(text_parts).casefold()
+    corpus = " . ".join(_dedupe_strings(text_parts)).casefold()
     return corpus, confirmed_entries, dep_names
 
 
+_SCOPE_CLAUSE_BREAKS = re.compile(r"(?<=[.!?;])|\b(?:but|however|except)\b", re.IGNORECASE)
+_NEGATION_BEFORE_SCOPE = re.compile(
+    r"\b(?:no|not|never|without|exclude\w*|avoid|do\s+not|don't|does\s+not|doesn't|"
+    r"is\s+not|isn't|are\s+not|aren't|need\s+not)\b(?:[\W]+\w+){0,20}[\W]*$",
+    re.IGNORECASE,
+)
+_NEGATION_AFTER_SCOPE = re.compile(
+    r"^\W*(?:(?:is|are|was|were|should|must|will|does|do)\W+){0,2}"
+    r"(?:not\W+(?:needed|required|requested|included|in\s+scope|necessary|wanted|desired|supported|used|implemented)|"
+    r"never\W+(?:needed|required|requested|included|used|implemented)|excluded|unnecessary|unneeded|out\s+of\s+scope)\b",
+    re.IGNORECASE,
+)
+
+
+def _contains_positive_scope_signal(corpus: str, pattern: str) -> bool:
+    """Match a confirmed-scope signal only when the nearby clause does not exclude it."""
+    matcher = re.compile(pattern, re.IGNORECASE)
+    for clause in _SCOPE_CLAUSE_BREAKS.split(corpus):
+        for match in matcher.finditer(clause):
+            # Negation can scope over a comma-separated exclusion list ("no AI,
+            # CRM, or hosting"), so inspect the complete punctuation-delimited
+            # clause. Clauses are split at contrast words and sentence breaks.
+            prefix = clause[:match.start()]
+            suffix = clause[match.end():match.end() + 64]
+            if prefix.rstrip().casefold().endswith("not only"):
+                continue
+            if _NEGATION_BEFORE_SCOPE.search(prefix) or _NEGATION_AFTER_SCOPE.search(suffix):
+                continue
+            return True
+    return False
+
+
 def _contains_any(corpus: str, pattern: str) -> bool:
-    return bool(re.search(pattern, corpus))
+    return _contains_positive_scope_signal(corpus, pattern)
 
 
 def _hours_range(base_min: float, base_max: float, multiplier: float) -> tuple[int, int]:
     low = max(0, int(round(base_min * multiplier)))
     high = max(low, int(math.ceil(base_max * multiplier)))
     return low, high
+
+
+def _workflow_count(corpus: str) -> int:
+    """Count distinct confirmed workflow types, not the number of extracted sentences."""
+    groups = (
+        r"\b(browse|view|search|filter|gallery|catalog|directory)\b",
+        r"\b(create|edit|publish|manage|upload|update|maintain content)\b",
+        r"\b(book|booking|appointment|order|checkout|payment|submit|request)\b",
+        r"\b(login|sign in|register|account|role|permission|authorization)\b",
+        r"\b(notif\w*|email|sms|message|alert|reminder)\b",
+        r"\b(report|dashboard|approval|review|track|workflow|inventory)\b",
+    )
+    return sum(_contains_positive_scope_signal(corpus, pattern) for pattern in groups)
+
+
+def _supported_scope_signals(
+    corpus: str,
+    confirmed_entries: list[tuple[str, str]],
+    dependencies: list[str],
+    *,
+    has_confirmed_scope: bool,
+) -> dict[str, bool]:
+    has_scope = has_confirmed_scope
+    user_interface = has_scope and _contains_any(
+        corpus,
+        r"\b(website|web site|web app|application|mobile app|ios|android|portal|dashboard|"
+        r"landing page|page|screen|gallery|catalog|directory|user interface|frontend|front end)\b",
+    )
+    backend = has_scope and _contains_any(
+        corpus,
+        r"\b(form|submit|booking|appointment|order|checkout|payment|login|account|"
+        r"cms|content management|admin|upload|save|store|notification|webhook|api|"
+        r"workflow|inventory|track|integration|crm)\b",
+    )
+    database = has_scope and _contains_any(
+        corpus,
+        r"\b(database|cms|content management|save|store|persist|inventory|account|"
+        r"booking|appointment|order history|user-generated|customer records)\b",
+    )
+    security = has_scope and _contains_any(
+        corpus,
+        r"\b(auth\w*|login|signup|sign[- ]?up|password|oauth|sso|rbac|role|permission|"
+        r"security|hipaa|gdpr|admin|encryption|personal data|private data)\b",
+    )
+    ai = has_scope and _contains_any(
+        corpus,
+        r"\b(ai|llm|gemini|gpt|openai|chatbot|nlp|machine learning|recommendation engine|"
+        r"vector|rag|semantic search|embedding|generative)\b",
+    )
+    integration = has_scope and (
+        bool(dependencies) or _contains_any(
+            corpus,
+            r"\b(crm|stripe|paypal|payment gateway|twilio|sms provider|sendgrid|email provider|"
+            r"calendar sync|google calendar|ehr|webhook|zapier|third[- ]?party|external api|"
+            r"integrat(?:e|ion|ions))\b",
+        )
+    )
+    infrastructure = has_scope and _contains_any(
+        corpus,
+        r"\b(deploy(?:ment)?|hosting|hosted|domain setup|production environment|go live|"
+        r"production launch)\b",
+    )
+    return {
+        "has_scope": has_scope,
+        "user_interface": user_interface,
+        "backend": backend,
+        "database": database,
+        "security": security,
+        "ai": ai,
+        "integration": integration,
+        "infrastructure": infrastructure,
+    }
 
 
 def _round_money(value: float) -> float:
@@ -258,39 +373,30 @@ def build_cost_estimate(
     corpus, confirmed_entries, dep_names = _scope_corpus(contract, assessment)
     brief = contract.project_scope_and_deliverables
 
-    approved_brief = contract.project_scope_and_deliverables.draft_status == "approved"
-    approved_deliverables = contract.project_scope_and_deliverables.deliverables if approved_brief else []
-    feature_count = max(
-        1,
-        len(confirmed_entries) + max(0, len(approved_deliverables) - 1),
+    approved_brief = brief.draft_status == "approved"
+    approved_deliverables = brief.deliverables if approved_brief else []
+    approved_brief_scope = approved_brief and bool(brief.scope or brief.deliverables)
+    has_confirmed_scope = bool(confirmed_entries or approved_brief_scope)
+    signals = _supported_scope_signals(
+        corpus,
+        confirmed_entries,
+        dep_names,
+        has_confirmed_scope=has_confirmed_scope,
     )
-    req_scale = min(3.2, 0.75 + 0.25 * feature_count)
+    workflow_count = _workflow_count(corpus)
+    req_scale = min(2.2, 0.85 + 0.15 * max(1, workflow_count)) if has_confirmed_scope else 0.0
 
-    has_auth_security = _contains_any(
-        corpus,
-        r"\b(auth\w*|login|signup|sign[- ]?up|password|oauth|sso|rbac|role|permission|security|hipaa|gdpr|compliance|admin|patient portal|encryption)\b",
-    )
-    has_ai = _contains_any(
-        corpus,
-        r"\b(ai|llm|gemini|gpt|openai|chatbot|nlp|machine learning|recommendation engine|vector|rag|semantic search|embedding|generative)\b",
-    )
-    third_party_deps = [
-        dep.name
-        for dep in assessment.dependency_analysis.dependencies
-        if dep.category in {"external_api", "third_party_service", "integration"}
-        and dep.necessity != "optional"
-    ]
-    has_integrations = bool(third_party_deps) or _contains_any(
-        corpus,
-        r"\b(stripe|paypal|payment|checkout|twilio|sms|sendgrid|email notification|calendar sync|google calendar|ehr|webhook|zapier|maps|api integration|third[- ]?party)\b",
-    )
+    has_auth_security = signals["security"]
+    has_ai = signals["ai"]
+    third_party_deps = dep_names
+    has_integrations = signals["integration"]
+    has_infrastructure = signals["infrastructure"]
     has_mobile_or_realtime = _contains_any(
         corpus,
         r"\b(mobile app|ios|android|real[- ]?time|websocket|streaming|push notification|multi[- ]?tenant)\b",
     )
     effective_multiplier = round(multiplier * (1.15 if has_mobile_or_realtime else 1.0), 3)
 
-    deliverable_count = len(approved_deliverables)
     line_items: list[CostLineItem] = []
 
     def add_build_item(
@@ -328,14 +434,16 @@ def build_cost_estimate(
     add_build_item(
         category="ui_ux_design",
         label="UI/UX Design",
-        description="User flows, responsive screen layouts, component styling, and interactive states.",
-        necessity="required",
-        base_min=10 * req_scale,
-        base_max=18 * req_scale,
+        description="Design the screens and user flows that are explicitly part of the confirmed product.",
+        necessity="required" if signals["user_interface"] else "optional",
+        base_min=10 * req_scale if signals["user_interface"] else 0,
+        base_max=18 * req_scale if signals["user_interface"] else 0,
         hourly_rate=rates.ui_ux_hourly_rate if rates is not None else None,
         basis=(
-            f"Derived from {feature_count} confirmed scope item(s) "
+            f"Derived from {workflow_count} distinct confirmed workflow type(s) "
             f"and complexity '{complexity_level}'."
+            if signals["user_interface"]
+            else "Excluded because no user-facing interface is confirmed."
         ),
     )
 
@@ -343,43 +451,52 @@ def build_cost_estimate(
     add_build_item(
         category="frontend_development",
         label="Frontend Development",
-        description="Client application views, forms, validation, navigation, and API integration.",
-        necessity="required",
-        base_min=18 * req_scale,
-        base_max=30 * req_scale,
+        description="Implement the confirmed website or application views and interactions.",
+        necessity="required" if signals["user_interface"] else "optional",
+        base_min=18 * req_scale if signals["user_interface"] else 0,
+        base_max=30 * req_scale if signals["user_interface"] else 0,
         hourly_rate=rates.frontend_hourly_rate if rates is not None else None,
         basis=(
-            f"Scaled to {len(confirmed_entries)} confirmed requirement(s) and "
-            f"{deliverable_count} brief deliverable(s)."
+            f"Scaled to {workflow_count} distinct confirmed workflow type(s); "
+            f"the estimate does not increase for every extracted sentence."
+            if signals["user_interface"]
+            else "Excluded because no user-facing interface is confirmed."
         ),
-        dependencies=["UI/UX Design"],
+        dependencies=["UI/UX Design"] if signals["user_interface"] else [],
     )
 
     # 3. Backend development
     add_build_item(
         category="backend_development",
         label="Backend Development",
-        description="REST API endpoints, domain validation, workflow orchestration, and error handling.",
-        necessity="required",
-        base_min=18 * req_scale,
-        base_max=32 * req_scale,
+        description="Implement server-side workflows explicitly needed by confirmed functionality.",
+        necessity="required" if signals["backend"] else "optional",
+        base_min=(18 + 4 * workflow_count) * req_scale if signals["backend"] else 0,
+        base_max=(28 + 6 * workflow_count) * req_scale if signals["backend"] else 0,
         hourly_rate=rates.backend_hourly_rate if rates is not None else None,
         basis=(
-            f"Scaled to domain workflows and complexity multiplier {effective_multiplier}x."
+            f"Scaled to {workflow_count} distinct confirmed workflow type(s) and "
+            f"complexity multiplier {effective_multiplier}x."
+            if signals["backend"]
+            else "Excluded because no server-side workflow is confirmed."
         ),
-        dependencies=["Database Implementation"],
+        dependencies=["Database Implementation"] if signals["database"] else [],
     )
 
     # 4. Database implementation
     add_build_item(
         category="database_implementation",
         label="Database Implementation",
-        description="Data schemas, collection indexes, migrations, and persistence safeguards.",
-        necessity="required",
-        base_min=8 * req_scale,
-        base_max=14 * req_scale,
+        description="Store confirmed project data that must persist across sessions.",
+        necessity="required" if signals["database"] else "optional",
+        base_min=(8 + 2 * workflow_count) * req_scale if signals["database"] else 0,
+        base_max=(14 + 3 * workflow_count) * req_scale if signals["database"] else 0,
         hourly_rate=rates.database_hourly_rate if rates is not None else None,
-        basis="Covers entity schema modeling, indexing, and transactional consistency.",
+        basis=(
+            "Covers only data persistence required by confirmed workflows."
+            if signals["database"]
+            else "Excluded because persistent data storage is not confirmed."
+        ),
     )
 
     # 5. Authentication and security
@@ -389,8 +506,8 @@ def build_cost_estimate(
             label="Authentication & Security",
             description="User authentication, role-based access control, CSRF protection, and data validation.",
             necessity="required",
-            base_min=10 + 2 * min(feature_count, 5),
-            base_max=18 + 3 * min(feature_count, 5),
+            base_min=8 + 2 * workflow_count,
+            base_max=14 + 3 * workflow_count,
             hourly_rate=rates.security_hourly_rate if rates is not None else None,
             basis="Required by confirmed user accounts, role permissions, or compliance criteria.",
             dependencies=["Backend Development", "Database Implementation"],
@@ -399,12 +516,12 @@ def build_cost_estimate(
         add_build_item(
             category="authentication_and_security",
             label="Authentication & Security",
-            description="Baseline input validation, transport hardening, and optional account security.",
+            description="Optional account-security work not included in the confirmed scope.",
             necessity="optional",
-            base_min=4,
-            base_max=8,
+            base_min=0,
+            base_max=0,
             hourly_rate=rates.security_hourly_rate if rates is not None else None,
-            basis="Baseline web hardening only; full multi-role authentication was not confirmed in scope.",
+            basis="Excluded because accounts, permissions, and special security controls were not confirmed.",
         )
 
     # 6. AI integration
@@ -414,8 +531,8 @@ def build_cost_estimate(
             label="AI Integration",
             description="Prompt engineering, structured output validation, guardrails, and fallback handling.",
             necessity="required",
-            base_min=16 + 2 * min(feature_count, 4),
-            base_max=28 + 4 * min(feature_count, 4),
+            base_min=12 + 3 * workflow_count,
+            base_max=22 + 5 * workflow_count,
             hourly_rate=rates.ai_hourly_rate if rates is not None else None,
             basis="Required by AI/LLM or intelligent automation capabilities in confirmed scope.",
             dependencies=["Backend Development"],
@@ -455,7 +572,7 @@ def build_cost_estimate(
                 + (", ".join(third_party_deps[:4]) if third_party_deps else "external services in scope")
                 + "."
             ),
-            dependencies=third_party_deps or ["Backend Development"],
+            dependencies=third_party_deps,
         )
     else:
         line_items.append(
@@ -480,26 +597,35 @@ def build_cost_estimate(
     add_build_item(
         category="cloud_infrastructure",
         label="Cloud Infrastructure Setup",
-        description="Hosting setup, environment secrets, TLS/domain routing, and observability basics.",
-        necessity="required",
-        base_min=6 + (2 if has_ai or has_integrations else 0),
-        base_max=12 + (4 if has_ai or has_integrations else 0),
+        description="Set up hosting and production deployment when explicitly included in scope.",
+        necessity="required" if has_infrastructure else "optional",
+        base_min=(6 + (2 if has_ai or has_integrations else 0)) if has_infrastructure else 0,
+        base_max=(12 + (4 if has_ai or has_integrations else 0)) if has_infrastructure else 0,
         hourly_rate=rates.infra_hourly_rate if rates is not None else None,
-        basis="One-time deployment and environment setup effort (monthly cloud fees separated below).",
-        dependencies=["Backend Development", "Database Implementation"],
+        basis=(
+            "One-time deployment setup; monthly provider charges are separated below."
+            if has_infrastructure
+            else "Excluded because production hosting or deployment was not confirmed."
+        ),
+        dependencies=[
+            name for name, included in (
+                ("Backend Development", signals["backend"]),
+                ("Database Implementation", signals["database"]),
+            ) if included
+        ],
     )
 
     # 9. Testing and deployment
     eng_hours_min = sum(item.effort_hours_min for item in line_items)
     eng_hours_max = sum(item.effort_hours_max for item in line_items)
-    qa_min = max(8, int(round(eng_hours_min * 0.2)))
-    qa_max = max(qa_min + 4, int(math.ceil(eng_hours_max * 0.24)))
+    qa_min = max(4, int(round(eng_hours_min * 0.16))) if has_confirmed_scope else 0
+    qa_max = max(qa_min + 2, int(math.ceil(eng_hours_max * 0.2))) if has_confirmed_scope else 0
     line_items.append(
         CostLineItem(
             category="testing_and_deployment",
-            label="Testing & Deployment",
-            description="Automated backend/frontend tests, acceptance verification, UAT, and production release.",
-            necessity="required",
+            label="Quality Verification & Handoff",
+            description="Verify confirmed requirements and review the completed deliverables.",
+            necessity="required" if has_confirmed_scope else "optional",
             is_recurring=False,
             effort_hours_min=qa_min,
             effort_hours_max=qa_max,
@@ -508,18 +634,34 @@ def build_cost_estimate(
             cost_max=_round_money(qa_max * rates.qa_devops_hourly_rate) if rates is not None else None,
             currency=rates.currency if rates is not None else None,
             calculation_basis="Allocated at 20–24% of total engineering effort for quality & launch checks.",
-            dependencies=["Frontend Development", "Backend Development", "Cloud Infrastructure Setup"],
+            dependencies=[
+                name for name, included in (
+                    ("Frontend Development", signals["user_interface"]),
+                    ("Backend Development", signals["backend"]),
+                    ("Cloud Infrastructure Setup", has_infrastructure),
+                ) if included
+            ],
         )
     )
 
     # Compute one-time build totals BEFORE appending recurring optional maintenance line item
     total_hours_min = sum(item.effort_hours_min for item in line_items)
     total_hours_max = sum(item.effort_hours_max for item in line_items)
-    build_cost_min = _round_money(sum(item.cost_min or 0 for item in line_items)) if rates is not None else None
-    build_cost_max = _round_money(sum(item.cost_max or 0 for item in line_items)) if rates is not None else None
+    build_cost_min = (
+        _round_money(sum(item.cost_min or 0 for item in line_items))
+        if rates is not None and has_confirmed_scope else None
+    )
+    build_cost_max = (
+        _round_money(sum(item.cost_max or 0 for item in line_items))
+        if rates is not None and has_confirmed_scope else None
+    )
 
     # 10. Optional maintenance (kept strictly out of one-time build cost totals)
-    maintenance_configured = rates is not None and rates.maintenance_monthly_rate is not None
+    maintenance_configured = (
+        has_confirmed_scope
+        and rates is not None
+        and rates.maintenance_monthly_rate is not None
+    )
     maint_min = _round_money(rates.maintenance_monthly_rate) if maintenance_configured else None
     maint_max = _round_money(rates.maintenance_monthly_rate * 1.5) if maintenance_configured else None
     line_items.append(
@@ -529,8 +671,8 @@ def build_cost_estimate(
             description="Ongoing dependency updates, uptime monitoring, bug fixes, and minor enhancements.",
             necessity="optional",
             is_recurring=True,
-            effort_hours_min=4,
-            effort_hours_max=8,
+            effort_hours_min=4 if has_confirmed_scope else 0,
+            effort_hours_max=8 if has_confirmed_scope else 0,
             hourly_rate=_round_money(rates.qa_devops_hourly_rate) if rates is not None else None,
             cost_min=maint_min,
             cost_max=maint_max,
@@ -545,8 +687,9 @@ def build_cost_estimate(
     )
 
     # Provider fees depend on vendor, plan, usage, and region, so no generic monthly price is fabricated.
-    recurring_expenses: list[RecurringCostItem] = [
-        RecurringCostItem(
+    recurring_expenses: list[RecurringCostItem] = []
+    if has_infrastructure:
+        recurring_expenses.append(RecurringCostItem(
             id="REC-CLOUD",
             name="Cloud application and database hosting",
             category="cloud_infrastructure",
@@ -556,8 +699,7 @@ def build_cost_estimate(
             pricing_status="quote_required",
             reason="Hosting provider, plan, region, storage, and traffic are not configured; obtain a provider quote.",
             is_optional=False,
-        )
-    ]
+        ))
     if has_integrations:
         recurring_expenses.append(
             RecurringCostItem(
@@ -614,6 +756,11 @@ def build_cost_estimate(
             ),
             "Confirmed requirements and approved client decisions drive scope sizing; unclear or missing items are not priced as confirmed build scope.",
             *(
+                ["A useful effort range is unavailable until at least one project requirement or client decision is confirmed."]
+                if not has_confirmed_scope
+                else []
+            ),
+            *(
                 ["Estimate is PROVISIONAL because open clarification questions or constraints remain unresolved."]
                 if provisional
                 else []
@@ -623,7 +770,11 @@ def build_cost_estimate(
     )
     exclusions = _dedupe_strings(
         [
-            "Cloud hosting, metered AI usage, and third-party charges require provider-specific quotes and are not priced here.",
+            *(
+                ["Hosting, AI usage, and external provider fees are not estimated because those workstreams are not confirmed."]
+                if not (has_infrastructure or has_ai or has_integrations)
+                else ["Confirmed provider fees require provider-specific quotes and are not priced here."]
+            ),
             "Optional post-launch maintenance is excluded from the initial build cost range.",
             "Merchant processing percentages, legal review, and custom content copywriting are excluded unless specified.",
             *(brief.out_of_scope[:6] if approved_brief else []),
@@ -631,6 +782,7 @@ def build_cost_estimate(
     )
 
     return CostEstimateSummary(
+        effort_estimate_available=has_confirmed_scope,
         provisional=provisional,
         pricing_status="configured" if rates is not None else "rate_configuration_missing",
         currency=rates.currency if rates is not None else None,
@@ -648,6 +800,9 @@ def build_cost_estimate(
         exclusions=exclusions,
         rate_card_used=rates,
         disclaimer=(
+            "A useful effort range is unavailable until project scope is confirmed."
+            if not has_confirmed_scope
+            else
             "Labor prices use the explicitly supplied client rate configuration. This is a planning estimate, not a guaranteed quote."
             if rates is not None
             else "No pricing rate was configured. Effort is estimated without guessed monetary values; provider charges require quotes."
@@ -672,6 +827,18 @@ def build_timeline_plan(
     project_name = project_name or "Project Delivery"
     corpus, confirmed_entries, _ = _scope_corpus(contract, assessment)
 
+    if not confirmed_entries and not (approved_brief and (brief_deliverables or brief_scope)):
+        return TimelinePlan(
+            plan_available=False,
+            provisional=True,
+            total_duration_weeks_min=0,
+            total_duration_weeks_max=0,
+            milestones=[],
+            critical_path=[],
+            deliverables_summary=[],
+            acceptance_criteria_summary=[],
+        )
+
     line_by_cat = {item.category: item for item in cost_estimate.line_items}
 
     def hours_to_weeks(hours_min: int, hours_max: int, minimum_weeks: float = 0.5) -> tuple[float, float]:
@@ -691,7 +858,7 @@ def build_timeline_plan(
 
     drafts: list[dict] = []
 
-    # Milestone 1: Scope Architecture & Data Foundation (always tailored to brief/reqs)
+    # Milestone 1: confirm the baseline and design only the interface/data work in scope.
     db_item = line_by_cat["database_implementation"]
     ux_item = line_by_cat["ui_ux_design"]
     m1_hours_min = db_item.effort_hours_min + int(round(ux_item.effort_hours_min * 0.5))
@@ -699,16 +866,21 @@ def build_timeline_plan(
     m1_w_min, m1_w_max = hours_to_weeks(m1_hours_min, m1_hours_max, 0.5)
     drafts.append(
         {
-            "name": f"{project_name}: Architecture, UX & Data Foundation",
-            "description": (
-                f"Lock data schemas, wireframes, and delivery architecture tailored to {project_name}."
-            ),
+            "name": f"{project_name}: Scope & Experience Design",
+            "description": f"Prepare the delivery baseline for the confirmed requirements in {project_name}.",
             "tasks": _dedupe_strings(
                 [
-                    "Finalize API contracts, database entities, and collection indexes",
-                    f"Design wireframes and primary user flows for {project_name}",
+                    "Review confirmed requirements and sequence the agreed deliverables",
                     *(
-                        [f"Address open gap before build freeze: {gap}" for gap in assessment.information_gaps[:1]]
+                        [f"Design the user flows and screens required by {project_name}"]
+                        if ux_item.necessity == "required" else []
+                    ),
+                    *(
+                        ["Model only the data that confirmed workflows must retain"]
+                        if db_item.necessity == "required" else []
+                    ),
+                    *(
+                        [f"Resolve before finalizing affected scope: {gap}" for gap in assessment.information_gaps[:1]]
                         if provisional and assessment.information_gaps
                         else []
                     ),
@@ -716,18 +888,21 @@ def build_timeline_plan(
             ),
             "deliverables": _dedupe_strings(
                 [
-                    "Approved database schema and API specification",
-                    "Interactive wireframes for core user screens",
-                    *brief_deliverables[:1],
+                    "Confirmed scope and delivery sequence",
+                    *(["User flow and screen direction"] if ux_item.necessity == "required" else []),
+                    *(["Data model for confirmed persistent workflows"] if db_item.necessity == "required" else []),
                 ]
             ),
             "duration_weeks_min": m1_w_min,
             "duration_weeks_max": m1_w_max,
-            "dependencies": ["Confirmed requirements & project brief baseline"],
+            "dependencies": [],
             "acceptance_criteria": _dedupe_strings(
                 [
-                    "All confirmed requirements map directly to API endpoints and schema entities",
-                    "Client approves core screen layouts before full implementation begins",
+                    "The delivery sequence covers the confirmed requirements without expanding beyond the agreed scope.",
+                    *(
+                        ["The client reviews the proposed user flows before interface implementation."]
+                        if ux_item.necessity == "required" else []
+                    ),
                 ]
             ),
             "effort_weight": max(1, m1_hours_min + m1_hours_max),
@@ -781,19 +956,17 @@ def build_timeline_plan(
     core_focus = "; ".join(txt for _, txt in core_reqs[:2]) if core_reqs else (brief_scope or project_name)
     drafts.append(
         {
-            "name": f"Core {project_name} Workflows & UI",
-            "description": f"Deliver end-to-end client and operational workflows: {core_focus[:180]}.",
+            "name": f"Confirmed Deliverables: {project_name}",
+            "description": f"Implement the confirmed project functionality: {core_focus[:180]}.",
             "tasks": _dedupe_strings(
                 [
-                    *[f"Implement {rid}: {txt}" for rid, txt in core_reqs[:3]],
-                    "Connect responsive frontend views with backend domain APIs",
-                    "Handle loading, validation, and actionable error states",
+                    *[f"Implement {rid}: {txt}" for rid, txt in core_reqs],
                 ]
             ),
             "deliverables": _dedupe_strings(
                 [
-                    *brief_deliverables[:3],
-                    f"Working end-to-end UI and API workflows for {project_name}",
+                    *brief_deliverables,
+                    *([txt for _, txt in core_reqs] if not brief_deliverables else []),
                 ]
             ),
             "duration_weeks_min": core_w_min,
@@ -801,12 +974,11 @@ def build_timeline_plan(
             "dependencies": [f"M{len(drafts)}"],
             "acceptance_criteria": _dedupe_strings(
                 [
-                    *brief_acceptance_criteria[:2],
-                    "All core confirmed workflows pass end-to-end functional checks without mock placeholders",
+                    "The items listed in this milestone match the confirmed project scope.",
                 ]
             ),
             "effort_weight": max(1, core_h_min + core_h_max),
-            "related_requirement_ids": [rid for rid, _ in core_reqs[:4]],
+            "related_requirement_ids": [rid for rid, _ in core_reqs],
         }
     )
 
@@ -846,34 +1018,35 @@ def build_timeline_plan(
     int_item = line_by_cat["third_party_integrations"]
     if int_item.necessity == "required" and int_item.effort_hours_max > 0:
         w_min, w_max = hours_to_weeks(int_item.effort_hours_min, int_item.effort_hours_max, 0.5)
-        dep_labels = int_item.dependencies[:3] or ["Third-party APIs"]
+        integration_reqs = matching_reqs(r"\b(crm|integrat\w*|stripe|paypal|twilio|webhook|calendar|ehr|api)\b")
+        dep_labels = int_item.dependencies[:3]
+        integration_tasks = [f"Implement the confirmed integration requirement: {text}" for _, text in integration_reqs[:2]]
+        if not integration_tasks:
+            integration_tasks = [f"Connect and verify the named external service: {', '.join(dep_labels[:2])}"]
+        if _contains_any(corpus, r"\bwebhook\b"):
+            integration_tasks.append("Verify the requested webhook events and their failure handling.")
         drafts.append(
             {
-                "name": f"External Integrations ({', '.join(dep_labels[:2])})",
+                "name": f"External Integration: {', '.join(dep_labels[:2])}" if dep_labels else "Confirmed External Integration",
                 "description": (
-                    "Connect and verify third-party providers, webhook handlers, and sandbox failure recovery."
+                    "Deliver the external connection explicitly included in the confirmed project scope."
                 ),
-                "tasks": [
-                    f"Integrate {', '.join(dep_labels)} with environment-configured credentials",
-                    "Verify webhook signatures, retry safety, and sandbox error handling",
-                ],
+                "tasks": integration_tasks,
                 "deliverables": [
-                    f"Tested integration module(s) for {', '.join(dep_labels)}",
-                    "Configuration guide for client production API credentials",
+                    f"Verified external connection for {', '.join(dep_labels[:2])}" if dep_labels else "Verified requested external data flow",
                 ],
                 "duration_weeks_min": w_min,
                 "duration_weeks_max": w_max,
                 "dependencies": [f"M{len(drafts)}"],
                 "acceptance_criteria": [
-                    "Sandbox integration flows succeed and transient provider failures degrade gracefully",
-                    "No vendor secrets are hardcoded in repository sources",
+                    "The requested information reaches the named external service and returns as described in the confirmed requirement."
                 ],
                 "effort_weight": max(1, int_item.effort_hours_min + int_item.effort_hours_max),
                 "related_requirement_ids": req_ids_all[:2],
             }
         )
 
-    # Final Milestone: Testing, Acceptance Verification & Launch
+    # Final milestone: verify the confirmed work; include launch only when requested.
     qa_item = line_by_cat["testing_and_deployment"]
     infra_item = line_by_cat["cloud_infrastructure"]
     final_h_min = qa_item.effort_hours_min + infra_item.effort_hours_min
@@ -881,20 +1054,25 @@ def build_timeline_plan(
     final_w_min, final_w_max = hours_to_weeks(final_h_min, final_h_max, 0.5)
     drafts.append(
         {
-            "name": "Quality Assurance, UAT & Production Launch",
+            "name": "Quality Verification & Handoff" + (" & Launch" if infra_item.necessity == "required" else ""),
             "description": (
-                f"Run full regression suite, validate acceptance criteria, and deploy {project_name}."
+                f"Verify the confirmed deliverables for {project_name} and review them with the client."
             ),
             "tasks": [
-                "Execute automated test suite and verify responsive UX across views",
-                "Provision cloud hosting, environment variables, and monitoring checks",
+                "Review each confirmed requirement against its acceptance criteria",
+                *(
+                    ["Deploy the agreed production environment and verify the live site."]
+                    if infra_item.necessity == "required" else []
+                ),
                 "Complete client user acceptance walkthrough and final handoff",
             ],
             "deliverables": _dedupe_strings(
                 [
-                    "Passing automated verification report and deployment checklist",
-                    f"Live production deployment of {project_name}",
-                    *brief_deliverables[-2:],
+                    "Verified confirmed deliverables and handoff notes",
+                    *(
+                        [f"Production deployment of {project_name}"]
+                        if infra_item.necessity == "required" else []
+                    ),
                 ]
             ),
             "duration_weeks_min": final_w_min,
@@ -903,7 +1081,7 @@ def build_timeline_plan(
             "acceptance_criteria": _dedupe_strings(
                 [
                     *brief_acceptance_criteria,
-                    "All P0/P1 defects resolved and client confirms deliverable sign-off",
+                    "The client reviews the completed work against the confirmed scope.",
                 ]
             ),
             "effort_weight": max(1, final_h_min + final_h_max),

@@ -6,6 +6,9 @@ from ai_engine.app.llm.gemini import structured_model
 from ai_engine.app.schemas import FeasibilityDraft, GeminiFeasibilityDraft
 
 
+FEASIBILITY_PROMPT_VERSION = "2.0.0"
+
+
 def _label_key(value: str) -> str:
     return re.sub(r"[\s_/-]+", " ", value.strip().casefold())
 
@@ -488,6 +491,13 @@ Verdict precedence:
 3. "insufficient_information": important information (such as budget or deadline) is missing.
 4. "feasible_with_risks": achievable with manageable risks and no missing key constraints.
 5. "feasible": supported by available facts with no material risks or missing key constraints.
+
+Keep the verdict summary to two concise sentences. Report at most three material risks per
+dimension, dependencies, conflicts, and recommendations. Include only risks connected to
+confirmed requirements or explicit measurable constraints; put unresolved questions in
+information_gaps instead of speculative risks. Do not repeat the same issue in multiple
+dimensions. Do not add generic best-practice risks or possible integrations merely because
+they are common for this type of project.
 
 Feasibility context (JSON): {context}""".format(
         context=json.dumps(context, ensure_ascii=False)

@@ -253,6 +253,7 @@ class RecurringCostItem(BaseModel):
 
 class CostEstimateSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    effort_estimate_available: bool = True
     provisional: bool = False
     pricing_status: Literal["configured", "rate_configuration_missing"] = "configured"
     currency: str | None = None
@@ -292,9 +293,10 @@ class ProjectMilestone(BaseModel):
 
 class TimelinePlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    plan_available: bool = True
     provisional: bool = False
-    total_duration_weeks_min: float = Field(ge=0.5)
-    total_duration_weeks_max: float = Field(ge=0.5)
+    total_duration_weeks_min: float = Field(ge=0.0)
+    total_duration_weeks_max: float = Field(ge=0.0)
     milestones: list[ProjectMilestone] = Field(default_factory=list)
     critical_path: list[str] = Field(default_factory=list)
     deliverables_summary: list[str] = Field(default_factory=list)
@@ -359,6 +361,57 @@ class FeasibilityApprovalUpdateRequest(BaseModel):
     approval_notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
 
 
+RevisionTargetArea = Literal[
+    "effort_estimate",
+    "budget",
+    "timeline",
+    "dependencies",
+    "risks",
+    "milestones",
+    "recommendations",
+    "scope_requirements",
+]
+
+
+class FeasibilityRevisionRequestEntry(BaseModel):
+    """Collaborative revision request raised by an assigned freelancer (never alters confirmed scope)."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    report_id: str
+    report_version: int = Field(ge=1)
+    requested_by_user_id: str
+    requested_by_name: str
+    requested_by_role: Literal["CLIENT", "FREELANCER", "ADMIN"]
+    target_area: RevisionTargetArea
+    reason: str
+    suggested_correction: str
+    status: Literal["open", "addressed", "dismissed"] = "open"
+    client_response_note: str | None = None
+    resolved_by_user_id: str | None = None
+    resolved_at: datetime | None = None
+    created_at: datetime
+
+
+class FeasibilityRevisionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    report_id: str | None = None
+    target_area: RevisionTargetArea = "effort_estimate"
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=1500)]
+    suggested_correction: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=5, max_length=2000)
+    ]
+
+
+class FeasibilityRevisionResolveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    report_id: str | None = None
+    status: Literal["addressed", "dismissed"]
+    client_response_note: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=1000)
+    ] | None = None
+
+
 class FeasibilityReportResponse(FeasibilityAssessment):
     """Persisted feasibility and Project Intelligence report anchored to a clarification revision."""
 
@@ -383,4 +436,5 @@ class FeasibilityReportResponse(FeasibilityAssessment):
     timeline_plan: TimelinePlan | None = None
     recommendation_decisions: dict[str, RecommendationDecisionRecord] = Field(default_factory=dict)
     plan_approval: PlanApprovalRecord = Field(default_factory=PlanApprovalRecord)
+    revision_requests: list[FeasibilityRevisionRequestEntry] = Field(default_factory=list)
     is_approved: bool = False
