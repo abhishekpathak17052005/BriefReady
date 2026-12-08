@@ -189,16 +189,19 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
           </span>
         </div>
       </div>
-      {STATUS_GROUPS.map((group) => {
-        const items = activeRequirements.filter((item) => item.status === group.status)
-        return (
-          <section key={group.status} aria-label={`${group.label} requirements`}>
-            <h3 className="text-sm font-semibold">
-              {group.label} <span className="font-normal text-muted-foreground">· {group.hint}</span>
-            </h3>
-            {items.length === 0 ? (
-              <p className="mt-2 rounded-lg bg-white/60 p-3 text-sm text-muted-foreground">No {group.label.toLowerCase()} requirements.</p>
-            ) : (
+      {activeRequirements.length === 0 ? (
+        <p className="rounded-lg bg-white/60 p-3 text-sm text-muted-foreground">
+          No requirements have been recorded yet.
+        </p>
+      ) : (
+        STATUS_GROUPS.map((group) => {
+          const items = activeRequirements.filter((item) => item.status === group.status)
+          if (items.length === 0) return null
+          return (
+            <section key={group.status} aria-label={`${group.label} requirements`}>
+              <h3 className="text-sm font-semibold">
+                {group.label} <span className="font-normal text-muted-foreground">· {group.hint}</span>
+              </h3>
               <ul className="mt-2 flex flex-col gap-2">
                 {items.map((item) => (
                   <li key={item.id} className="rounded-xl border bg-white/70 p-4">
@@ -207,12 +210,27 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                         <p className="font-medium">{item.requirement}</p>
                         <ExplainButton key={item.id} sessionId={session.session_id} term={item.requirement} requirementId={item.id} />
                       </div>
-                      <span className={cn(
-                        'rounded-full px-2.5 py-1 text-xs font-semibold capitalize',
-                        item.status === 'confirmed' && 'bg-secondary text-primary',
-                        item.status === 'unclear' && 'bg-warning-soft text-warning-foreground',
-                        item.status === 'missing' && 'bg-muted text-muted-foreground',
-                      )}>{item.status}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={cn(
+                          'rounded-full px-2.5 py-1 text-xs font-semibold capitalize',
+                          item.status === 'confirmed' && 'bg-secondary text-primary',
+                          item.status === 'unclear' && 'bg-warning-soft text-warning-foreground',
+                          item.status === 'missing' && 'bg-muted text-muted-foreground',
+                        )}>{item.status}</span>
+                        <span className="rounded-full border border-slate-200 bg-white/70 px-2 py-1 text-[11px] font-medium capitalize text-slate-600">
+                          {item.priority ?? 'important'} priority
+                        </span>
+                        {session.questions.some(
+                          (question) =>
+                            question.active &&
+                            question.requirement_id === item.id &&
+                            question.skipped,
+                        ) && (
+                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900">
+                            Deferred by client
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
                     {item.source_quote && (
@@ -230,10 +248,10 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-        )
-      })}
+            </section>
+          )
+        })
+      )}
     </section>
   )
 }
@@ -334,6 +352,7 @@ export function ClarificationSessionPage() {
     : activeQuestions.length - 1
   const selectedIndex = activeQuestions.findIndex((item) => item.id === selectedQuestionId)
   const question = selectedIndex >= 0 ? activeQuestions[selectedIndex] : null
+  const questionPriority = question?.priority ?? (question?.required ? 'required' : 'optional')
 
   useEffect(() => {
     if (!question) {
@@ -471,7 +490,12 @@ export function ClarificationSessionPage() {
         <p className="text-sm text-muted-foreground">{error}</p>
         <div className="mt-2 flex gap-2">
           <button type="button" onClick={() => window.location.reload()} className="rounded-lg border px-4 py-2 text-sm font-semibold">Try again</button>
-          <Link href="/dashboard/new" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">New project</Link>
+          <Link
+            href={user?.role === 'FREELANCER' ? '/dashboard/assigned' : '/dashboard/new'}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+          >
+            {user?.role === 'FREELANCER' ? 'Assigned projects' : 'New project'}
+          </Link>
         </div>
       </section>
     )
@@ -502,236 +526,269 @@ export function ClarificationSessionPage() {
         <ArrowLeft className="size-3.5" aria-hidden="true" /> {user?.role === 'CLIENT' ? 'My projects' : 'Back to projects'}
       </Link>
 
-      <motion.header
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: EASE_OUT }}
-        className="glass-panel rounded-2xl border p-4 md:p-5"
-      >
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 2 of 4 · AI guided clarification</p>
-        <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Let’s make the project specific</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
-      </motion.header>
+      {canAnswerClarifications ? (
+        <>
+          <motion.header
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: EASE_OUT }}
+            className="glass-panel rounded-2xl border p-4 md:p-5"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 2 of 4 · AI guided clarification</p>
+            <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Let’s make the project specific</h1>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
+          </motion.header>
 
-      {question ? (
-        <motion.section
-          key={question.id}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, ease: EASE_OUT }}
-          className="glass-panel flex flex-col gap-4 rounded-2xl border p-4 md:p-6"
-          aria-labelledby="question-heading"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              Question {selectedIndex + 1} of {session.progress.total_questions}
-            </p>
-            <span className={cn(
-              'rounded-full px-2.5 py-1 text-xs font-medium',
-              question.required ? 'bg-warning-soft text-warning-foreground' : 'bg-muted text-muted-foreground',
-            )}>{question.required ? 'Needed to define the core scope' : 'Optional'}</span>
-          </div>
+          {question ? (
+            <motion.section
+              key={question.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, ease: EASE_OUT }}
+              className="glass-panel flex flex-col gap-4 rounded-2xl border p-4 md:p-6"
+              aria-labelledby="question-heading"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                  Question {selectedIndex + 1} of {session.progress.total_questions}
+                </p>
+                <span className={cn(
+                  'rounded-full px-2.5 py-1 text-xs font-medium',
+                  questionPriority === 'required'
+                    ? 'bg-warning-soft text-warning-foreground'
+                    : questionPriority === 'important'
+                      ? 'bg-primary/10 text-primary'
+                      : 'bg-muted text-muted-foreground',
+                )}>{questionPriority === 'required' ? 'Required' : questionPriority === 'important' ? 'Important' : 'Optional'}</span>
+              </div>
 
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-label={`${completionPercent}% answered or skipped`}>
-            <motion.div className="h-full rounded-full bg-gradient-to-r from-primary to-brand" animate={{ width: `${completionPercent}%` }} />
-          </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-label={`${completionPercent}% answered or skipped`}>
+                <motion.div className="h-full rounded-full bg-gradient-to-r from-primary to-brand" animate={{ width: `${completionPercent}%` }} />
+              </div>
 
-          <div>
-            <div className="flex items-start gap-1">
-              <h2 id="question-heading" className="text-lg font-semibold leading-snug text-balance md:text-xl">{question.question}</h2>
-              <ExplainButton key={question.id} sessionId={session.session_id} term={question.question} questionId={question.id} />
-            </div>
-            <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
-              <MessageCircle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              {question.why_needed}
-            </p>
-          </div>
+              <div>
+                <div className="flex items-start gap-1">
+                  <h2 id="question-heading" className="text-lg font-semibold leading-snug text-balance md:text-xl">{question.question}</h2>
+                  <ExplainButton key={question.id} sessionId={session.session_id} term={question.question} questionId={question.id} />
+                </div>
+                <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
+                  <MessageCircle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  {question.why_needed}
+                </p>
+              </div>
 
-          <fieldset disabled={saving || !canAnswerClarifications}>
-            <legend className="mb-2 text-xs font-semibold text-foreground/80">
-              {question.allow_multiple
-                ? 'Suggested answers — select all that apply or enter your own'
-                : 'Suggested answers — choose one or enter your own'}
-            </legend>
-            <p className="mb-2 text-xs text-muted-foreground">{canAnswerClarifications ? 'These are suggestions only. A decision is recorded as confirmed only after you save your answer.' : 'Client answers are read-only for assigned freelancers.'}</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {question.suggested_options.map((option) => {
-                const isOther = option.trim().toLowerCase() === 'other'
-                const value = isOther ? 'Other' : option
-                const selected = question.allow_multiple
-                  ? (isOther ? selectedOption === 'Other' : selectedOptions.includes(value))
-                  : selectedOption === value
-                return (
+              <fieldset disabled={saving || !canAnswerClarifications}>
+                <legend className="mb-2 text-xs font-semibold text-foreground/80">
+                  {question.allow_multiple
+                    ? 'Suggested answers — select all that apply or enter your own'
+                    : 'Suggested answers — choose one or enter your own'}
+                </legend>
+                <p className="mb-2 text-xs text-muted-foreground">These are suggestions only. A decision is recorded as confirmed only after you save your answer.</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {question.suggested_options.map((option) => {
+                    const isOther = option.trim().toLowerCase() === 'other'
+                    const value = isOther ? 'Other' : option
+                    const selected = question.allow_multiple
+                      ? (isOther ? selectedOption === 'Other' : selectedOptions.includes(value))
+                      : selectedOption === value
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          question.allow_multiple ? toggleMultiOption(value) : setSelectedOption(value)
+                        }
+                        className={cn(
+                          'flex min-h-12 items-center justify-between rounded-xl border bg-white/75 px-4 py-3 text-left text-sm transition hover:border-brand/50 hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                          selected && 'border-primary bg-secondary/75 text-primary shadow-sm',
+                        )}
+                      >
+                        <span>{option}</span>
+                        {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              </fieldset>
+
+              {selectedOption === 'Other' && (
+                <div>
+                  <label htmlFor="custom-answer" className="mb-1.5 block text-xs font-semibold">Your answer</label>
+                  <textarea
+                    id="custom-answer"
+                    value={customAnswer}
+                    onChange={(event) => setCustomAnswer(event.target.value)}
+                    maxLength={4000}
+                    rows={3}
+                    disabled={saving || !canAnswerClarifications}
+                    placeholder="Type a different answer..."
+                    className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </div>
+              )}
+
+              {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+
+              <div className="flex flex-col-reverse gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center justify-between gap-2 sm:justify-start">
                   <button
-                    key={option}
                     type="button"
-                    aria-pressed={selected}
-                    onClick={() =>
-                      question.allow_multiple ? toggleMultiOption(value) : setSelectedOption(value)
-                    }
-                    className={cn(
-                      'flex min-h-12 items-center justify-between rounded-xl border bg-white/75 px-4 py-3 text-left text-sm transition hover:border-brand/50 hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                      selected && 'border-primary bg-secondary/75 text-primary shadow-sm',
-                    )}
+                    disabled={!previousQuestion || saving}
+                    onClick={() => previousQuestion && selectQuestion(previousQuestion)}
+                    className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-40"
                   >
-                    <span>{option}</span>
-                    {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                    <ArrowLeft className="size-4" aria-hidden="true" /> Previous
                   </button>
-                )
-              })}
-            </div>
-          </fieldset>
-
-          {selectedOption === 'Other' && (
-            <div>
-              <label htmlFor="custom-answer" className="mb-1.5 block text-xs font-semibold">Your answer</label>
-              <textarea
-                id="custom-answer"
-                value={customAnswer}
-                onChange={(event) => setCustomAnswer(event.target.value)}
-                maxLength={4000}
-                rows={3}
-                disabled={saving || !canAnswerClarifications}
-                placeholder="Type a different answer..."
-                className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </div>
-          )}
-
-          {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-
-          <div className="flex flex-col-reverse gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center justify-between gap-2 sm:justify-start">
-              <button
-                type="button"
-                disabled={!previousQuestion || saving}
-                onClick={() => previousQuestion && selectQuestion(previousQuestion)}
-                className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-40"
-              >
-                <ArrowLeft className="size-4" aria-hidden="true" /> Previous
-              </button>
-              {!canAnswerClarifications ? (
-                <span className="px-2 text-xs text-muted-foreground">Only the project owner can submit clarification answers.</span>
-              ) : question.required ? (
-                <span className="px-2 text-xs text-muted-foreground">Please answer this required question.</span>
-              ) : (
-                <button
-                  type="button"
-                  disabled={saving || saved}
-                  onClick={() => void saveAnswer(true)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-40"
-                >Skip for now</button>
-              )}
-            </div>
-            <div className="flex justify-end gap-2">
-              {nextQuestion && (
-                <button
-                  type="button"
-                  disabled={!canVisitNext || saving}
-                  onClick={() => selectQuestion(nextQuestion)}
-                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-40"
-                >Next <ArrowRight className="size-4" aria-hidden="true" />
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={saving || !visibleAnswer.trim() || (saved && question.answer === visibleAnswer && !question.skipped)}
-                onClick={() => void saveAnswer(false)}
-                className="inline-flex min-w-32 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-              >
-                {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
-                {saving ? 'Saving...' : saved ? 'Update answer' : 'Save answer'}
-              </button>
-            </div>
-          </div>
-
-          {activeQuestions.length > 1 && (
-            <nav aria-label="Question navigation" className="flex flex-wrap gap-2 border-t pt-3">
-              {activeQuestions.map((item, index) => {
-                const isAccessible = index <= currentIndex || item.answer !== null || item.skipped
-                return (
+                  {question.required ? (
+                    <span className="px-2 text-xs text-muted-foreground">Please answer this required question.</span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={saving || saved}
+                      onClick={() => void saveAnswer(true)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-40"
+                    >Skip for now</button>
+                  )}
+                </div>
+                <div className="flex justify-end gap-2">
+                  {nextQuestion && (
+                    <button
+                      type="button"
+                      disabled={!canVisitNext || saving}
+                      onClick={() => selectQuestion(nextQuestion)}
+                      className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-40"
+                    >Next <ArrowRight className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
                   <button
-                    key={item.id}
                     type="button"
-                    disabled={!isAccessible || saving}
-                    onClick={() => selectQuestion(item)}
-                    aria-label={`Go to question ${index + 1}${item.answer !== null ? ', answered' : item.skipped ? ', skipped' : ''}`}
-                    aria-current={item.id === question.id ? 'step' : undefined}
-                    className={cn(
-                      'flex size-8 items-center justify-center rounded-full border text-xs font-semibold disabled:opacity-30',
-                      item.id === question.id && 'border-primary bg-primary text-primary-foreground',
-                      item.id !== question.id && (item.answer !== null || item.skipped) && 'border-brand/40 bg-secondary text-primary',
-                    )}
-                  >{index + 1}</button>
-                )
-              })}
-            </nav>
+                    disabled={saving || !visibleAnswer.trim() || (saved && question.answer === visibleAnswer && !question.skipped)}
+                    onClick={() => void saveAnswer(false)}
+                    className="inline-flex min-w-32 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
+                    {saving ? 'Saving...' : saved ? 'Update answer' : 'Save answer'}
+                  </button>
+                </div>
+              </div>
+
+              {activeQuestions.length > 1 && (
+                <nav aria-label="Question navigation" className="flex flex-wrap gap-2 border-t pt-3">
+                  {activeQuestions.map((item, index) => {
+                    const isAccessible = index <= currentIndex || item.answer !== null || item.skipped
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={!isAccessible || saving}
+                        onClick={() => selectQuestion(item)}
+                        aria-label={`Go to question ${index + 1}${item.answer !== null ? ', answered' : item.skipped ? ', skipped' : ''}`}
+                        aria-current={item.id === question.id ? 'step' : undefined}
+                        className={cn(
+                          'flex size-8 items-center justify-center rounded-full border text-xs font-semibold disabled:opacity-30',
+                          item.id === question.id && 'border-primary bg-primary text-primary-foreground',
+                          item.id !== question.id && (item.answer !== null || item.skipped) && 'border-brand/40 bg-secondary text-primary',
+                        )}
+                      >{index + 1}</button>
+                    )
+                  })}
+                </nav>
+              )}
+            </motion.section>
+          ) : (
+            <section className="glass-panel flex flex-col items-center gap-3 rounded-2xl border p-8 text-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-primary"><Check className="size-6" /></span>
+              <h2 className="text-lg font-semibold">You’re up to date</h2>
+              <p className="max-w-lg text-sm text-muted-foreground">
+                There are no unanswered questions. Review the current requirement statuses below; optional skipped decisions remain marked as missing.
+              </p>
+            </section>
           )}
-        </motion.section>
+        </>
       ) : (
-        <section className="glass-panel flex flex-col items-center gap-3 rounded-2xl border p-8 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-primary"><Check className="size-6" /></span>
-          <h2 className="text-lg font-semibold">You’re up to date</h2>
-          <p className="max-w-lg text-sm text-muted-foreground">
-            There are no unanswered questions. Review the current requirement statuses below; optional skipped decisions remain marked as missing.
-          </p>
-        </section>
+        <>
+          <motion.header
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: EASE_OUT }}
+            className="glass-panel rounded-2xl border p-4 md:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Assigned project workspace</p>
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-900">
+                {session.progress.answered_questions} of {session.progress.total_questions} client selections recorded
+              </span>
+            </div>
+            <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Client Scope &amp; Selected Decisions</h1>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
+          </motion.header>
+
+          <section aria-labelledby="client-selections-heading" className="glass-panel rounded-2xl border p-4 md:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border/60 pb-3">
+              <div>
+                <h2 id="client-selections-heading" className="text-lg font-semibold">What the client selected</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Read-only summary of every clarification question and the option chosen by the client.
+                </p>
+              </div>
+            </div>
+            {activeQuestions.length > 0 ? (
+              <ul className="mt-3 space-y-2.5">
+                {activeQuestions.map((item, idx) => {
+                  const chosenList = Array.isArray(item.selected_options) && item.selected_options.length > 0
+                    ? item.selected_options
+                    : item.answer
+                      ? [item.answer]
+                      : []
+                  return (
+                    <li key={item.id} className="rounded-xl border bg-white/80 p-3.5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="text-xs font-semibold text-slate-900">
+                          {idx + 1}. {item.question}
+                        </p>
+                        <span className={cn(
+                          'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                          chosenList.length > 0
+                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : item.skipped
+                              ? 'border border-slate-200 bg-slate-100 text-slate-700'
+                              : 'border border-amber-200 bg-amber-50 text-amber-800',
+                        )}>
+                          {chosenList.length > 0 ? 'Selected by client' : item.skipped ? 'Skipped by client' : 'Awaiting client'}
+                        </span>
+                      </div>
+                      {chosenList.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {chosenList.map((choice) => (
+                            <span
+                              key={choice}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50/70 px-2.5 py-1 text-xs font-semibold text-emerald-950"
+                            >
+                              <Check className="size-3.5 text-emerald-700" aria-hidden="true" />
+                              {choice}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 text-xs text-slate-500">
+                          {item.skipped ? 'The client chose to skip this optional decision.' : 'No selection submitted by the client yet.'}
+                        </p>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="mt-3 rounded-lg border border-dashed bg-white/60 p-4 text-sm text-muted-foreground">
+                No clarification questions were recorded for this project yet.
+              </p>
+            )}
+          </section>
+        </>
       )}
 
       <RequirementReview session={session} />
-
-      {canAnswerClarifications ? (
-        <div className="space-y-4">
-          <FreelancerAssignmentPanel sessionId={session.session_id} />
-          <ProjectInvitationsPanel
-            sessionId={session.session_id}
-            projectTitle={generatedBrief?.brief.title || session.original_request.slice(0, 80)}
-          />
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <p className="rounded-xl border border-slate-200 bg-white/75 px-4 py-3 text-sm text-slate-600" role="status">
-            <strong>Read-only review mode:</strong> You are viewing an assigned project. Only the project owner or an administrator can edit clarification answers, manage assignments, assess feasibility, or edit the PRD.
-          </p>
-          {clientProfile && (
-            <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Project client</p>
-                <p className="mt-0.5 text-sm font-semibold text-foreground">
-                  {clientProfile.full_name}
-                  {clientProfile.organization_name ? ` · ${clientProfile.organization_name}` : ''}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {clientProfile.headline || 'Client profile available for your assigned project.'}
-                </p>
-              </div>
-              <Link
-                href={`/dashboard/clients/${encodeURIComponent(clientProfile.user_id)}`}
-                className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100"
-              >
-                View client profile
-              </Link>
-            </div>
-          )}
-        </div>
-      )}
-
-      <FeasibilityDashboard
-        sessionId={session.session_id}
-        report={feasibilityReport}
-        loading={feasibilityLoading}
-        loadError={feasibilityError}
-        session={session}
-        readOnly={!canAnswerClarifications}
-        userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
-        canApprovePlan={user?.role === 'CLIENT' || user?.role === 'FREELANCER'}
-        onReportChange={(nextReport) => {
-          setFeasibilityReport(nextReport)
-          setFeasibilityError('')
-        }}
-        onRetryLoad={() => void refreshFeasibility(session.session_id)}
-        onJumpToQuestion={jumpToQuestion}
-      />
 
       {!generatedBrief && session.progress.completion_status !== 'complete' && (
         <p className="rounded-lg border bg-white/60 p-3 text-sm text-muted-foreground">
@@ -743,7 +800,7 @@ export function ClarificationSessionPage() {
         <section className="glass-panel flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold">Ready for your project brief?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Generate an editable draft using the original request and your answers. Once saved, you can print it or save it as a PDF.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Generate an editable draft using the original request and your answers first, then generate your feasibility report below.</p>
           </div>
           <button
             type="button"
@@ -794,6 +851,59 @@ export function ClarificationSessionPage() {
             versionHistory={session.generated_brief_history}
             onSaved={handleBriefSaved}
           />
+        </div>
+      )}
+
+      <FeasibilityDashboard
+        sessionId={session.session_id}
+        report={feasibilityReport}
+        loading={feasibilityLoading}
+        loadError={feasibilityError}
+        session={session}
+        readOnly={!canAnswerClarifications}
+        userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
+        canApprovePlan={user?.role === 'CLIENT' || user?.role === 'FREELANCER'}
+        onReportChange={(nextReport) => {
+          setFeasibilityReport(nextReport)
+          setFeasibilityError('')
+        }}
+        onRetryLoad={() => void refreshFeasibility(session.session_id)}
+        onJumpToQuestion={jumpToQuestion}
+      />
+
+      {canAnswerClarifications ? (
+        <div className="space-y-4">
+          <FreelancerAssignmentPanel sessionId={session.session_id} />
+          <ProjectInvitationsPanel
+            sessionId={session.session_id}
+            projectTitle={generatedBrief?.brief.title || session.original_request.slice(0, 80)}
+          />
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="rounded-xl border border-slate-200 bg-white/75 px-4 py-3 text-sm text-slate-600" role="status">
+            <strong>Read-only review mode:</strong> You are viewing an assigned project. Only the project owner or an administrator can edit clarification answers, manage assignments, assess feasibility, or edit the PRD.
+          </p>
+          {clientProfile && (
+            <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Project client</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">
+                  {clientProfile.full_name}
+                  {clientProfile.organization_name ? ` · ${clientProfile.organization_name}` : ''}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {clientProfile.headline || 'Client profile available for your assigned project.'}
+                </p>
+              </div>
+              <Link
+                href={`/dashboard/clients/${encodeURIComponent(clientProfile.user_id)}`}
+                className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100"
+              >
+                View client profile
+              </Link>
+            </div>
+          )}
         </div>
       )}
     </div>
