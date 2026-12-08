@@ -1,6 +1,6 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import { AnimatedCounter, EASE_OUT, staggerItem } from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
@@ -28,10 +28,12 @@ export function KpiCard({
   tone = 'brand',
   icon: Icon,
 }: KpiCardProps) {
+  const prefersReducedMotion = useReducedMotion()
+
   return (
     <motion.article
       variants={staggerItem}
-      whileHover={{ y: -3, transition: { duration: 0.18, ease: EASE_OUT } }}
+      whileHover={prefersReducedMotion ? undefined : { y: -3, transition: { duration: 0.18, ease: EASE_OUT } }}
       className={cn(
         'glass-panel relative flex min-h-[142px] flex-col overflow-hidden rounded-2xl border border-t-[3px] p-5 transition-shadow hover:shadow-[0_14px_34px_rgba(11,93,69,0.12)]',
         tone === 'brand' ? 'border-t-brand' : 'border-t-warning',

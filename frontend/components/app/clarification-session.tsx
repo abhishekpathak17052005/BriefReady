@@ -5,6 +5,8 @@ import { motion } from 'framer-motion'
 import { useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, Loader2, MessageCircle, Quote } from 'lucide-react'
 import { RequirementExplanationPopover } from '@/components/ui/ai-explanation-popover'
+import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
+import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
 import {
   explainClarificationTerm,
   generateClarificationBrief,
@@ -225,6 +227,9 @@ export function ClarificationSessionPage() {
   const [customAnswer, setCustomAnswer] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [answerMutationStatus, setAnswerMutationStatus] = useState<MutationStatus>('idle')
+  const [answerMutationMessage, setAnswerMutationMessage] = useState('')
+  const [lastFailedSkipped, setLastFailedSkipped] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const [briefError, setBriefError] = useState('')
   const [generatingBrief, setGeneratingBrief] = useState(false)
@@ -370,22 +375,69 @@ export function ClarificationSessionPage() {
     setSaving(true)
     setError('')
     setBriefError('')
-    try {
-      const updated = await submitClarificationAnswer(
-        session.session_id,
-        question.id,
-        answer,
-        skipped,
-        chosenOptions,
-      )
-      setSession(updated)
-      setGeneratedBrief(null)
-      rememberClarificationSession(updated)
-      setSelectedQuestionId(updated.current_question?.id ?? question.id)
-      void refreshFeasibility(updated.session_id)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Your response could not be saved. Please try again.')
-    } finally {
+
+    const targetSessionId = session.session_id
+    const targetQuestionId = question.id
+    const outcome = await sharedMutationCoordinator.run({
+      dedupeKey: `clarification-answer:${targetSessionId}:${targetQuestionId}`,
+      channel: `clarification-session:${targetSessionId}`,
+      getSnapshot: () => ({ session, selectedQuestionId }),
+      applyOptimistic: (snap) => {
+        setSession({
+          ...snap.session,
+          questions: snap.session.questions.map((item) =>
+            item.id === targetQuestionId
+              ? {
+                  ...item,
+                  answer: skipped ? null : answer,
+                  selected_options: chosenOptions ?? item.selected_options,
+                  skipped,
+                }
+              : item,
+          ),
+        })
+      },
+      mutationFn: () =>
+        submitClarificationAnswer(
+          targetSessionId,
+          targetQuestionId,
+          answer,
+          skipped,
+          chosenOptions,
+        ),
+      reconcile: (updated) => {
+        setSession(updated)
+        setGeneratedBrief(null)
+        rememberClarificationSession(updated)
+        setSelectedQuestionId(updated.current_question?.id ?? targetQuestionId)
+        setLastFailedSkipped(null)
+        void refreshFeasibility(updated.session_id)
+      },
+      rollback: (snap, cause) => {
+        setSession(snap.session)
+        setSelectedQuestionId(snap.selectedQuestionId)
+        setLastFailedSkipped(skipped)
+        setError(
+          cause instanceof Error
+            ? `${cause.message} Your text has been preserved; retry saving.`
+            : 'Your answer could not be synchronized. Your text has been preserved; retry saving.',
+        )
+      },
+      onStatusChange: (status, message) => {
+        setAnswerMutationStatus(status)
+        setAnswerMutationMessage(message ?? '')
+      },
+      messages: {
+        pending: 'Saving answer…',
+        saved: 'Answer saved',
+        failed: (cause) =>
+          cause instanceof Error
+            ? cause.message
+            : 'Your answer could not be synchronized. Your text has been preserved; retry saving.',
+      },
+    })
+
+    if (!outcome.skipped) {
       setSaving(false)
     }
   }
@@ -585,7 +637,18 @@ export function ClarificationSessionPage() {
                 </div>
               )}
 
-              {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+              {answerMutationStatus !== 'idle' && (
+                <MutationFeedback
+                  status={answerMutationStatus}
+                  message={answerMutationMessage}
+                  onRetry={lastFailedSkipped !== null ? () => void saveAnswer(lastFailedSkipped) : undefined}
+                  className="self-start"
+                />
+              )}
+
+              {error && answerMutationStatus !== 'failed' && (
+                <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>
+              )}
 
               <div className="flex flex-col-reverse gap-2.5 border-t pt-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center justify-between gap-2 sm:justify-start">
