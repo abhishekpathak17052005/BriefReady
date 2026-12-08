@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from '@/components/navigation/link'
 import { ArrowRight, FolderOpen, Search, Trash2 } from 'lucide-react'
-import { EASE_OUT, staggerContainer, staggerItem, useShimmerReveal } from '@/components/motion/primitives'
+import { EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { actions, openClarifications, useAppState } from '@/lib/store'
 import type { Brief } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -31,7 +31,6 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
 export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: string }) {
   const { briefs } = useAppState()
   const [query, setQuery] = useState('')
-  const ready = useShimmerReveal(filter, 260)
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -84,13 +83,7 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
       </div>
 
       <div className="glass-panel overflow-hidden rounded-2xl border">
-        {!ready ? (
-          <div className="space-y-3 p-4" aria-hidden="true">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div key={idx} className="shimmer-surface h-14 rounded-xl border border-white/60" />
-            ))}
-          </div>
-        ) : rows.length === 0 ? (
+        {rows.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}

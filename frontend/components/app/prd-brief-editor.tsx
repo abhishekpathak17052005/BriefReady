@@ -267,7 +267,7 @@ export function PrdBriefEditor({
   }, [brief.brief_id])
 
   const fieldClass = 'mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm leading-6 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600'
-  const listClass = `${fieldClass} font-mono text-xs`
+  const listClass = `${fieldClass} text-xs`
 
   function updateNarrative(key: 'title' | 'overview' | 'scope', value: string) {
     setBrief((current) => ({ ...current, brief: { ...current.brief, [key]: value } }))
@@ -410,23 +410,23 @@ export function PrdBriefEditor({
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Document status summary">
             <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-1 font-medium text-emerald-900">
-              Confirmed <strong className="font-mono">{model.metrics.confirmedCount}</strong>
+              Confirmed <strong className="tabular-nums">{model.metrics.confirmedCount}</strong>
             </span>
             <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50/70 px-2 py-1 font-medium text-amber-900">
-              Unclear <strong className="font-mono">{model.metrics.unclearCount}</strong>
+              Unclear <strong className="tabular-nums">{model.metrics.unclearCount}</strong>
             </span>
             <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-medium text-slate-700">
-              Missing <strong className="font-mono">{model.metrics.missingCount}</strong>
+              Missing <strong className="tabular-nums">{model.metrics.missingCount}</strong>
             </span>
             <span className="inline-flex items-center gap-1 rounded-md border border-orange-200 bg-orange-50/70 px-2 py-1 font-medium text-orange-900">
-              Unresolved <strong className="font-mono">{model.metrics.unresolvedCount}</strong>
+              Unresolved <strong className="tabular-nums">{model.metrics.unresolvedCount}</strong>
             </span>
             <span
               className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-white px-2 py-1 font-medium text-slate-700"
               title={model.metrics.completenessLabel}
             >
               Completeness{' '}
-              <strong className="font-mono text-emerald-800">
+              <strong className="tabular-nums text-emerald-800">
                 {model.metrics.completenessPercent !== null ? `${model.metrics.completenessPercent}%` : 'N/A'}
               </strong>
             </span>

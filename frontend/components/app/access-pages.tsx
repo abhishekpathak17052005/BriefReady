@@ -304,15 +304,13 @@ export function WorkspaceOverview({ role }: { role: AuthRole }) {
         className="relative flex min-h-[132px] flex-col justify-center overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-r from-[#094e3a] via-[#0b5d45] to-[#117254] px-6 py-6 text-primary-foreground shadow-[0_14px_34px_rgba(11,93,69,0.2)] md:px-8 md:py-7"
       >
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full border border-white/10" />
-        <motion.div
-          animate={{ scale: [1, 1.04, 1], opacity: [0.1, 0.18, 0.1] }}
-          transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+        <div
           className="pointer-events-none absolute -right-8 top-10 size-56 rounded-full border border-white/15"
           aria-hidden="true"
         />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary-foreground/80">{role === 'ADMIN' ? 'Platform overview' : 'Operations overview'}<span className="size-1.5 animate-pulse rounded-full bg-chart-4" aria-hidden="true" /></p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary-foreground/80">{role === 'ADMIN' ? 'Platform overview' : 'Operations overview'}</p>
             <h1 className="mt-2 text-balance text-2xl font-bold tracking-tight md:text-[32px]">{dashboardGreeting(now)}, {user?.full_name?.split(' ')[0] ?? 'there'}</h1>
             <p className="mt-1.5 text-pretty text-sm text-white/85">{subtitle}</p>
           </div>

@@ -9,7 +9,6 @@ import { actions, useAppState } from '@/lib/store'
 import type { Period } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PAGE_TITLES } from './nav-config'
-import { initials } from './sidebar'
 import { useAuth } from '@/components/auth/auth-provider'
 import {
   listNotifications,
@@ -320,13 +319,23 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
                     }}
                     className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70"
                   >
-                    Log out
-                  </Link>
-                </li>
-              </motion.ul>
-            )}
-          </AnimatePresence>
-        </div>
+                    <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notifications</p>
+                    <ul className="flex flex-col">
+                      {notifications.map((n) => (
+                        <li key={n.id}>
+                          <Link href={`/dashboard/briefs/${n.id}`} onClick={close} className="block rounded-lg px-3 py-2.5 text-sm leading-relaxed hover:bg-white/70">
+                            {n.text}
+                          </Link>
+                        </li>
+                      ))}
+                      {notifications.length === 0 && <li className="px-3 py-2.5 text-sm text-muted-foreground">You&apos;re all caught up.</li>}
+                    </ul>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </>
+        )}
       </div>
     </header>
   )

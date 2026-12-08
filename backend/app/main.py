@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 import logging
 import os
 from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +20,7 @@ from app.api.routes.invitation_routes import router as invitation_router
 from app.api.routes.notification_routes import router as notification_router
 from app.api.routes.profile_routes import router as profile_router
 from app.core.config import get_settings
+from app.core.request_context import request_id_var
 from app.database.mongodb import close, connect
 from app.data.knowledge_seed import seed_approved_knowledge
 from app.integrations.qdrant_integration import close as close_qdrant
@@ -111,6 +114,10 @@ def _resolve_spa_response(url_path: str) -> FileResponse | None:
 
 @app.middleware("http")
 async def add_security_headers(request, call_next):
+    request_id = str(uuid4())
+    token = request_id_var.set(request_id)
+    started = perf_counter()
+    logger.info("Request received", extra={"request_id": request_id, "stage": "request", "status": "started"})
     response = await call_next(request)
     if response.status_code == 404 and request.method in {"GET", "HEAD"}:
         spa_response = _resolve_spa_response(request.url.path)
@@ -119,8 +126,12 @@ async def add_security_headers(request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers["X-Request-ID"] = request_id
     if request.url.path.startswith(f"{settings.api_v1_prefix}/auth"):
         response.headers.setdefault("Cache-Control", "no-store")
+    logger.info("Request completed", extra={"request_id": request_id, "stage": "request",
+        "duration_ms": round((perf_counter() - started) * 1000, 2), "status": response.status_code})
+    request_id_var.reset(token)
     return response
 
 

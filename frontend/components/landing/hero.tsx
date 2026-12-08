@@ -116,11 +116,7 @@ export function Hero() {
         >
           <Tilt3DStage maxRotate={9} className="relative">
             <div className="absolute inset-x-8 bottom-0 top-12 rounded-[2.5rem] bg-secondary" aria-hidden="true" />
-            <motion.div
-              animate={{ y: [0, -8, 0] }}
-              transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-              style={{ transform: 'translateZ(20px)' }}
-            >
+            <div style={{ transform: 'translateZ(20px)' }}>
               <Image
                 src="/images/hero-brief.png"
                 alt="3D clipboard holding a project brief with green checkmarks and a magnifying glass"
@@ -129,25 +125,21 @@ export function Hero() {
                 priority
                 className="relative w-full rounded-3xl shadow-sm"
               />
-            </motion.div>
+            </div>
 
-            <motion.div
-              animate={{ y: [0, -5, 0] }}
-              transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut', delay: 0.4 }}
+            <div
               style={{ transform: 'translateZ(55px)' }}
               className="glass-panel absolute top-6 left-0 rounded-2xl border p-4 shadow-lg md:left-2"
             >
-              <p className="text-2xl font-bold">
+              <p className="text-2xl font-bold tabular-nums">
                 +<AnimatedCounter value={64} suffix="%" />
               </p>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <TrendingUp className="size-3.5 text-brand" aria-hidden="true" /> Scope clarity
               </p>
-            </motion.div>
+            </div>
 
-            <motion.div
-              animate={{ y: [0, 6, 0] }}
-              transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut', delay: 0.8 }}
+            <div
               style={{ transform: 'translateZ(75px)' }}
               className="glass-panel absolute right-0 bottom-10 max-w-56 rounded-2xl border p-4 shadow-lg md:right-2"
             >
@@ -156,19 +148,17 @@ export function Hero() {
               </p>
               <p className="mt-1 text-sm leading-snug">&ldquo;pay online with a card&rdquo;</p>
               <p className="mt-2 inline-block rounded-md bg-secondary px-2 py-0.5 text-xs font-semibold text-primary">Confirmed</p>
-            </motion.div>
+            </div>
 
-            <motion.div
-              animate={{ y: [0, -6, 0] }}
-              transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut', delay: 0.2 }}
+            <div
               style={{ transform: 'translateZ(65px)' }}
               className="glass-panel absolute -top-4 right-6 hidden rounded-2xl border p-4 shadow-lg md:block"
             >
-              <p className="text-2xl font-bold">
+              <p className="text-2xl font-bold tabular-nums">
                 <AnimatedCounter value={3} />
               </p>
               <p className="text-xs text-muted-foreground">Questions found</p>
-            </motion.div>
+            </div>
           </Tilt3DStage>
         </motion.div>
       </div>

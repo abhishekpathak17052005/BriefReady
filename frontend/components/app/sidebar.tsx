@@ -1,9 +1,10 @@
 'use client'
 
-import { motion } from 'framer-motion'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
-import { PanelLeftClose, X } from 'lucide-react'
+import { ChevronsUpDown, HelpCircle, LogOut, PanelLeftClose, Settings, User, X } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/brand/logo'
 import { openClarifications, useAppState } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -38,12 +39,53 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
   const { profile } = useAppState()
-  const { user } = useAuth()
+  const { user, signOut } = useAuth()
   const counts = useCounts()
   const pathname = useLocation().pathname
+  const navigate = useNavigate()
   const role = user?.role ?? 'CLIENT'
   const isClient = role === 'CLIENT'
   const navigation = ROLE_NAV[role]
+  const displayName = user?.full_name || profile.name
+  const displayRole = role === 'ADMIN' ? 'Platform Administrator' : isClient ? 'Client / Project Owner' : 'Freelancer / Builder'
+
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
+  const accountRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!accountMenuOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [accountMenuOpen])
+
+  async function handleLogout() {
+    if (signingOut) return
+    setSigningOut(true)
+    setLogoutError(null)
+    try {
+      await signOut()
+      setAccountMenuOpen(false)
+      onCloseMobile()
+      navigate('/sign-in')
+    } catch {
+      setLogoutError('Unable to end your session. Please try again.')
+      setSigningOut(false)
+    }
+  }
 
   const renderItem = (item: NavItem) => {
     const route = item.href.split('#', 1)[0]
@@ -124,7 +166,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-3.5" aria-label="Main">
+        <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3.5" aria-label="Main">
           <p className={cn('mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
             {role === 'ADMIN' ? 'Admin menu' : isClient ? 'Client menu' : 'Freelancer menu'}
           </p>
@@ -135,7 +177,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <ul className="flex flex-col gap-1">{ACCOUNT_NAV.map(renderItem)}</ul>
         </nav>
 
-        <div className="border-t border-sidebar-border p-2">
+        <div ref={accountRef} className="relative mt-auto shrink-0 border-t border-sidebar-border bg-white/35 p-2.5 backdrop-blur-xs">
           <div className={cn('rounded-lg border border-border bg-muted/60 p-2.5', collapsed && 'lg:hidden')}>
             <p className="text-[11px] font-semibold text-primary">
               {role === 'ADMIN' ? 'Admin View Active' : isClient ? 'Client View Active' : 'Freelancer View Active'}
@@ -148,15 +190,108 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                   : 'Review assigned projects, feasibility reports, and PRDs.'}
             </p>
           </div>
-          <div className={cn('mt-2 flex items-center gap-2 px-0.5', collapsed && 'lg:justify-center')}>
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground">
-              {initials(user?.full_name || profile.name)}
+
+          <AnimatePresence>
+            {accountMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                transition={{ duration: 0.16 }}
+                className={cn(
+                  'glass-panel absolute bottom-full z-50 mb-2 rounded-xl border p-1.5 shadow-xl',
+                  collapsed ? 'left-2 w-56' : 'left-2.5 right-2.5',
+                )}
+              >
+                <div className="border-b border-border/60 px-2.5 py-2">
+                  <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
+                  {user?.email && <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>}
+                </div>
+                <ul className="mt-1 flex flex-col gap-0.5" role="menu" aria-label="Account actions">
+                  <li role="none">
+                    <Link
+                      href="/dashboard/settings"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false)
+                        onCloseMobile()
+                      }}
+                      className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-white/75"
+                    >
+                      <User className="size-3.5 text-primary" aria-hidden="true" />
+                      My Profile
+                    </Link>
+                  </li>
+                  <li role="none">
+                    <Link
+                      href="/dashboard/settings"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false)
+                        onCloseMobile()
+                      }}
+                      className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-white/75"
+                    >
+                      <Settings className="size-3.5 text-primary" aria-hidden="true" />
+                      Account Settings
+                    </Link>
+                  </li>
+                  <li role="none">
+                    <Link
+                      href="/dashboard/help"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false)
+                        onCloseMobile()
+                      }}
+                      className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-white/75"
+                    >
+                      <HelpCircle className="size-3.5 text-primary" aria-hidden="true" />
+                      Help &amp; Support
+                    </Link>
+                  </li>
+                  <li role="none" className="mt-0.5 border-t border-border/60 pt-1">
+                    {logoutError && (
+                      <p role="alert" className="px-2.5 py-1 text-[11px] text-destructive">
+                        {logoutError}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={signingOut}
+                      onClick={() => void handleLogout()}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-60"
+                    >
+                      <LogOut className="size-3.5" aria-hidden="true" />
+                      {signingOut ? 'Logging out...' : 'Log out'}
+                    </button>
+                  </li>
+                </ul>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <button
+            type="button"
+            onClick={() => setAccountMenuOpen((o) => !o)}
+            aria-expanded={accountMenuOpen}
+            aria-haspopup="menu"
+            title={collapsed ? `${displayName} — Account menu` : undefined}
+            className={cn(
+              'mt-2 flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              collapsed && 'lg:justify-center',
+            )}
+          >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-brand-foreground">
+              {initials(displayName)}
             </span>
-            <span className={cn('min-w-0', collapsed && 'lg:sr-only')}>
-              <span className="block truncate text-[11px] font-semibold">{user?.full_name || profile.name}</span>
-              <span className="block truncate text-[10px] text-muted-foreground">{role === 'ADMIN' ? 'Platform Administrator' : isClient ? 'Client / Project Owner' : 'Freelancer / Builder'}</span>
+            <span className={cn('min-w-0 flex-1', collapsed && 'lg:sr-only')}>
+              <span className="block truncate text-xs font-semibold">{displayName}</span>
+              <span className="block truncate text-[10px] text-muted-foreground">{displayRole}</span>
             </span>
-          </div>
+            <ChevronsUpDown className={cn('size-3.5 shrink-0 text-muted-foreground', collapsed && 'lg:hidden')} aria-hidden="true" />
+          </button>
         </div>
       </aside>
     </>
