@@ -237,35 +237,33 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                 <ShieldCheck className="size-4" aria-hidden="true" /> Active profiles only
               </span>
             </div>
-            <form onSubmit={applyFilters} className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-              <label className="relative sm:col-span-2 xl:col-span-2">
+            <form onSubmit={applyFilters} className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <label className="relative md:col-span-2 xl:col-span-3">
                 <span className="sr-only">Search by name</span>
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <input value={draftFilters.search} onChange={(event) => setDraftFilters((old) => ({ ...old, search: event.target.value }))} maxLength={120} placeholder="Search by name" className="h-11 w-full rounded-xl border border-white/80 bg-white/75 pl-10 pr-3 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <input value={draftFilters.search} onChange={(event) => setDraftFilters((old) => ({ ...old, search: event.target.value }))} maxLength={120} placeholder="Search by freelancer name" className="h-12 w-full rounded-xl border border-white/80 bg-white/75 pl-12 pr-4 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
-              <label className="text-xs font-medium text-muted-foreground">Domain
-                <input value={draftFilters.domain} onChange={(event) => setDraftFilters((old) => ({ ...old, domain: event.target.value }))} maxLength={100} placeholder="e.g. Healthcare" className="mt-1.5 h-11 w-full rounded-xl border bg-white/75 px-3 text-sm text-foreground" />
+              <label className="text-sm font-semibold text-foreground">Area of expertise
+                <input value={draftFilters.domain} onChange={(event) => setDraftFilters((old) => ({ ...old, domain: event.target.value }))} maxLength={100} placeholder="e.g. Healthcare" className="mt-2 h-12 w-full rounded-xl border bg-white/75 px-4 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
-              <label className="text-xs font-medium text-muted-foreground">Skills
-                <input value={draftFilters.skills} onChange={(event) => setDraftFilters((old) => ({ ...old, skills: event.target.value }))} maxLength={500} placeholder="React, API design" className="mt-1.5 h-11 w-full rounded-xl border bg-white/75 px-3 text-sm text-foreground" />
+              <label className="text-sm font-semibold text-foreground">Skills
+                <input value={draftFilters.skills} onChange={(event) => setDraftFilters((old) => ({ ...old, skills: event.target.value }))} maxLength={500} placeholder="React, API design" className="mt-2 h-12 w-full rounded-xl border bg-white/75 px-4 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
-              <label className="text-xs font-medium text-muted-foreground">Technologies
-                <input value={draftFilters.technologies} onChange={(event) => setDraftFilters((old) => ({ ...old, technologies: event.target.value }))} maxLength={500} placeholder="Python, PostgreSQL" className="mt-1.5 h-11 w-full rounded-xl border bg-white/75 px-3 text-sm text-foreground" />
+              <label className="text-sm font-semibold text-foreground">Technologies
+                <input value={draftFilters.technologies} onChange={(event) => setDraftFilters((old) => ({ ...old, technologies: event.target.value }))} maxLength={500} placeholder="Python, PostgreSQL" className="mt-2 h-12 w-full rounded-xl border bg-white/75 px-4 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
-              <div className="grid grid-cols-2 gap-2 sm:col-span-2 xl:col-span-4">
-                <label className="text-xs font-medium text-muted-foreground">Min. years
-                  <input type="number" min="0" max="60" value={draftFilters.minExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, minExperience: event.target.value }))} placeholder="Any" className="mt-1.5 h-11 w-full rounded-xl border bg-white/75 px-3 text-sm text-foreground" />
-                </label>
-                <label className="text-xs font-medium text-muted-foreground">Max. years
-                  <input type="number" min="0" max="60" value={draftFilters.maxExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, maxExperience: event.target.value }))} placeholder="Any" className="mt-1.5 h-11 w-full rounded-xl border bg-white/75 px-3 text-sm text-foreground" />
-                </label>
-              </div>
-              <button type="submit" className="inline-flex h-11 items-center justify-center gap-2 self-end rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:shadow-md">
+              <label className="text-sm font-semibold text-foreground">Minimum experience
+                <input type="number" min="0" max="60" value={draftFilters.minExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, minExperience: event.target.value }))} placeholder="Any" className="mt-2 h-12 w-full rounded-xl border bg-white/75 px-4 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+              </label>
+              <label className="text-sm font-semibold text-foreground">Maximum experience
+                <input type="number" min="0" max="60" value={draftFilters.maxExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, maxExperience: event.target.value }))} placeholder="Any" className="mt-2 h-12 w-full rounded-xl border bg-white/75 px-4 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+              </label>
+              <button type="submit" className="inline-flex h-12 items-center justify-center gap-2 self-end rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <Search className="size-4" aria-hidden="true" /> Apply filters
               </button>
             </form>
             {filterError && <p role="alert" className="mt-3 text-sm text-destructive">{filterError}</p>}
-            <p className="mt-3 text-xs text-muted-foreground">Separate multiple skills or technologies with commas. Selecting freelancers replaces the complete access list when saved.</p>
+            <p className="mt-4 text-sm text-muted-foreground">Separate multiple skills or technologies with commas. Changes to project access apply only after you save.</p>
           </section>
 
           {!!assignments?.assigned_freelancers.length && (
