@@ -20,6 +20,7 @@ from app.api.routes.health_routes import router as health_router
 from app.api.routes.invitation_routes import router as invitation_router
 from app.api.routes.notification_routes import router as notification_router
 from app.api.routes.profile_routes import router as profile_router
+from app.api.routes.project_chat_routes import router as project_chat_router
 from app.core.config import get_settings
 from app.core.request_context import request_id_var
 from app.database.mongodb import close, connect
@@ -152,3 +153,4 @@ app.include_router(health_router, prefix=settings.api_v1_prefix)
 app.include_router(invitation_router, prefix=settings.api_v1_prefix)
 app.include_router(notification_router, prefix=settings.api_v1_prefix)
 app.include_router(profile_router, prefix=settings.api_v1_prefix)
+app.include_router(project_chat_router, prefix=settings.api_v1_prefix)

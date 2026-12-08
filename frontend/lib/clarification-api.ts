@@ -1471,3 +1471,79 @@ export function markAllNotificationsRead(): Promise<{ message: string }> {
     body: JSON.stringify({}),
   })
 }
+
+export interface ProjectChatParticipant {
+  id: string
+  full_name: string
+  role: 'CLIENT' | 'FREELANCER' | 'ADMIN'
+}
+
+export interface ProjectChatMessage {
+  id: string
+  session_id: string
+  sender_id: string
+  sender_name: string
+  sender_role: string
+  content: string
+  created_at: string
+  is_read: boolean
+}
+
+export interface ProjectChatThreadSummary {
+  session_id: string
+  project_title: string
+  client: ProjectChatParticipant | null
+  assigned_freelancers: ProjectChatParticipant[]
+  last_message: ProjectChatMessage | null
+  unread_count: number
+  updated_at: string
+}
+
+export interface ProjectChatThreadListResponse {
+  items: ProjectChatThreadSummary[]
+  total_unread: number
+}
+
+export interface ProjectChatMessageListResponse {
+  session_id: string
+  project_title: string
+  participants: ProjectChatParticipant[]
+  items: ProjectChatMessage[]
+  unread_count: number
+}
+
+export function listProjectChatThreads(): Promise<ProjectChatThreadListResponse> {
+  return request<ProjectChatThreadListResponse>('/chats')
+}
+
+export function listProjectChatMessages(
+  sessionId: string,
+  limit = 100,
+): Promise<ProjectChatMessageListResponse> {
+  return request<ProjectChatMessageListResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/messages?limit=${encodeURIComponent(String(limit))}`,
+  )
+}
+
+export function sendProjectChatMessage(
+  sessionId: string,
+  content: string,
+): Promise<ProjectChatMessage> {
+  return request<ProjectChatMessage>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/messages`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    },
+  )
+}
+
+export function markProjectChatMessagesRead(sessionId: string): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/messages/read`,
+    {
+      method: 'POST',
+      body: JSON.stringify({}),
+    },
+  )
+}
