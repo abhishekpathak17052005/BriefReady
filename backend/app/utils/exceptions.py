@@ -46,6 +46,11 @@ class NotFoundError(BriefReadyException):
     code = "NOT_FOUND"
 
 
+class ForbiddenError(BriefReadyException):
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "FORBIDDEN"
+
+
 class ConflictError(BriefReadyException):
     status_code = status.HTTP_409_CONFLICT
     code = "CONFLICT"

@@ -1,10 +1,13 @@
 """Persistent in-app notifications service for invitations and collaboration updates."""
 
 from datetime import datetime, timezone
+import html
 import logging
 from uuid import uuid4
 
-from app.database.mongodb import notifications_collection
+from app.core.config import get_settings
+from app.database.mongodb import notifications_collection, users_collection
+from app.integrations.email_integration import email_delivery_configured, queue_transactional_email
 from app.schemas.auth_schema import AuthUser
 from app.schemas.invitation_schema import (
     NotificationListResponse,
@@ -14,6 +17,35 @@ from app.schemas.invitation_schema import (
 from app.utils.exceptions import DatabaseError, NotFoundError
 
 logger = logging.getLogger("briefready")
+
+
+def _queue_notification_email(document: dict) -> None:
+    if not email_delivery_configured():
+        return
+    users = users_collection()
+    recipient = users.find_one({"_id": str(document["recipient_id"])}, {"email": 1}) if users is not None else None
+    if not recipient or not recipient.get("email"):
+        return
+
+    relative_link = document.get("link") or "/dashboard"
+    if not isinstance(relative_link, str) or not relative_link.startswith("/") or relative_link.startswith("//"):
+        relative_link = "/dashboard"
+    url = f"{get_settings().frontend_url.rstrip('/')}{relative_link}"
+    title = str(document["title"])
+    message = str(document["message"])
+    safe_title = html.escape(title)
+    safe_message = html.escape(message)
+    safe_url = html.escape(url, quote=True)
+    queue_transactional_email(
+        recipient=str(recipient["email"]),
+        subject=f"BriefReady: {title}",
+        text=f"{message}\n\nOpen BriefReady: {url}",
+        html=(
+            f"<h2>{safe_title}</h2><p>{safe_message}</p>"
+            f"<p><a href=\"{safe_url}\">Open BriefReady</a></p>"
+        ),
+        idempotency_key=f"notification-{document['_id']}",
+    )
 
 
 def _to_notification_response(doc: dict) -> NotificationResponse:
@@ -41,10 +73,13 @@ def create_notification(
     related_session_id: str | None = None,
     related_invitation_id: str | None = None,
     link: str | None = None,
+    required: bool = False,
 ) -> NotificationResponse | None:
     """Persist an in-app notification for an authorized recipient user."""
     collection = notifications_collection()
     if collection is None:
+        if required:
+            raise DatabaseError("Notification storage is unavailable")
         return None
     now = datetime.now(timezone.utc)
     document = {
@@ -68,8 +103,42 @@ def create_notification(
             notification_type,
             recipient_id,
         )
+        if required:
+            raise DatabaseError("Notification could not be saved")
         return None
+    try:
+        _queue_notification_email(document)
+    except Exception:
+        # Mail is best effort; a provider failure must not undo the in-app activity.
+        logger.exception("Could not queue transactional email for notification type=%s", notification_type)
     return _to_notification_response(document)
+
+
+def notify_project_participants(
+    session_document: dict,
+    *,
+    actor_id: str,
+    notification_type: NotificationType,
+    title: str,
+    message: str,
+    related_session_id: str,
+    link: str,
+) -> None:
+    """Notify project participants other than the actor who caused the update."""
+    recipients = {str(item) for item in session_document.get("assigned_freelancer_ids", [])}
+    owner_id = session_document.get("owner_id")
+    if owner_id:
+        recipients.add(str(owner_id))
+    recipients.discard(actor_id)
+    for recipient_id in recipients:
+        create_notification(
+            recipient_id=recipient_id,
+            notification_type=notification_type,
+            title=title,
+            message=message,
+            related_session_id=related_session_id,
+            link=link,
+        )
 
 
 def list_my_notifications(

@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app.core.config import get_settings
 from app.database.mongodb import status as mongodb_status
+from app.integrations.email_integration import email_delivery_configured
 from app.integrations.qdrant_integration import collection_status
 from app.integrations.qdrant_integration import error_status as qdrant_error_status
 from app.integrations.qdrant_integration import status as qdrant_status
@@ -34,6 +35,7 @@ class ServiceHealthResponse(BaseModel):
     mongodb: str
     qdrant: str
     gemini: str
+    resend: str | None = None
     qdrant_collection: str | None = None
     qdrant_collection_status: str | None = None
     qdrant_error_status: str | None = None
@@ -150,6 +152,7 @@ async def services_health() -> ServiceHealthResponse:
         mongodb=mongodb_status(),
         qdrant=qdrant_status(),
         gemini=gemini_status(),
+        resend="configured" if email_delivery_configured() else "unconfigured",
         qdrant_collection=settings.qdrant_collection if settings.qdrant_collection else None,
         qdrant_collection_status=collection_status(),
         qdrant_error_status=qdrant_error_status(),

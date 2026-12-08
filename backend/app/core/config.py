@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     mongodb_uri: str | None = None
     mongodb_database: str = "briefready"
     gemini_api_key: SecretStr | None = None
+    resend_api_key: SecretStr | None = None
+    resend_from_email: str | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     ai_temperature: float = 0.2
     ai_max_output_tokens: int = 8192
