@@ -91,6 +91,10 @@ def _create_indexes() -> None:
     database["notifications"].create_index([("recipient_id", 1), ("is_read", 1), ("created_at", -1)], background=True)
     database["notifications"].create_index([("recipient_id", 1), ("created_at", -1)], background=True)
 
+    # Project chat messages
+    database["project_messages"].create_index([("session_id", 1), ("created_at", 1)], background=True)
+    database["project_messages"].create_index([("session_id", 1), ("read_by_user_ids", 1)], background=True)
+
 
 def close() -> None:
     global _client, _status, _database_name
@@ -175,3 +179,9 @@ def project_execution_phases_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["project_execution_phases"]
+
+
+def project_messages_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_messages"]

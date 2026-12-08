@@ -3,18 +3,21 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import * as ReactRouterDom from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
-import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarDays, CheckCheck, ChevronDown, Menu, PanelLeftOpen } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Bell, CalendarDays, CheckCheck, ChevronDown, Menu, MessageSquare, PanelLeftOpen } from 'lucide-react'
 import { actions, useAppState } from '@/lib/store'
 import type { Period } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PAGE_TITLES } from './nav-config'
+import { ProjectChatPopover } from './project-chat'
 import { useAuth } from '@/components/auth/auth-provider'
 import {
   listNotifications,
+  listProjectChatThreads,
   markAllNotificationsRead,
   markNotificationRead,
   type AppNotification,
+  type ProjectChatThreadSummary,
 } from '@/lib/clarification-api'
 
 const PERIODS: { value: Period; label: string }[] = [
@@ -53,11 +56,43 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
   const role = auth.user?.role ?? 'CLIENT'
   const pathname = ReactRouterDom.useLocation().pathname
   const { period, briefs } = useAppState()
-  const [menu, setMenu] = useState<'period' | 'notifications' | null>(null)
+  const [menu, setMenu] = useState<'period' | 'notifications' | 'chat' | null>(null)
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [chatThreads, setChatThreads] = useState<ProjectChatThreadSummary[]>([])
+  const [chatUnreadCount, setChatUnreadCount] = useState(0)
+  const [loadingChatThreads, setLoadingChatThreads] = useState(false)
   const close = () => setMenu(null)
   const ref = useDismiss(menu !== null, close)
+
+  const refreshChatThreads = useCallback(() => {
+    if (auth.status !== 'authenticated' || !auth.user) {
+      setChatThreads([])
+      setChatUnreadCount(0)
+      return
+    }
+    setLoadingChatThreads(true)
+    listProjectChatThreads()
+      .then((res) => {
+        setChatThreads(res.items)
+        setChatUnreadCount(res.total_unread)
+      })
+      .catch(() => {
+        // Ignore transient chat fetch failures in topbar chrome.
+      })
+      .finally(() => {
+        setLoadingChatThreads(false)
+      })
+  }, [auth.status, auth.user])
+
+  useEffect(() => {
+    refreshChatThreads()
+    if (auth.status !== 'authenticated' || !auth.user) return
+    const timer = window.setInterval(() => {
+      refreshChatThreads()
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [auth.status, auth.user, pathname, refreshChatThreads])
 
   useEffect(() => {
     if (auth.status !== 'authenticated' || !auth.user) {
@@ -107,6 +142,8 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
     }
   }
 
+  const sessionMatch = pathname.match(/^\/dashboard\/clarification-sessions\/([^/]+)/)
+  const activeRouteSessionId = sessionMatch ? decodeURIComponent(sessionMatch[1]) : null
   const briefMatch = pathname.match(/^\/dashboard\/briefs\/(.+)$/)
   const current = briefMatch
     ? briefs.find((b) => b.id === decodeURIComponent(briefMatch[1]))?.title ?? 'Brief'
@@ -195,6 +232,47 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
         {role === 'CLIENT' && (
           <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
         )}
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              const next = menu === 'chat' ? null : 'chat'
+              setMenu(next)
+              if (next === 'chat') refreshChatThreads()
+            }}
+            aria-expanded={menu === 'chat'}
+            aria-label={`Project chat, ${chatUnreadCount} unread`}
+            className="relative rounded-lg p-2 text-muted-foreground hover:bg-muted"
+          >
+            <MessageSquare className="size-5" />
+            {chatUnreadCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground ring-2 ring-card">
+                {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
+              </span>
+            )}
+          </button>
+          <AnimatePresence>
+            {menu === 'chat' && auth.user && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                transition={{ duration: 0.16 }}
+              >
+                <ProjectChatPopover
+                  currentUserId={auth.user.id}
+                  currentUserRole={role}
+                  activeRouteSessionId={activeRouteSessionId}
+                  threads={chatThreads}
+                  loadingThreads={loadingChatThreads}
+                  onRefreshThreads={refreshChatThreads}
+                  onClose={close}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
         <div className="relative">
           <button
