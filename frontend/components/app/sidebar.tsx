@@ -199,7 +199,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                 exit={{ opacity: 0, y: 4, scale: 0.97 }}
                 transition={{ duration: 0.16 }}
                 className={cn(
-                  'glass-panel absolute bottom-full z-50 mb-2 rounded-xl border p-1.5 shadow-xl',
+                  'br-popup-surface absolute bottom-full z-[var(--z-popover)] mb-2 p-1.5',
                   collapsed ? 'left-2 w-56' : 'left-2.5 right-2.5',
                 )}
               >

@@ -348,7 +348,7 @@ export function InviteFreelancerDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[var(--z-modal)] overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="invite-dialog-title"
@@ -360,7 +360,7 @@ export function InviteFreelancerDialog({
       }}
     >
       <div className="flex min-h-full items-center justify-center p-4">
-        <div className="glass-panel w-full max-w-lg rounded-2xl border bg-white/95 p-6 shadow-2xl">
+        <div className="br-popup-surface w-full max-w-lg rounded-[var(--radius-dialog)] p-6">
           <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">

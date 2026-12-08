@@ -152,9 +152,9 @@ export function BriefDetail({ id }: { id: string }) {
         </div>
         <div className="flex items-center gap-4 md:flex-col md:items-end">
           <ScoreRing value={score} />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted">
-              {copied ? <Check className="size-3.5" aria-hidden="true" /> : <ClipboardCopy className="size-3.5" aria-hidden="true" />}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={copy} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] border px-3 text-[13px] font-semibold leading-none whitespace-nowrap hover:bg-muted">
+              {copied ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : <ClipboardCopy className="size-3.5 shrink-0" aria-hidden="true" />}
               {copied ? 'Copied' : 'Copy brief'}
             </button>
             {brief.status === 'draft' ? (
@@ -163,13 +163,13 @@ export function BriefDetail({ id }: { id: string }) {
                 onClick={() => actions.setStatus(brief.id, 'approved')}
                 disabled={open > 0}
                 title={open > 0 ? 'Answer all clarifications before approving' : undefined}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-primary px-3 text-[13px] font-semibold leading-none whitespace-nowrap text-primary-foreground disabled:pointer-events-none disabled:opacity-50"
               >
-                <CheckCircle2 className="size-3.5" aria-hidden="true" /> Approve brief
+                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" /> Approve brief
               </button>
             ) : (
-              <button type="button" onClick={() => actions.setStatus(brief.id, 'draft')} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted">
-                <RotateCcw className="size-3.5" aria-hidden="true" /> Reopen
+              <button type="button" onClick={() => actions.setStatus(brief.id, 'draft')} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] border px-3 text-[13px] font-semibold leading-none whitespace-nowrap hover:bg-muted">
+                <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" /> Reopen
               </button>
             )}
           </div>
