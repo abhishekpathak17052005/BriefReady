@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="frontend/public/logo-light.svg" alt="BriefReady logo" width="240" />
+<img src="frontend/public/briefready-logo.png" alt="BriefReady logo" width="120" />
+
+# BriefReady AI
 
 ### Turn messy client messages into evidence-backed, build-ready project briefs.
 

@@ -34,3 +34,6 @@ __pycache__/
 
 # Local backend diagnostics
 backend/logs/
+
+
+.reticle-setup-crash.log
