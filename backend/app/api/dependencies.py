@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.core.security import hash_session_token, verify_csrf_token
 from app.schemas.auth_schema import AuthUser
 from app.security.authentication import SESSION_COOKIE, current_user
-from app.security.resource_access import ProjectAccess, require_project_document
+from app.security.resource_access import ProjectAccess, SessionIdentifier, require_project_document
 
 
 def require_roles(*roles: str) -> Callable:
@@ -27,7 +27,7 @@ require_client_or_admin = require_roles("CLIENT", "ADMIN")
 
 def _project_dependency(access: ProjectAccess, *, assigned_only: bool = False):
     def dependency(
-        session_id: UUID,
+        session_id: SessionIdentifier,
         user: AuthUser = Depends(current_user),
     ) -> AuthUser:
         if assigned_only and user.role not in {"FREELANCER", "ADMIN"}:

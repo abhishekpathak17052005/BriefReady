@@ -12,7 +12,7 @@ from app.schemas.clarification_session_schema import (
     PlainLanguageExplanation,
 )
 from app.schemas.auth_schema import AuthUser
-from app.security.resource_access import project_session_query
+from app.security.resource_access import SessionIdentifier, find_project_session_document
 from app.services.clarification_session_service import session_response_from_document
 from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError
 
@@ -34,7 +34,7 @@ async def explain_session_term(
     if collection is None:
         raise DatabaseError("Clarification sessions are unavailable because MongoDB is disconnected")
     try:
-        raw_session = collection.find_one(project_session_query(session_id, actor))
+        raw_session = find_project_session_document(collection, session_id, actor)
     except Exception as exc:
         raise DatabaseError("Clarification session could not be retrieved") from exc
     if raw_session is None:

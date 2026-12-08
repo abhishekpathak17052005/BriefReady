@@ -1,6 +1,6 @@
-from uuid import UUID
-
 from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.security.resource_access import SessionIdentifier
 
 from app.api.dependencies import require_csrf, require_roles
 from app.schemas.auth_schema import (
@@ -56,7 +56,7 @@ def change_user_status(
 
 @router.post("/projects/{session_id}/owner", response_model=SecurityAuditEvent)
 def adopt_legacy_owner(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     request: LegacyOwnerAdoptionRequest,
     actor: AuthUser = Depends(require_admin),
     _: None = Depends(require_csrf),

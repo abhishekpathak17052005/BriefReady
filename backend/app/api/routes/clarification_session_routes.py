@@ -1,7 +1,7 @@
-from uuid import UUID
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from typing import Literal
+
+from app.security.resource_access import SessionIdentifier
 
 from app.integrations.ai_integration import IntegrationUnavailable
 from app.schemas.clarification_session_schema import (
@@ -85,7 +85,7 @@ async def create_session(
 
 @router.put("/{session_id}/answers/{question_id}", response_model=ClarificationSessionResponse)
 async def update_answer(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     question_id: str,
     request: SubmitClarificationAnswerRequest,
     actor: AuthUser = Depends(require_project_owner_or_admin),
@@ -101,7 +101,7 @@ async def update_answer(
 
 @router.get("/{session_id}", response_model=ClarificationSessionResponse)
 async def retrieve_session(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     actor: AuthUser = Depends(require_project_read_access),
 ) -> ClarificationSessionResponse:
     return await get_clarification_session(session_id, actor)
@@ -109,7 +109,7 @@ async def retrieve_session(
 
 @router.post("/{session_id}/explain", response_model=PlainLanguageExplanation)
 async def explain_session_term_route(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     request: ExplainClarificationRequest,
     actor: AuthUser = Depends(require_project_read_access),
     _: None = Depends(require_csrf),
@@ -122,7 +122,7 @@ async def explain_session_term_route(
 
 @router.get("/{session_id}/brief", response_model=ClarificationBriefResponse)
 async def retrieve_session_brief(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     actor: AuthUser = Depends(require_project_read_access),
 ) -> ClarificationBriefResponse:
     return await get_generated_clarification_brief(session_id, actor)
@@ -130,7 +130,7 @@ async def retrieve_session_brief(
 
 @router.post("/{session_id}/generate-brief", response_model=ClarificationBriefResponse)
 async def generate_session_brief(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     allow_unresolved: bool = Query(default=False),
     actor: AuthUser = Depends(require_project_owner_or_admin),
     _: None = Depends(require_csrf),
@@ -149,7 +149,7 @@ async def generate_session_brief(
 
 @router.put("/{session_id}/brief", response_model=ClarificationBriefResponse)
 async def update_session_brief(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     request: UpdateClarificationBriefRequest,
     actor: AuthUser = Depends(require_project_owner_or_admin),
     _: None = Depends(require_csrf),
@@ -159,7 +159,7 @@ async def update_session_brief(
 
 @router.patch("/{session_id}/brief/approvals", response_model=ClarificationBriefResponse)
 async def update_session_brief_approvals(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     request: UpdateBriefSectionApprovalsRequest,
     actor: AuthUser = Depends(require_project_owner_or_admin),
     _: None = Depends(require_csrf),
@@ -169,7 +169,7 @@ async def update_session_brief_approvals(
 
 @router.get("/{session_id}/requirements-contract", response_model=RequirementsOutputContract)
 async def retrieve_requirements_contract(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     actor: AuthUser = Depends(require_project_read_access),
 ) -> RequirementsOutputContract:
     return await get_requirements_output_contract(session_id, actor)
@@ -177,7 +177,7 @@ async def retrieve_requirements_contract(
 
 @router.put("/{session_id}/assignments", response_model=MessageResponse)
 async def update_assignments(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     request: FreelancerAssignmentsRequest,
     actor: AuthUser = Depends(require_project_owner_or_admin),
     _: None = Depends(require_csrf),
@@ -191,7 +191,7 @@ async def update_assignments(
 
 @router.get("/{session_id}/assignments", response_model=ProjectAssignmentsResponse)
 def retrieve_assignments(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     actor: AuthUser = Depends(require_project_owner_or_admin),
 ) -> ProjectAssignmentsResponse:
     return get_session_freelancer_assignments(session_id, actor)

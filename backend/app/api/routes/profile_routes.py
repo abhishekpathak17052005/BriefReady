@@ -1,8 +1,8 @@
 """Phase 1 routes for two-sided Freelancer/Client profiles and availability."""
 
-from uuid import UUID
-
 from fastapi import APIRouter, Body, Depends, HTTPException
+
+from app.security.resource_access import SessionIdentifier
 
 from app.api.dependencies import require_csrf, require_roles
 from app.schemas.auth_schema import AuthUser
@@ -79,7 +79,7 @@ def read_client_public_profile(
 
 @router.get("/clarification-sessions/{session_id}/client-profile", response_model=ClientProfileResponse)
 def read_session_client_profile(
-    session_id: UUID,
+    session_id: SessionIdentifier,
     actor: AuthUser = Depends(current_user),
 ) -> ClientProfileResponse:
     return get_session_client_profile(str(session_id), actor)

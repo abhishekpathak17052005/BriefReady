@@ -1,11 +1,15 @@
-from typing import Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
+from bson import ObjectId
 from fastapi import HTTPException
+from pydantic import StringConstraints
 
 from app.schemas.auth_schema import AuthUser
 
 ProjectAccess = Literal["read", "owner"]
+ObjectIdHexStr = Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F]{24}$")]
+SessionIdentifier = UUID | ObjectIdHexStr
 
 
 def project_list_query(actor: AuthUser, scope: Literal["all", "legacy", "owned"] = "all") -> dict:
@@ -26,7 +30,7 @@ def project_list_query(actor: AuthUser, scope: Literal["all", "legacy", "owned"]
 
 
 def project_session_query(
-    session_id: UUID | str,
+    session_id: SessionIdentifier,
     actor: AuthUser,
     access: ProjectAccess = "read",
 ) -> dict:
@@ -45,13 +49,40 @@ def project_session_query(
     return query
 
 
-def require_project_document(session_id: UUID | str, actor: AuthUser, access: ProjectAccess = "read") -> dict:
+def find_project_session_document(
+    collection: Any,
+    session_id: SessionIdentifier,
+    actor: AuthUser,
+    access: ProjectAccess = "read",
+) -> dict | None:
+    """Resolve an authorized session document stored by UUID string, session_id field, or legacy BSON ObjectId."""
+    base_query = project_session_query(session_id, actor, access)
+    document = collection.find_one(base_query)
+    if document is not None:
+        return document
+    if isinstance(session_id, str):
+        auth_filter = {key: value for key, value in base_query.items() if key != "_id"}
+        document = collection.find_one({"session_id": session_id, **auth_filter})
+        if document is not None:
+            return document
+        if ObjectId.is_valid(session_id):
+            document = collection.find_one({"_id": ObjectId(session_id), **auth_filter})
+            if document is not None:
+                return document
+    return None
+
+
+def require_project_document(
+    session_id: SessionIdentifier,
+    actor: AuthUser,
+    access: ProjectAccess = "read",
+) -> dict:
     from app.database.mongodb import clarification_sessions_collection
 
     collection = clarification_sessions_collection()
     if collection is None:
         raise HTTPException(status_code=503, detail="Project storage is unavailable")
-    document = collection.find_one(project_session_query(session_id, actor, access))
+    document = find_project_session_document(collection, session_id, actor, access)
     if document is None:
         raise HTTPException(status_code=404, detail="Project was not found")
     return document
