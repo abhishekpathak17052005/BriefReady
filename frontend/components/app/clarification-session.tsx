@@ -3,7 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, Loader2, MessageCircle, Quote, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, Loader2, MessageCircle, Quote } from 'lucide-react'
+import { RequirementExplanationPopover } from '@/components/ui/ai-explanation-popover'
 import {
   explainClarificationTerm,
   generateClarificationBrief,
@@ -111,58 +112,16 @@ function ExplainButton({
   }
 
   return (
-    <span ref={triggerRef} className="relative inline-flex shrink-0 align-middle">
-      <button
-        type="button"
-        aria-label={`Explain in plain language: ${term}`}
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-haspopup="dialog"
-        onClick={() => open ? setOpen(false) : void loadExplanation()}
-        className="inline-flex size-7 items-center justify-center rounded-full text-primary/75 transition hover:bg-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <Sparkles className="size-3.5" aria-hidden="true" />
-      </button>
-      {open && (
-        <div
-          id={panelId}
-          role="dialog"
-          aria-label="Plain-language explanation"
-          style={{ left: `${offsetX}px` }}
-          className={cn(
-            'absolute z-50 w-[min(21.25rem,calc(100vw-2rem))] rounded-2xl border border-border/90 bg-card/98 p-4 text-left text-sm leading-relaxed break-words shadow-2xl backdrop-blur-md',
-            openAbove ? 'bottom-full mb-2' : 'top-full mt-2',
-          )}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-semibold">A simpler explanation</h3>
-            <button
-              type="button"
-              aria-label="Close explanation"
-              onClick={() => setOpen(false)}
-              className="-mr-1 -mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            ><X className="size-4" aria-hidden="true" /></button>
-          </div>
-          {loading ? (
-            <p role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Preparing an explanation...
-            </p>
-          ) : error ? (
-            <div className="mt-3" role="alert">
-              <p className="text-destructive">{error}</p>
-              <button type="button" onClick={() => void loadExplanation()} className="mt-2 font-semibold text-primary underline underline-offset-2">Try again</button>
-            </div>
-          ) : explanation ? (
-            <div className="mt-3 space-y-3">
-              <p>{explanation.meaning}</p>
-              <p><span className="font-semibold">Example: </span>{explanation.example}</p>
-              {explanation.why_it_matters && <p><span className="font-semibold">Why we ask: </span>{explanation.why_it_matters}</p>}
-              <p className="border-t pt-2 text-xs text-muted-foreground">For understanding only. This explanation does not change your requirements or decisions.</p>
-            </div>
-          ) : null}
-        </div>
-      )}
-    </span>
+    <RequirementExplanationPopover
+      term={term}
+      explanation={explanation}
+      loading={loading}
+      error={error}
+      open={open}
+      onToggle={() => (open ? setOpen(false) : void loadExplanation())}
+      onClose={() => setOpen(false)}
+      onRetry={() => void loadExplanation()}
+    />
   )
 }
 
@@ -178,7 +137,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
           <h2 id="requirements-heading" className="text-lg font-semibold">Refined requirements</h2>
           <p className="mt-1 text-sm text-muted-foreground">Client answers are shown separately from quotes in the original request.</p>
         </div>
-        <div className="flex flex-wrap gap-1.5 text-xs" aria-label="Requirement classification summary">
+        <div className="flex flex-wrap gap-1.5 text-xs tabular-nums" aria-label="Requirement classification summary">
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
             Confirmed {confirmedCount}
           </span>
@@ -199,55 +158,98 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
           const items = activeRequirements.filter((item) => item.status === group.status)
           if (items.length === 0) return null
           return (
-            <section key={group.status} aria-label={`${group.label} requirements`}>
-              <h3 className="text-sm font-semibold">
-                {group.label} <span className="font-normal text-muted-foreground">· {group.hint}</span>
-              </h3>
-              <ul className="mt-2 flex flex-col gap-2">
-                {items.map((item) => (
-                  <li key={item.id} className="rounded-xl border bg-white/70 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-start gap-1">
-                        <p className="font-medium">{item.requirement}</p>
-                        <ExplainButton key={item.id} sessionId={session.session_id} term={item.requirement} requirementId={item.id} />
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={cn(
-                          'rounded-full px-2.5 py-1 text-xs font-semibold capitalize',
-                          item.status === 'confirmed' && 'bg-secondary text-primary',
-                          item.status === 'unclear' && 'bg-warning-soft text-warning-foreground',
-                          item.status === 'missing' && 'bg-muted text-muted-foreground',
-                        )}>{item.status}</span>
-                        <span className="rounded-full border border-slate-200 bg-white/70 px-2 py-1 text-[11px] font-medium capitalize text-slate-600">
-                          {item.priority ?? 'important'} priority
-                        </span>
-                        {session.questions.some(
-                          (question) =>
-                            question.active &&
-                            question.requirement_id === item.id &&
-                            question.skipped,
-                        ) && (
-                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900">
-                            Deferred by client
-                          </span>
+            <section
+              key={group.status}
+              aria-label={`${group.label} requirements`}
+              className={cn(
+                'rounded-xl border p-3.5 sm:p-4',
+                group.status === 'confirmed' && 'border-emerald-200/80 bg-emerald-50/40',
+                group.status === 'unclear' && 'border-amber-200/80 bg-amber-50/40',
+                group.status === 'missing' && 'border-slate-200/90 bg-slate-50/60',
+              )}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {group.label} <span className="font-normal text-muted-foreground">· {group.hint}</span>
+                </h3>
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
+                    group.status === 'confirmed' && 'bg-emerald-100 text-emerald-900',
+                    group.status === 'unclear' && 'bg-amber-100 text-amber-900',
+                    group.status === 'missing' && 'bg-slate-200/80 text-slate-700',
+                  )}
+                >
+                  {items.length}
+                </span>
+              </div>
+              <ul className="mt-2.5 flex flex-col gap-2.5">
+                {items.map((item) => {
+                  const isSkipped = session.questions.some(
+                    (question) =>
+                      question.active &&
+                      question.requirement_id === item.id &&
+                      question.skipped,
+                  )
+                  const showPriority = item.priority === 'required' || item.priority === 'optional'
+                  return (
+                    <li
+                      key={item.id}
+                      className={cn(
+                        'rounded-xl border bg-white/90 p-3.5 shadow-2xs',
+                        group.status === 'confirmed' && 'border-emerald-200/70',
+                        group.status === 'unclear' && 'border-amber-200/70',
+                        group.status === 'missing' && 'border-slate-200/80',
+                      )}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                          <p className="text-sm font-semibold text-foreground">{item.requirement}</p>
+                          <ExplainButton key={item.id} sessionId={session.session_id} term={item.requirement} requirementId={item.id} />
+                        </div>
+                        {(showPriority || isSkipped) && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {showPriority && (
+                              <span
+                                className={cn(
+                                  'rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize',
+                                  item.priority === 'required'
+                                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                                    : 'border-slate-200 bg-slate-50 text-slate-600',
+                                )}
+                              >
+                                {item.priority}
+                              </span>
+                            )}
+                            {isSkipped && (
+                              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                                Deferred by client
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
-                    {item.source_quote && (
-                      <blockquote className="mt-3 flex gap-2 rounded-lg bg-secondary/60 p-3 text-sm text-primary">
-                        <Quote className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                        <span>Original request: “{item.source_quote}”</span>
-                      </blockquote>
-                    )}
-                    {item.client_answer !== null && (
-                      <div className="mt-3 rounded-lg border border-brand/20 bg-white/75 p-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Client answer</p>
-                        <p className="mt-1 whitespace-pre-wrap text-sm">{item.client_answer}</p>
-                      </div>
-                    )}
-                  </li>
-                ))}
+                      {item.reason && (
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.reason}</p>
+                      )}
+                      {item.source_quote && (
+                        <blockquote className="mt-2.5 rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-3 py-2 text-xs text-foreground">
+                          <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#075B46]">
+                            <Quote className="size-3 shrink-0" aria-hidden="true" />
+                            Source evidence
+                          </span>
+                          <p className="mt-1 text-[13px] leading-snug text-foreground/90">“{item.source_quote}”</p>
+                        </blockquote>
+                      )}
+                      {item.client_answer !== null && (
+                        <div className="mt-2.5 rounded-lg border border-brand/25 bg-white px-3 py-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Client answer</p>
+                          <p className="mt-1 whitespace-pre-wrap text-[13px] text-foreground">{item.client_answer}</p>
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           )
@@ -631,15 +633,15 @@ export function ClarificationSessionPage() {
 
               {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
 
-              <div className="flex flex-col-reverse gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col-reverse gap-2.5 border-t pt-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center justify-between gap-2 sm:justify-start">
                   <button
                     type="button"
                     disabled={!previousQuestion || saving}
                     onClick={() => previousQuestion && selectQuestion(previousQuestion)}
-                    className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-40"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3.5 text-sm font-medium leading-none whitespace-nowrap disabled:pointer-events-none disabled:opacity-40"
                   >
-                    <ArrowLeft className="size-4" aria-hidden="true" /> Previous
+                    <ArrowLeft className="size-4 shrink-0" aria-hidden="true" /> Previous
                   </button>
                   {question.required ? (
                     <span className="px-2 text-xs text-muted-foreground">Please answer this required question.</span>
@@ -648,27 +650,27 @@ export function ClarificationSessionPage() {
                       type="button"
                       disabled={saving || saved}
                       onClick={() => void saveAnswer(true)}
-                      className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-40"
+                      className="inline-flex h-10 items-center justify-center rounded-[var(--radius-control)] px-3 text-sm font-medium leading-none whitespace-nowrap text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:pointer-events-none disabled:opacity-40"
                     >Skip for now</button>
                   )}
                 </div>
-                <div className="flex justify-end gap-2">
+                <div className="flex items-center justify-end gap-2">
                   {nextQuestion && (
                     <button
                       type="button"
                       disabled={!canVisitNext || saving}
                       onClick={() => selectQuestion(nextQuestion)}
-                      className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-40"
-                    >Next <ArrowRight className="size-4" aria-hidden="true" />
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold leading-none whitespace-nowrap disabled:pointer-events-none disabled:opacity-40"
+                    >Next <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
                     </button>
                   )}
                   <button
                     type="button"
                     disabled={saving || !visibleAnswer.trim() || (saved && question.answer === visibleAnswer && !question.skipped)}
                     onClick={() => void saveAnswer(false)}
-                    className="inline-flex min-w-32 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                    className="inline-flex h-10 min-w-32 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold leading-none whitespace-nowrap text-primary-foreground disabled:pointer-events-none disabled:opacity-50"
                   >
-                    {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
+                    {saving ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" /> : <Check className="size-4 shrink-0" aria-hidden="true" />}
                     {saving ? 'Saving...' : saved ? 'Update answer' : 'Save answer'}
                   </button>
                 </div>
@@ -807,9 +809,9 @@ export function ClarificationSessionPage() {
             type="button"
             disabled={generatingBrief}
             onClick={() => void generateBrief(false)}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold leading-none whitespace-nowrap text-primary-foreground disabled:pointer-events-none disabled:opacity-50"
           >
-            {generatingBrief ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FileText className="size-4" aria-hidden="true" />}
+            {generatingBrief ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" /> : <FileText className="size-4 shrink-0" aria-hidden="true" />}
             {generatingBrief ? 'Generating draft...' : session.generated_brief_id ? 'Open saved draft' : 'Generate project brief'}
           </button>
         </section>
@@ -826,9 +828,9 @@ export function ClarificationSessionPage() {
             type="button"
             disabled={generatingBrief}
             onClick={() => void generateBrief(true)}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-amber-300 bg-white px-4 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-50 disabled:opacity-50"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-amber-300 bg-white px-4 text-sm font-semibold leading-none whitespace-nowrap text-amber-950 hover:bg-amber-50 disabled:pointer-events-none disabled:opacity-50"
           >
-            {generatingBrief ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <FileText className="size-3.5" aria-hidden="true" />}
+            {generatingBrief ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" /> : <FileText className="size-4 shrink-0" aria-hidden="true" />}
             Proceed with unresolved questions
           </button>
         </section>
