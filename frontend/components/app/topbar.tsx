@@ -9,6 +9,7 @@ import { actions, useAppState } from '@/lib/store'
 import type { Period } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PAGE_TITLES } from './nav-config'
+import { initials } from './sidebar'
 import { useAuth } from '@/components/auth/auth-provider'
 import {
   listNotifications,
@@ -112,7 +113,13 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
     ? briefs.find((b) => b.id === decodeURIComponent(briefMatch[1]))?.title ?? 'Brief'
     : pathname.startsWith('/dashboard/invitations/')
       ? 'Invitation Details'
-      : PAGE_TITLES[pathname] ?? 'Overview'
+      : pathname.endsWith('/feasibility')
+        ? 'Feasibility & Risks'
+        : pathname.endsWith('/assign-freelancers')
+          ? 'Assign Freelancers'
+          : pathname.startsWith('/dashboard/clarification-sessions/')
+            ? 'Project Workspace'
+            : PAGE_TITLES[pathname] ?? 'Overview'
 
   return (
     <header className="glass-chrome sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-white/75 px-5 shadow-[0_2px_16px_rgba(11,93,69,0.04)] md:px-7">
@@ -317,25 +324,16 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
                       void auth.signOut()
                       close()
                     }}
-                    className="block rounded-lg px-3 py-2 text-sm hover:bg-white/70"
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-destructive hover:bg-destructive/5"
                   >
-                    <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notifications</p>
-                    <ul className="flex flex-col">
-                      {notifications.map((n) => (
-                        <li key={n.id}>
-                          <Link href={`/dashboard/briefs/${n.id}`} onClick={close} className="block rounded-lg px-3 py-2.5 text-sm leading-relaxed hover:bg-white/70">
-                            {n.text}
-                          </Link>
-                        </li>
-                      ))}
-                      {notifications.length === 0 && <li className="px-3 py-2.5 text-sm text-muted-foreground">You&apos;re all caught up.</li>}
-                    </ul>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </>
-        )}
+                    <LogOut className="size-4" aria-hidden="true" />
+                    Log out
+                  </Link>
+                </li>
+              </motion.ul>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </header>
   )
