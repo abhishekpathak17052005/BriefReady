@@ -74,6 +74,8 @@ class TestBriefWorkflow(unittest.IsolatedAsyncioTestCase):
             "validate_input",
             "extract_requirements",
             "classify_requirements",
+            "run_completeness_analysis",
+            "interpret_completeness_gaps",
             "generate_clarifications_and_deliverables",
             "validate_output",
         )

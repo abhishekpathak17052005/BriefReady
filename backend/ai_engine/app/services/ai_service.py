@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 async def generate_project_brief(project_description: str) -> dict:
-    """Run the Gemini workflow and return the shared backend contract."""
+    """Run the Gemini + BERT workflow and return the shared backend contract."""
     try:
         state = await build_brief_workflow({"project_description": project_description})
     except Exception:
@@ -29,6 +29,13 @@ async def generate_project_brief(project_description: str) -> dict:
         "deliverables": state["deliverables"],
         "clarification_questions": state["clarification_questions"],
         "brief": state["brief"],
+        # BERT completeness results — present alongside Gemini outputs, never replacing them.
+        "completeness_result": (
+            state["completeness_result"].model_dump()
+            if state.get("completeness_result") is not None
+            else None
+        ),
+        "gap_interpretations": state.get("gap_interpretations", []),
     }
 
 
@@ -36,7 +43,7 @@ async def analyze_clarification_session(
     project_description: str,
     reference_knowledge: list[dict] | None = None,
 ) -> dict:
-    """Run extraction, classification, and focused decision discovery."""
+    """Run extraction, classification, BERT analysis, and focused decision discovery."""
     initial_state: dict = {"project_description": project_description}
     if reference_knowledge:
         initial_state["reference_knowledge"] = reference_knowledge

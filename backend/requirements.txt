@@ -8,3 +8,15 @@ qdrant-client>=1.12,<2.0
 argon2-cffi>=23.1,<26.0
 email-validator>=2.2,<3.0
 certifi>=2024.0
+
+# ── BERT Completeness Engine ──────────────────────────────────────────────────
+# Install the groups below only after confirming checkpoint availability.
+# See backend/README.md for setup instructions.
+transformers>=4.40,<5.0
+torch>=2.2,<3.0
+spacy>=3.7,<4.0
+scikit-learn>=1.4,<2.0
+numpy>=1.26,<3.0
+pandas>=2.1,<3.0
+scipy>=1.12,<2.0
+joblib>=1.4,<2.0
