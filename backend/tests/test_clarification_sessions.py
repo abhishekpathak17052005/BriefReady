@@ -630,6 +630,51 @@ class TestClarificationDecisionGeneration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(followups), 1)
         self.assertEqual(followups[0]["decision"], "Size and colour choices")
 
+    async def test_duplicate_and_unknown_id_followups_are_sanitized_instead_of_failing(self) -> None:
+        dup_proposal = ClarificationDecisionDraft(
+            **decision("Dup", "What products?", related_requirement_id="REQ-999")
+        )
+        valid_proposal = ClarificationDecisionDraft(
+            **decision(
+                "Size and colour choices",
+                "Will customers choose sizes and colours?",
+                related_requirement_id="REQ-999",
+            )
+        )
+        result = ClarificationDecisionResult(decisions=[dup_proposal, valid_proposal])
+        model = SimpleNamespace(ainvoke=AsyncMock(return_value=result))
+        context = {
+            "original_request": PROJECT_DESCRIPTION,
+            "requirements": [],
+            "requirement_ids": ["REQ-001"],
+            "decision_ids": ["DEC-001"],
+            "active_questions": [{"id": "Q-001", "question": "What products?"}],
+            "answered_question": {"id": "Q-001", "question": "What products?"},
+            "answer": "Clothing",
+        }
+        with patch("ai_engine.app.nodes.analysis.structured_model", return_value=model):
+            followups = await generate_clarification_followups(context)
+
+        self.assertEqual(len(followups), 1)
+        self.assertEqual(followups[0]["decision"], "Size and colour choices")
+        self.assertIsNone(followups[0]["related_requirement_id"])
+
+
+class TestClarificationFollowupResilience(TestClarificationSessionService):
+    async def test_answer_is_persisted_when_followup_generation_fails(self) -> None:
+        session = await self._create()
+        with patch(
+            "app.services.clarification_session_service.generate_clarification_followups",
+            new=AsyncMock(side_effect=RuntimeError("Gemini 503")),
+        ):
+            updated = await self._submit(
+                UUID(session.session_id), "Q-001", SubmitClarificationAnswerRequest(answer="Clothing")
+            )
+        self.assertEqual(updated.questions[0].answer, "Clothing")
+        self.assertEqual(updated.requirements[1].status, "confirmed")
+        self.assertEqual(updated.requirements[1].client_answer, "Clothing")
+        self.assertEqual(updated.progress.completion_status, "complete")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -144,19 +144,19 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
                         <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/dashboard/briefs/${b.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg border bg-white/80 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition hover:border-brand/50 hover:bg-secondary"
+                            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] border bg-white/80 px-3 text-xs font-semibold leading-none whitespace-nowrap transition hover:border-brand/50 hover:bg-secondary"
                           >
-                            Open &amp; Edit <ArrowRight className="size-3.5" aria-hidden="true" />
+                            Open &amp; Edit <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
                           </Link>
                           <button
                             type="button"
                             onClick={() => {
                               if (window.confirm(`Delete ${b.title}?`)) actions.deleteBrief(b.id)
                             }}
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                            className="inline-flex size-8 items-center justify-center rounded-[9px] text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
                             aria-label={`Delete ${b.title}`}
                           >
-                            <Trash2 className="size-3.5" aria-hidden="true" />
+                            <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
                           </button>
                         </div>
                       </td>

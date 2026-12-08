@@ -200,6 +200,48 @@ def _normalize_clarification_text(value: str) -> str:
     return " ".join(value.split()).casefold()
 
 
+def sanitize_clarification_decisions(
+    decisions,
+    allowed_requirement_ids: set[str],
+    existing_questions: list[dict] | None = None,
+    original_request: str | None = None,
+    max_questions: int = 5,
+):
+    """Filter/normalize AI decision proposals without failing on recoverable quirks."""
+    if not decisions:
+        return []
+    seen_decisions: set[str] = set()
+    seen_questions = {
+        _normalize_clarification_text(item["question"])
+        for item in (existing_questions or [])
+        if isinstance(item, dict) and isinstance(item.get("question"), str)
+    }
+    cleaned = []
+    for decision in decisions:
+        if len(cleaned) >= max_questions:
+            break
+        normalized_decision = _normalize_clarification_text(decision.decision)
+        normalized_question = _normalize_clarification_text(decision.question)
+        if not normalized_decision or not normalized_question:
+            continue
+        if normalized_decision in seen_decisions or normalized_question in seen_questions:
+            continue
+        try:
+            _validate_business_question(decision.question, original_request)
+        except ValueError:
+            continue
+        if decision.related_requirement_id is not None and decision.related_requirement_id not in allowed_requirement_ids:
+            decision = decision.model_copy(update={"related_requirement_id": None})
+        options = [opt.strip() for opt in (decision.suggested_options or []) if isinstance(opt, str) and opt.strip()]
+        deduped_options = list(dict.fromkeys(options))[:8] or ["Other"]
+        if deduped_options != list(decision.suggested_options or []):
+            decision = decision.model_copy(update={"suggested_options": deduped_options})
+        cleaned.append(decision)
+        seen_decisions.add(normalized_decision)
+        seen_questions.add(normalized_question)
+    return cleaned
+
+
 def validate_clarification_decisions(
     decisions,
     allowed_requirement_ids: set[str],
@@ -290,13 +332,19 @@ Classified requirements (JSON): {requirements}{reference_block}{gap_block}""".fo
         gap_block=gap_block,
     )
     result = await structured_model(ClarificationDecisionResult).ainvoke(prompt)
-    validate_clarification_decisions(
+    allowed_ids = {item.id for item in state["requirements"]}
+    cleaned = sanitize_clarification_decisions(
         result.decisions,
-        {item.id for item in state["requirements"]},
+        allowed_ids,
+        original_request=state["project_description"],
+    )
+    validate_clarification_decisions(
+        cleaned,
+        allowed_ids,
         original_request=state["project_description"],
     )
     return {
-        "clarification_decisions": [item.model_dump() for item in result.decisions]
+        "clarification_decisions": [item.model_dump() for item in cleaned]
     }
 
 
@@ -324,15 +372,25 @@ Context (JSON): {context}""".format(
         context=json.dumps(context, ensure_ascii=False),
         max_questions=max(0, min(5, int(context.get("remaining_question_capacity", 5)))),
     )
+    max_q = max(0, min(5, int(context.get("remaining_question_capacity", 5))))
+    if max_q == 0:
+        return []
     result = await structured_model(ClarificationDecisionResult).ainvoke(prompt)
     allowed_ids = set(context.get("requirement_ids", [])) | set(context.get("decision_ids", []))
-    validate_clarification_decisions(
+    cleaned = sanitize_clarification_decisions(
         result.decisions,
         allowed_ids,
         context.get("active_questions", []),
         context.get("original_request"),
+        max_questions=max_q,
     )
-    return [item.model_dump() for item in result.decisions]
+    validate_clarification_decisions(
+        cleaned,
+        allowed_ids,
+        context.get("active_questions", []),
+        context.get("original_request"),
+    )
+    return [item.model_dump() for item in cleaned]
 
 
 async def generate_clarification_project_plan(context: dict) -> dict:
