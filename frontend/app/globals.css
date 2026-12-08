@@ -145,6 +145,21 @@
   --sidebar-accent-foreground: #0b5d45;
   --sidebar-border: #e1e8e5;
   --sidebar-ring: #16a673;
+
+  /* BriefReady Liquid Glass account tokens */
+  --br-forest: #075b46;
+  --br-emerald: #10a779;
+  --br-mint: #80d9bd;
+  --br-text: #192923;
+  --br-muted: #60716a;
+  --br-glass-bg: rgba(250, 253, 251, 0.96);
+  --br-glass-border: rgba(255, 255, 255, 0.94);
+  --br-radius-control: 11px;
+  --br-radius-card: 20px;
+  --br-menu-shadow:
+    0 16px 40px rgba(20, 45, 35, 0.14),
+    0 3px 10px rgba(20, 45, 35, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 @layer base {
@@ -230,6 +245,91 @@
     background: rgba(22, 38, 34, 0.98);
     color: #f2f7f4;
     border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* Layered Liquid Glass account surface (CSS optical fallback for DOM popups) */
+  .br-account-glass {
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--br-glass-bg);
+    backdrop-filter: blur(24px) saturate(175%);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    border: 1px solid var(--br-glass-border);
+    border-radius: var(--br-radius-card);
+    box-shadow: var(--br-menu-shadow);
+    color: var(--br-text);
+  }
+
+  /* Directional specular glare + subtle Fresnel rim adapted from Liquid Glass Studio */
+  .br-account-glass::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      138deg,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.08) 34%,
+      rgba(128, 217, 189, 0.06) 72%,
+      rgba(255, 255, 255, 0.32) 100%
+    );
+    z-index: 0;
+  }
+
+  .br-account-glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(11, 93, 69, 0.08);
+    z-index: 0;
+  }
+
+  .br-account-glass > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .br-account-popover {
+    width: min(360px, calc(100vw - 24px));
+    padding: 10px;
+    border-radius: var(--br-radius-card);
+    box-sizing: border-box;
+  }
+
+  .br-account-menu-item {
+    min-height: 42px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-radius: var(--br-radius-control);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--br-text);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .br-account-menu-item:hover {
+    background-color: rgba(16, 167, 121, 0.09);
+    color: var(--br-forest);
+  }
+
+  .br-account-menu-item:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+
+  .br-account-menu-item--destructive {
+    color: var(--destructive);
+    font-weight: 600;
+  }
+
+  .br-account-menu-item--destructive:hover {
+    background-color: rgba(194, 65, 45, 0.09);
+    color: var(--destructive);
   }
 }
 
