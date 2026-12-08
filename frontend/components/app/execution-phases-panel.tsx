@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Clock, Loader2, Lock, Mail, RefreshCw, Sparkles } from 'lucide-react'
+import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
+import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
 import {
   completeExecutionPhase,
   generateSessionExecutionPhases,
@@ -47,6 +49,9 @@ export function ExecutionPhasesPanel({
   const [regenerating, setRegenerating] = useState(false)
   const [completionNotes, setCompletionNotes] = useState<Record<string, string>>({})
   const [statusMessage, setStatusMessage] = useState('')
+  const [mutationStatus, setMutationStatus] = useState<MutationStatus>('idle')
+  const [mutationMessage, setMutationMessage] = useState('')
+  const [failedPhase, setFailedPhase] = useState<ExecutionPhaseItem | null>(null)
 
   const canCompletePhases = userRole === 'FREELANCER' || userRole === 'ADMIN'
   const canRegenerate = userRole === 'CLIENT' || userRole === 'ADMIN'
@@ -81,28 +86,71 @@ export function ExecutionPhasesPanel({
     setBusyPhaseId(phase.phase_id)
     setError('')
     setStatusMessage('')
-    try {
-      const note = completionNotes[phase.phase_id]?.trim() || undefined
-      const updated = await completeExecutionPhase(sessionId, phase.phase_id, {
-        completion_note: note ?? null,
-      })
-      setPlan(updated)
-      const donePhase = updated.phases.find((item) => item.phase_id === phase.phase_id)
-      const nextPhase = updated.phases.find((item) => item.order === phase.order + 1)
-      const emailSummary = donePhase?.email_sent && donePhase.email_recipient
-        ? `Confirmation email queued for ${donePhase.email_recipient}.`
-        : donePhase?.email_recipient
-          ? `Recorded completion for ${donePhase.email_recipient} (configure RESEND_API_KEY and RESEND_FROM_EMAIL to send external email).`
-          : ''
-      const nextSummary = nextPhase
-        ? `Phase ${nextPhase.order} (${nextPhase.title}) is now unlocked.`
-        : 'All execution phases are now completed.'
-      setStatusMessage(
-        `Phase ${phase.order} (${phase.title}) has been marked completed. ${nextSummary} ${emailSummary}`.trim(),
-      )
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not mark phase as completed.')
-    } finally {
+    setFailedPhase(null)
+    const note = completionNotes[phase.phase_id]?.trim() || undefined
+
+    const outcome = await sharedMutationCoordinator.run({
+      dedupeKey: `complete-phase:${sessionId}:${phase.phase_id}`,
+      channel: `execution-phases:${sessionId}`,
+      getSnapshot: () => plan,
+      applyOptimistic: (snap) => {
+        const nextPhase = snap.phases.find((item) => item.order === phase.order + 1)
+        setPlan({
+          ...snap,
+          completed_count: Math.min(snap.total_count, snap.completed_count + 1),
+          current_phase_order: nextPhase ? nextPhase.order : null,
+          phases: snap.phases.map((item) =>
+            item.phase_id === phase.phase_id
+              ? { ...item, status: 'completed', completion_note: note ?? item.completion_note }
+              : item,
+          ),
+        })
+      },
+      mutationFn: () =>
+        completeExecutionPhase(sessionId, phase.phase_id, {
+          completion_note: note ?? null,
+        }),
+      reconcile: (updated) => {
+        setPlan(updated)
+        setFailedPhase(null)
+        const donePhase = updated.phases.find((item) => item.phase_id === phase.phase_id)
+        const nextPhase = updated.phases.find((item) => item.order === phase.order + 1)
+        const emailSummary = donePhase?.email_sent && donePhase.email_recipient
+          ? `Confirmation email queued for ${donePhase.email_recipient}.`
+          : donePhase?.email_recipient
+            ? `Recorded completion for ${donePhase.email_recipient} (configure RESEND_API_KEY and RESEND_FROM_EMAIL to send external email).`
+            : ''
+        const nextSummary = nextPhase
+          ? `Phase ${nextPhase.order} (${nextPhase.title}) is now unlocked.`
+          : 'All execution phases are now completed.'
+        setStatusMessage(
+          `Phase ${phase.order} (${phase.title}) has been marked completed. ${nextSummary} ${emailSummary}`.trim(),
+        )
+      },
+      rollback: (snap, cause) => {
+        setPlan(snap)
+        setFailedPhase(phase)
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : 'Could not mark phase as completed. Your completion note has been preserved.',
+        )
+      },
+      onStatusChange: (status, message) => {
+        setMutationStatus(status)
+        setMutationMessage(message ?? '')
+      },
+      messages: {
+        pending: `Saving Phase ${phase.order} completion…`,
+        saved: `Phase ${phase.order} synced`,
+        failed: (cause) =>
+          cause instanceof Error
+            ? cause.message
+            : 'Could not mark phase as completed. Retry when ready.',
+      },
+    })
+
+    if (!outcome.skipped) {
       setBusyPhaseId('')
     }
   }
@@ -176,6 +224,16 @@ export function ExecutionPhasesPanel({
         </div>
       )}
 
+      {mutationStatus !== 'idle' && (
+        <div className="mt-3">
+          <MutationFeedback
+            status={mutationStatus}
+            message={mutationMessage}
+            onRetry={failedPhase ? () => void handleCompletePhase(failedPhase) : undefined}
+          />
+        </div>
+      )}
+
       {statusMessage && (
         <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-950">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden="true" />
@@ -183,7 +241,7 @@ export function ExecutionPhasesPanel({
         </p>
       )}
 
-      {error && (
+      {error && mutationStatus !== 'failed' && (
         <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
           {error}
         </p>
