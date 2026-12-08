@@ -887,7 +887,7 @@ export function InvitationDetailCard({
                 ) : (
                   <UserCheck className="size-4" aria-hidden="true" />
                 )}
-                {busyAction === 'accept' ? 'Accepting project…' : 'Accept project'}
+                {busyAction === 'accept' ? 'Accepting & joining…' : 'Accept & join project'}
               </button>
             </>
           ) : (
