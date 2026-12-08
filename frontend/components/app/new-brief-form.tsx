@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Eraser, FileText, Info, Loader2 } from 'lucide-react'
+import * as ReactRouterDom from 'react-router-dom'
+import { ArrowRight, Check, Eraser, FileText, Info, Loader2, Sparkles } from 'lucide-react'
 import { EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { SAMPLE_REQUESTS } from '@/lib/sample-data'
 import {
@@ -17,15 +17,173 @@ import { cn } from '@/lib/utils'
 
 const MIN_LENGTH = 20
 
+export const PROJECT_ANALYSIS_STEPS = [
+  {
+    id: 'validate',
+    title: 'Validating your request',
+    detail: 'Checking project description clarity and scope boundaries.',
+  },
+  {
+    id: 'extract',
+    title: 'Extracting explicit requirements',
+    detail: 'Pinpointing exact client statements and linking verified source quotes.',
+  },
+  {
+    id: 'design-check',
+    title: 'Checking scope & design parameters',
+    detail: 'Reviewing features, theme colors, typography/fonts, and 3D/animation choices.',
+  },
+  {
+    id: 'quiz',
+    title: 'Preparing clarification quiz',
+    detail: 'Generating targeted questions for open or omitted client decisions.',
+  },
+  {
+    id: 'workspace',
+    title: 'Saving project workspace',
+    detail: 'Setting up your clarification session, PRD draft tracker, and delivery plan.',
+  },
+] as const
+
+export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number }) {
+  const safeStep = Math.max(0, Math.min(PROJECT_ANALYSIS_STEPS.length - 1, activeStep))
+  const current = PROJECT_ANALYSIS_STEPS[safeStep]
+  const total = PROJECT_ANALYSIS_STEPS.length
+  const progressPct = Math.round(((safeStep + 1) / total) * 100)
+
+  return (
+    <motion.div
+      key="analyzing"
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0 }}
+      className="flex flex-col gap-5 p-6 sm:p-8"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/20">
+            <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              Step {safeStep + 1} of {total} · AI project setup
+            </p>
+            <AnimatePresence mode="wait">
+              <motion.h2
+                key={current.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: EASE_OUT }}
+                className="text-lg font-bold tracking-tight text-foreground"
+              >
+                {current.title}
+              </motion.h2>
+            </AnimatePresence>
+          </div>
+        </div>
+        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-xs font-semibold text-emerald-900">
+          {safeStep + 1} / {total} steps ({progressPct}%)
+        </span>
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.p
+          key={`${current.id}-detail`}
+          initial={{ opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 6 }}
+          transition={{ duration: 0.2, ease: EASE_OUT }}
+          className="text-sm text-muted-foreground"
+        >
+          {current.detail}
+        </motion.p>
+      </AnimatePresence>
+
+      <div className="h-2 overflow-hidden rounded-full bg-slate-100" aria-label={`Analyzing step ${safeStep + 1} of ${total}`}>
+        <motion.div
+          className="h-full rounded-full bg-gradient-to-r from-[#0b5d45] via-[#16a673] to-[#5ec499]"
+          initial={{ width: '15%' }}
+          animate={{ width: `${progressPct}%` }}
+          transition={{ duration: 0.35, ease: EASE_OUT }}
+        />
+      </div>
+
+      <ol className="grid gap-2.5 sm:grid-cols-5">
+        {PROJECT_ANALYSIS_STEPS.map((step, index) => {
+          const isDone = index < safeStep
+          const isActive = index === safeStep
+          return (
+            <motion.li
+              key={step.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: index * 0.04, ease: EASE_OUT }}
+              aria-current={isActive ? 'step' : undefined}
+              className={cn(
+                'flex flex-col justify-between rounded-xl border p-3 text-left transition',
+                isDone && 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
+                isActive && 'border-primary bg-white shadow-sm ring-2 ring-primary/20',
+                !isDone && !isActive && 'border-slate-200 bg-white/55 text-slate-500',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider">
+                  Step {index + 1}
+                </span>
+                <span
+                  className={cn(
+                    'inline-flex size-5 items-center justify-center rounded-full text-[10px] font-bold',
+                    isDone && 'bg-emerald-700 text-white',
+                    isActive && 'bg-primary text-primary-foreground',
+                    !isDone && !isActive && 'bg-slate-200 text-slate-600',
+                  )}
+                >
+                  {isDone ? (
+                    <Check className="size-3" aria-hidden="true" />
+                  ) : isActive ? (
+                    <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+              </div>
+              <p className={cn('mt-2 text-xs font-semibold leading-snug', isActive && 'text-slate-950')}>
+                {step.title}
+              </p>
+            </motion.li>
+          )
+        })}
+      </ol>
+    </motion.div>
+  )
+}
+
 export function NewBriefForm() {
-  const navigate = useNavigate()
+  const navigate = ReactRouterDom.useNavigate()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [analysisStep, setAnalysisStep] = useState(0)
   const [error, setError] = useState('')
   const [recentSessions, setRecentSessions] = useState<RecentClarificationSession[]>([])
   const tooShort = text.trim().length < MIN_LENGTH
 
   useEffect(() => setRecentSessions(getRecentClarificationSessions()), [])
+
+  useEffect(() => {
+    if (!busy) {
+      setAnalysisStep(0)
+      return
+    }
+    setAnalysisStep(0)
+    const timer = window.setInterval(() => {
+      setAnalysisStep((prev) => (prev < PROJECT_ANALYSIS_STEPS.length - 1 ? prev + 1 : prev))
+    }, 1600)
+    return () => window.clearInterval(timer)
+  }, [busy])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -69,23 +227,7 @@ export function NewBriefForm() {
 
         <AnimatePresence mode="wait">
           {busy ? (
-            <motion.div
-              key="analyzing"
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex min-h-56 flex-col items-center justify-center gap-4 p-8 text-center"
-              role="status"
-              aria-live="polite"
-            >
-              <span className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/20">
-                <Loader2 className="size-5 animate-spin" />
-              </span>
-              <div>
-                <h2 className="text-base font-semibold">Reviewing your project</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Finding requirements and preparing clarification questions.</p>
-              </div>
-            </motion.div>
+            <ProjectAnalysisStepper activeStep={analysisStep} />
           ) : (
             <motion.div
               key="form-body"
