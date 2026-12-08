@@ -22,7 +22,7 @@ Swagger UI: `http://localhost:8000/docs`.
 | Variable | Purpose |
 | --- | --- |
 | `GEMINI_API_KEY` | Google Gemini API credential |
-| `GEMINI_MODEL` | Gemini chat model, default `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Gemini chat model, default `gemini-3.5-flash-lite` |
 | `AI_TEMPERATURE` | Generation temperature, default `0.2` |
 | `AI_MAX_OUTPUT_TOKENS` | Maximum generated tokens, default `8192` |
 | `MONGODB_URI` | MongoDB Atlas connection URI |

@@ -18,6 +18,18 @@ class HealthResponse(BaseModel):
     message: str
 
 
+class BertHealthStatus(BaseModel):
+    enabled: bool
+    model_name: str
+    model_loaded: bool
+    device: str | None = None
+    spacy_available: bool
+    corpus_available: bool
+    classifier_available: bool
+    classifier_version: str | None = None
+    filtering_mode: str
+
+
 class ServiceHealthResponse(BaseModel):
     mongodb: str
     qdrant: str
@@ -29,6 +41,7 @@ class ServiceHealthResponse(BaseModel):
     config_ready: bool | None = None
     production_ready: bool | None = None
     production_issues_count: int | None = None
+    bert: BertHealthStatus | None = None
 
 
 def gemini_status() -> str:
@@ -40,6 +53,85 @@ def gemini_status() -> str:
         return "configured"
     except Exception:
         return "unavailable"
+
+
+def _bert_health() -> BertHealthStatus:
+    """Collect BERT module diagnostics without exposing sensitive paths."""
+    try:
+        from ai_engine.app.bert_completeness.config import get_bert_settings
+        bsettings = get_bert_settings()
+    except Exception:
+        return BertHealthStatus(
+            enabled=False,
+            model_name="unknown",
+            model_loaded=False,
+            spacy_available=False,
+            corpus_available=False,
+            classifier_available=False,
+            filtering_mode="unknown",
+        )
+
+    enabled = bsettings.bert_completeness_enabled
+    model_name = bsettings.bert_model_name
+    filtering_mode = bsettings.bert_filter_mode
+
+    # Model loaded?
+    try:
+        from ai_engine.app.bert_completeness.bert.model import is_loaded
+        model_loaded = is_loaded()
+    except Exception:
+        model_loaded = False
+
+    # Device (only report when loaded)
+    device_str: str | None = None
+    if model_loaded:
+        try:
+            from ai_engine.app.bert_completeness.bert.model import _device
+            device_str = str(_device) if _device is not None else None
+        except Exception:
+            pass
+
+    # spaCy available?
+    spacy_available = False
+    try:
+        import spacy
+        spacy_available = True
+    except ImportError:
+        pass
+
+    # Corpus available?
+    corpus_available = False
+    try:
+        from ai_engine.app.bert_completeness.corpus.corpus_statistics import _stats_cache
+        corpus_available = len(_stats_cache) > 0
+    except Exception:
+        pass
+
+    # Classifier available?
+    classifier_available = False
+    classifier_version: str | None = None
+    try:
+        from ai_engine.app.bert_completeness.classifier.model_loader import (
+            _classifier_artifact,
+            classifier_available as clf_avail,
+        )
+        classifier_available = clf_avail()
+        if classifier_available and _classifier_artifact is not None:
+            classifier_version = _classifier_artifact.get("version")
+    except Exception:
+        pass
+
+    return BertHealthStatus(
+        enabled=enabled,
+        model_name=model_name,
+        model_loaded=model_loaded,
+        device=device_str,
+        spacy_available=spacy_available,
+        corpus_available=corpus_available,
+        classifier_available=classifier_available,
+        classifier_version=classifier_version,
+        filtering_mode=filtering_mode,
+    )
 
 
 @router.get("/health", response_model=HealthResponse, summary="Backend health check")
@@ -65,5 +157,6 @@ async def services_health() -> ServiceHealthResponse:
         config_ready=bool(readiness.get("ready")),
         production_ready=bool(readiness.get("production_ready")),
         production_issues_count=len(prod_issues) if isinstance(prod_issues, list) else None,
+        bert=_bert_health(),
     )
     return response

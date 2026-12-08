@@ -27,7 +27,7 @@ from app.services.clarification_session_service import (
     get_clarification_session,
     submit_clarification_answer,
 )
-from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError
+from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError, StructuredOutputError
 from ai_engine.app.nodes.analysis import (
     generate_clarification_followups,
     identify_unresolved_decisions,
@@ -293,7 +293,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
         malformed = initial_analysis([{"decision": "incomplete"}])
         ai_patch, evidence_patch = self._initial_ai_patches(malformed)
         with ai_patch, evidence_patch:
-            with self.assertRaises(AIProcessingError):
+            with self.assertRaises(StructuredOutputError):
                 await create_clarification_session(PROJECT_DESCRIPTION, TEST_CLIENT)
         self.assertEqual(self.collection.documents, {})
 
@@ -302,7 +302,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
         changed_request["project_description"] = "A changed project description."
         ai_patch, evidence_patch = self._initial_ai_patches(changed_request)
         with ai_patch, evidence_patch:
-            with self.assertRaises(AIProcessingError):
+            with self.assertRaises(StructuredOutputError):
                 await create_clarification_session(PROJECT_DESCRIPTION, TEST_CLIENT)
         self.assertEqual(self.collection.documents, {})
 

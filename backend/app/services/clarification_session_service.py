@@ -1,10 +1,13 @@
 from copy import deepcopy
+import asyncio
 from datetime import datetime, timezone
 import logging
+from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict
+from pydantic import ValidationError
 
 from ai_engine.app.nodes.analysis import validate_classification_identity
 from ai_engine.app.schemas import (
@@ -16,6 +19,9 @@ from app.database.mongodb import (
     clarification_sessions_collection,
     users_collection,
 )
+from app.core.stage_timing import trace_stage
+from app.core.request_context import current_request_id
+from app.core.config import get_settings
 from app.integrations.ai_integration import (
     IntegrationUnavailable,
     analyze_clarification_session,
@@ -40,7 +46,10 @@ from app.schemas.clarification_session_schema import (
     ProjectListResponse,
     SubmitClarificationAnswerRequest,
 )
-from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError
+from app.utils.exceptions import (
+    AIProcessingError, AIProviderError, DatabaseError, InvalidInputError,
+    EvidenceValidationError, NotFoundError, StructuredOutputError,
+)
 
 
 logger = logging.getLogger("briefready")
@@ -240,29 +249,62 @@ def _deactivate_followups(document: dict[str, Any], parent_question_id: str) -> 
 
 
 async def create_clarification_session(project_description: str, actor: AuthUser) -> ClarificationSessionResponse:
+    request_started = perf_counter()
     collection = clarification_sessions_collection()
     if collection is None:
         raise DatabaseError("Clarification sessions are unavailable because MongoDB is disconnected")
 
-    reference_knowledge = _retrieve_reference_context(project_description)
-    try:
-        raw_analysis = (
-            await analyze_clarification_session(
-                project_description,
-                reference_knowledge=reference_knowledge,
+    async with trace_stage("reference_knowledge_retrieval"):
+        try:
+            reference_knowledge = await asyncio.wait_for(
+                asyncio.to_thread(_retrieve_reference_context, project_description),
+                timeout=get_settings().knowledge_retrieval_timeout_seconds,
             )
-            if reference_knowledge
-            else await analyze_clarification_session(project_description)
-        )
-        analysis = _InitialClarificationAnalysis.model_validate(raw_analysis)
+        except asyncio.TimeoutError:
+            logger.warning("Optional reference retrieval timed out; continuing without context",
+                           extra={"request_id": current_request_id(), "stage": "reference_knowledge_retrieval"})
+            reference_knowledge = []
+    try:
+        async with trace_stage("clarification_ai_workflow"):
+            raw_analysis = (
+                await analyze_clarification_session(
+                    project_description,
+                    reference_knowledge=reference_knowledge,
+                )
+                if reference_knowledge
+                else await analyze_clarification_session(project_description)
+            )
+    except IntegrationUnavailable:
+        raise
+    except ValidationError as exc:
+        logger.exception("Gemini returned invalid structured clarification output", extra={"stage": "clarification_ai_workflow"})
+        raise StructuredOutputError("The AI returned clarification data that could not be validated. Please retry.") from exc
+    except Exception as exc:
+        logger.exception("Clarification AI provider failed", extra={"stage": "clarification_ai_workflow"})
+        raise AIProviderError("The AI clarification service is unavailable. Please retry.") from exc
+
+    try:
+        async with trace_stage("structured_output_validation"):
+            analysis = _InitialClarificationAnalysis.model_validate(raw_analysis)
         if analysis.project_description != project_description.strip():
             raise ValueError("Clarification analysis changed the original project description")
         extracted = [item.model_dump() for item in analysis.extracted_requirements]
         validate_classification_identity(extracted, analysis.requirements)
-        evidence_checked = await validate_requirements(
-            analysis.project_description,
-            [item.model_dump() for item in analysis.requirements],
-        )
+    except Exception as exc:
+        logger.exception("Clarification structured output validation failed", extra={"stage": "structured_output_validation"})
+        raise StructuredOutputError("The AI returned clarification data that could not be validated. Please retry.") from exc
+
+    try:
+        async with trace_stage("evidence_validation"):
+            evidence_checked = await validate_requirements(
+                analysis.project_description,
+                [item.model_dump() for item in analysis.requirements],
+            )
+    except Exception as exc:
+        logger.exception("Clarification evidence validation failed", extra={"stage": "evidence_validation"})
+        raise EvidenceValidationError("Project requirements could not be verified against the request.") from exc
+
+    try:
         source_evidence_support = {
             item.id: item.evidence_support
             for item in analysis.requirements
@@ -280,10 +322,9 @@ async def create_clarification_session(project_description: str, actor: AuthUser
             ).model_dump()
             for item in (Requirement.model_validate(value) for value in evidence_checked)
         ]
-    except IntegrationUnavailable:
-        raise
     except Exception as exc:
-        raise AIProcessingError("Clarification analysis returned invalid output") from exc
+        logger.exception("Validated clarification requirements could not be prepared", extra={"stage": "requirement_mapping"})
+        raise StructuredOutputError("The AI returned clarification data that could not be validated. Please retry.") from exc
 
     now = datetime.now(timezone.utc)
     session_id = str(uuid4())
@@ -304,11 +345,14 @@ async def create_clarification_session(project_description: str, actor: AuthUser
     try:
         _append_decisions(document, analysis.decisions)
         _refresh_progress(document)
-        collection.insert_one(document)
+        async with trace_stage("session_persistence"):
+            collection.insert_one(document)
     except (ValueError, TypeError) as exc:
         raise AIProcessingError("Clarification analysis returned invalid decisions") from exc
     except Exception as exc:
         raise DatabaseError("Clarification session could not be saved") from exc
+    logger.info("Clarification request total", extra={"request_id": current_request_id(), "stage": "clarification_total",
+        "duration_ms": round((perf_counter() - request_started) * 1000, 2), "status": "success"})
     return session_response_from_document(document)
 
 

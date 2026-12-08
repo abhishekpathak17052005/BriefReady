@@ -19,6 +19,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.request_context import current_request_id
+
 logger = logging.getLogger("briefready")
 
 
@@ -51,6 +53,16 @@ class AIProcessingError(BriefReadyException):
     code = "AI_PROCESSING_ERROR"
 
 
+class AIProviderError(BriefReadyException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "AI_PROVIDER_UNAVAILABLE"
+
+
+class StructuredOutputError(BriefReadyException):
+    status_code = status.HTTP_502_BAD_GATEWAY
+    code = "AI_OUTPUT_INVALID"
+
+
 class EvidenceValidationError(BriefReadyException):
     """Raised when Aditya's evidence validation module fails."""
 
@@ -70,14 +82,15 @@ def _error_response(
     details: Any = None,
     headers: dict[str, str] | None = None,
 ) -> JSONResponse:
-    body: dict[str, Any] = {"error": {"code": code, "message": message}}
+    body: dict[str, Any] = {"error": {"code": code, "message": message, "request_id": current_request_id()}}
     if details is not None:
         body["error"]["details"] = details
     return JSONResponse(status_code=status_code, content=body, headers=headers)
 
 
 async def briefready_exception_handler(request: Request, exc: BriefReadyException) -> JSONResponse:
-    logger.warning("%s on %s %s: %s", exc.code, request.method, request.url.path, exc.message)
+    logger.warning("%s on %s %s: %s", exc.code, request.method, request.url.path, exc.message,
+                   extra={"request_id": current_request_id()})
     return _error_response(exc.status_code, exc.code, exc.message, exc.details)
 
 

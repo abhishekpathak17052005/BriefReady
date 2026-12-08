@@ -52,7 +52,11 @@ def test_404_format():
 def test_custom_exception_format():
     r = client.get("/_test/ai-error")
     assert r.status_code == 502
-    assert r.json() == {"error": {"code": "AI_PROCESSING_ERROR", "message": "AI module returned invalid JSON"}}
+    assert r.json()["error"] == {
+        "code": "AI_PROCESSING_ERROR",
+        "message": "AI module returned invalid JSON",
+        "request_id": r.headers["x-request-id"],
+    }
 
 
 def test_unhandled_exception_hidden():
