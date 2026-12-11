@@ -1,8 +1,9 @@
 """API routes for assigned client-freelancer project chat."""
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.api.dependencies import require_csrf
+from app.security.rate_limit import enforce_messaging_rate_limit
 from app.schemas.auth_schema import AuthUser, MessageResponse
 from app.schemas.project_chat_schema import (
     ProjectChatThreadListResponse,
@@ -46,9 +47,11 @@ def get_session_messages(
 def post_session_message(
     session_id: SessionIdentifier,
     payload: SendProjectMessageRequest,
+    request: Request,
     actor: AuthUser = Depends(current_user),
     _: None = Depends(require_csrf),
 ) -> ProjectMessageResponse:
+    enforce_messaging_rate_limit(request, actor.id)
     return send_project_message(session_id, payload.content, actor)
 
 

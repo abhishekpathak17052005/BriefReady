@@ -52,10 +52,7 @@ def current_user(
     if not session:
         raise HTTPException(status_code=401, detail="Session is invalid or expired")
     
-    user = users.find_one(
-        {"_id": session["user_id"], "status": "ACTIVE"},
-        projection={"_id": 1, "full_name": 1, "email": 1, "role": 1, "status": 1}  # Only fetch needed fields
-    )
+    user = users.find_one({"_id": session["user_id"], "status": "ACTIVE"})
     if not user:
         raise HTTPException(status_code=401, detail="Session is invalid or expired")
     
@@ -75,4 +72,17 @@ def current_user(
             _session_cache.pop(key, None)
     
     return auth_user
+
+
+def invalidate_session_cache(session_token: str | None) -> None:
+    """Immediately evict a single session token from the in-memory auth cache."""
+    if session_token:
+        _session_cache.pop(session_token, None)
+
+
+def invalidate_user_session_cache(user_id: str) -> None:
+    """Immediately evict all cached sessions belonging to a user (e.g., on suspension)."""
+    stale_tokens = [token for token, (cached_user, _) in _session_cache.items() if cached_user.id == user_id]
+    for token in stale_tokens:
+        _session_cache.pop(token, None)
 

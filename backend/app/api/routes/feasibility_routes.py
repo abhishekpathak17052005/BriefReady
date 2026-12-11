@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
+
+from app.security.rate_limit import enforce_ai_rate_limit
 
 from app.security.resource_access import SessionIdentifier
 
@@ -33,10 +35,12 @@ router = APIRouter(prefix="/clarification-sessions", tags=["feasibility"])
 @router.post("/{session_id}/feasibility", response_model=FeasibilityReportResponse)
 async def assess_session_feasibility(
     session_id: SessionIdentifier,
+    http_request: Request,
     request: FeasibilityRequest = Body(default_factory=FeasibilityRequest),
     actor: AuthUser = Depends(require_project_owner_or_admin),
     _: None = Depends(require_csrf),
 ) -> FeasibilityReportResponse:
+    enforce_ai_rate_limit(http_request, actor.id)
     try:
         return await assess_clarification_session_feasibility(session_id, request, actor=actor)
     except IntegrationUnavailable as exc:

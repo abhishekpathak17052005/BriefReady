@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app.api.dependencies import require_client_or_admin
+from app.api.dependencies import require_client_or_admin, require_csrf
+from app.security.rate_limit import enforce_ai_rate_limit
 from app.schemas.auth_schema import AuthUser, FreelancerDirectoryResponse
 from app.schemas.profile_schema import FreelancerRecommendationRequest, FreelancerRecommendationResponse
 from app.services.freelancer_directory_service import list_active_freelancers
@@ -72,6 +73,9 @@ def list_freelancers(
 @router.post("/freelancers/recommendations", response_model=FreelancerRecommendationResponse)
 async def get_freelancer_recommendations(
     payload: FreelancerRecommendationRequest,
-    _: AuthUser = Depends(require_client_or_admin),
+    request: Request,
+    actor: AuthUser = Depends(require_client_or_admin),
+    _: None = Depends(require_csrf),
 ) -> FreelancerRecommendationResponse:
+    enforce_ai_rate_limit(request, actor.id)
     return await recommend_freelancers(payload)
