@@ -292,7 +292,7 @@ export function NewBriefForm() {
                       type="button"
                       onClick={() => setText(sample.text)}
                       className={cn(
-                        'rounded-xl border bg-white/65 p-3 text-left backdrop-blur-xs transition-colors hover:border-brand/50 hover:bg-secondary/50',
+                        'rounded-xl border bg-white p-3 text-left transition-colors hover:border-brand/50 hover:bg-secondary/50',
                         text === sample.text && 'border-brand bg-secondary/70 shadow-xs',
                       )}
                     >
@@ -317,11 +317,11 @@ export function NewBriefForm() {
                   rows={5}
                   maxLength={20000}
                   placeholder="For example: I need an ecommerce website for my clothing business..."
-                  className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm leading-relaxed outline-none backdrop-blur-xs transition-shadow placeholder:text-muted-foreground focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full resize-y rounded-xl border bg-white p-3 text-sm leading-relaxed outline-none transition-shadow placeholder:text-muted-foreground focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
 
-              <p className="flex items-start gap-2 rounded-xl border border-brand/25 bg-secondary/60 p-2.5 text-xs text-foreground/90 backdrop-blur-xs">
+              <p className="flex items-start gap-2 rounded-xl border border-brand/25 bg-secondary/60 p-2.5 text-xs text-foreground/90">
                 <Info className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 You do not need to have every detail figured out. Your answers will refine the project requirements.
               </p>

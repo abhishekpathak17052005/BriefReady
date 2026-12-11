@@ -181,7 +181,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <ul className="flex flex-col gap-1">{ACCOUNT_NAV.map(renderItem)}</ul>
         </nav>
 
-        <div ref={accountRef} className="relative z-20 mt-auto shrink-0 border-t border-sidebar-border bg-white/45 p-2.5 backdrop-blur-xs">
+        <div ref={accountRef} className="relative z-20 mt-auto shrink-0 border-t border-sidebar-border bg-card p-2.5">
           <div className={cn('mb-2 rounded-[12px] border border-primary/12 bg-secondary/55 px-3 py-2.5', collapsed && 'lg:hidden')}>
             <p className="text-[11px] font-semibold text-primary">
               {role === 'ADMIN' ? 'Admin View Active' : isClient ? 'Client View Active' : 'Freelancer View Active'}
@@ -210,7 +210,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                     : { opacity: 0, y: 6, scale: 0.98, transition: { duration: 0.16, ease: EASE_OUT } }
                 }
                 className={cn(
-                  'br-account-glass br-account-popover absolute bottom-full z-[var(--z-popover)] mb-2 max-h-[calc(100dvh-140px)] overflow-y-auto',
+                  'br-popup-surface br-account-popover absolute bottom-full z-[var(--z-popover)] mb-2 max-h-[calc(100dvh-140px)] overflow-y-auto',
                   collapsed ? 'lg:left-2.5 lg:right-auto lg:w-[248px]' : 'left-2.5 right-2.5 !w-auto',
                 )}
               >

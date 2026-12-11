@@ -790,7 +790,7 @@ export function FeasibilityDashboard({
 
       {showShareDialog && (
         <div
-          className="fixed inset-0 z-[var(--z-modal)] overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[var(--z-modal)] overflow-y-auto bg-slate-950/45 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="share-report-dialog-title"

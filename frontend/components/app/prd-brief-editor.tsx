@@ -483,7 +483,7 @@ export function PrdBriefEditor({
       aria-label="Product requirements document editor"
     >
       {/* Top PRD Toolbar Header */}
-      <header className="sticky top-0 z-20 space-y-2.5 rounded-t-xl border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm">
+      <header className="sticky top-0 z-20 space-y-2.5 rounded-t-xl border-b border-slate-200 bg-white px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <a

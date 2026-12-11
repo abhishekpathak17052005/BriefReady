@@ -207,7 +207,7 @@ export function BriefDetail({ id }: { id: string }) {
                       key={r.id}
                       variants={staggerItem}
                       whileHover={{ y: -2, transition: { duration: 0.16 } }}
-                      className="rounded-xl border bg-white/75 p-4 backdrop-blur-xs transition-shadow hover:shadow-sm"
+                      className="rounded-xl border bg-white p-4 transition-shadow hover:shadow-sm"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <p className="font-medium">{r.text}</p>

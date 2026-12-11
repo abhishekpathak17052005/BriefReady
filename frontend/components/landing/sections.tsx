@@ -293,45 +293,101 @@ export function Faq() {
   )
 }
 
+const FOOTER_COLUMNS = [
+  {
+    heading: 'Product',
+    links: [
+      { label: 'Features', href: '/#features' },
+      { label: 'How it works', href: '/#process' },
+      { label: 'Results', href: '/#results' },
+      { label: 'Pricing', href: '/#pricing' },
+    ],
+  },
+  {
+    heading: 'Workspace',
+    links: [
+      { label: 'Overview', href: '/dashboard' },
+      { label: 'New brief', href: '/dashboard/new' },
+      { label: 'My briefs', href: '/dashboard/briefs' },
+    ],
+  },
+  {
+    heading: 'Support & Legal',
+    links: [
+      { label: 'Terms of Use', href: '/terms-of-use' },
+      { label: 'Project Agreement', href: '/project-agreement' },
+      { label: 'Privacy & AI', href: '/privacy-ai' },
+      { label: 'Help Center', href: '/help-center' },
+      { label: 'FAQ', href: '/#faq' },
+    ],
+  },
+] as const
+
 export function CtaFooter() {
+  const currentYear = new Date().getFullYear()
+
   return (
     <footer className="bg-primary text-primary-foreground">
-      <div className="mx-auto max-w-7xl px-5 py-16 md:px-8">
-        <ScrollReveal className="flex flex-col items-start justify-between gap-6 border-b border-primary-foreground/15 pb-12 md:flex-row md:items-center">
-          <div>
-            <h2 className="text-3xl font-bold tracking-tight text-balance">Ready to scope your next project?</h2>
-            <p className="mt-2 text-primary-foreground/75">Paste a client request and get a structured brief in seconds.</p>
+      <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-16">
+        {/* A. CTA Banner */}
+        <div className="flex flex-col gap-6 rounded-2xl border border-white/15 bg-white/10 p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
+          <div className="max-w-xl">
+            <h2 className="text-2xl font-bold tracking-tight text-balance text-white sm:text-3xl">
+              Ready to scope your next project?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-white/80 sm:text-base">
+              Paste a client request and get a structured brief in seconds.
+            </p>
           </div>
-          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-            <Link href="/dashboard/new" className="inline-flex items-center gap-2 rounded-full bg-card px-6 py-3.5 font-semibold text-primary shadow-sm hover:opacity-95">
-              Generate a brief <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </motion.div>
-        </ScrollReveal>
-        <div className="grid gap-10 pt-12 sm:grid-cols-2 md:grid-cols-4">
-          <div className="flex flex-col gap-3">
-            <span className="flex items-center gap-3">
+          <Link
+            href="/dashboard/new"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-primary shadow-sm transition-colors duration-150 hover:bg-secondary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary sm:w-auto"
+          >
+            Generate a brief <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* B. 4-Column Navigation Grid */}
+        <div className="mt-12 grid gap-10 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+          <div className="flex flex-col gap-3.5 lg:pr-8">
+            <Link
+              href="/"
+              aria-label="BriefReady home"
+              className="inline-flex w-fit items-center gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+            >
               <LogoMark tone="dark" className="h-9 w-11" />
               <span className="text-lg font-bold tracking-tight text-white">BriefReady</span>
-            </span>
-            <p className="text-sm leading-relaxed text-primary-foreground/70">Evidence-backed scoping for clients and the people who build for them.</p>
+            </Link>
+            <p className="max-w-xs text-sm leading-relaxed text-white/75">
+              Evidence-backed project scoping for clients and the people who build for them.
+            </p>
           </div>
-          {[
-            { h: 'Product', l: [['Features', '#features'], ['How it works', '#process'], ['Pricing', '#pricing']] },
-            { h: 'Workspace', l: [['Overview', '/dashboard'], ['New brief', '/dashboard/new'], ['My briefs', '/dashboard/briefs']] },
-            { h: 'Support', l: [['Help center', '/dashboard/help'], ['FAQ', '#faq'], ['Settings', '/dashboard/settings']] },
-          ].map((col) => (
-            <div key={col.h}>
-              <h3 className="font-semibold">{col.h}</h3>
-              <ul className="mt-3 flex flex-col gap-2 text-sm text-primary-foreground/70">
-                {col.l.map(([label, href]) => (
-                  <li key={label}><Link href={href} className="hover:text-primary-foreground">{label}</Link></li>
+
+          {FOOTER_COLUMNS.map((column) => (
+            <nav key={column.heading} aria-label={column.heading}>
+              <h3 className="text-sm font-semibold tracking-wide text-white">{column.heading}</h3>
+              <ul className="mt-3.5 space-y-2">
+                {column.links.map((item) => (
+                  <li key={item.label}>
+                    <Link
+                      href={item.href}
+                      className="inline-block rounded-sm py-0.5 text-sm text-white/75 transition-colors duration-150 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
-        <p className="mt-12 text-sm text-primary-foreground/60">© 2026 BriefReady. All rights reserved.</p>
+
+        {/* C. Copyright Row */}
+        <div className="mt-12 border-t border-white/15 pt-6">
+          <p className="text-sm text-white/65">
+            &copy; {currentYear} BriefReady. All rights reserved.
+          </p>
+        </div>
       </div>
     </footer>
   )

@@ -43,7 +43,7 @@ export function KpiCard({
         <h2 className="text-xs font-semibold">{label}</h2>
         <span
           className={cn(
-            'flex size-8 items-center justify-center rounded-lg backdrop-blur-xs',
+            'flex size-8 items-center justify-center rounded-lg',
             tone === 'brand' ? 'bg-secondary/90 text-brand' : 'bg-warning-soft/90 text-warning',
           )}
         >

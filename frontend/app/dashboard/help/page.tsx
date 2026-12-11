@@ -23,7 +23,7 @@ export default function Page() {
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <motion.div
             whileHover={{ y: -2 }}
-            className="rounded-xl border bg-white/70 p-4 backdrop-blur-xs"
+            className="rounded-xl border bg-white p-4"
           >
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <FileSearch className="size-4 text-brand" aria-hidden="true" /> Evidence-Backed Requirements
@@ -34,7 +34,7 @@ export default function Page() {
           </motion.div>
           <motion.div
             whileHover={{ y: -2 }}
-            className="rounded-xl border bg-white/70 p-4 backdrop-blur-xs"
+            className="rounded-xl border bg-white p-4"
           >
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <CircleCheck className="size-4 text-brand" aria-hidden="true" /> Edit &amp; Copy Workflow
