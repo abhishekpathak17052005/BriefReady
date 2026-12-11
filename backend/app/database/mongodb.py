@@ -84,6 +84,9 @@ def _create_indexes() -> None:
     database["project_messages"].create_index([("session_id", 1), ("created_at", 1)], background=True)
     database["project_messages"].create_index([("session_id", 1), ("read_by_user_ids", 1)], background=True)
 
+    # Project agreements
+    database["project_agreements"].create_index("session_id", unique=True, background=True)
+
 
 def close() -> None:
     global _client, _status, _database_name
@@ -162,3 +165,9 @@ def project_messages_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["project_messages"]
+
+
+def project_agreements_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_agreements"]

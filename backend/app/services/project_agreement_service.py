@@ -1,0 +1,271 @@
+"""Service for per-project Client-Freelancer Project Services Agreements & electronic acceptance."""
+
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from app.database.mongodb import (
+    project_agreements_collection,
+    users_collection,
+)
+from app.schemas.auth_schema import AuthUser
+from app.schemas.project_agreement_schema import (
+    AgreementStatus,
+    ProjectAgreementAcceptanceRecord,
+    ProjectAgreementMilestone,
+    ProjectAgreementQuotation,
+    ProjectAgreementResponse,
+    ProjectAgreementScheduleA,
+    ProjectAgreementScheduleC,
+    ProjectAgreementUpdateRequest,
+)
+from app.security.resource_access import SessionIdentifier, require_project_document
+from app.services.project_chat_service import _extract_project_context
+from app.services.notification_service import notify_project_participants
+from app.utils.exceptions import DatabaseError, ForbiddenError, InvalidInputError
+
+
+def _canonical_session_id(session_doc: dict) -> str:
+    return str(session_doc.get("session_id") or session_doc["_id"])
+
+
+def _default_milestones() -> list[ProjectAgreementMilestone]:
+    return [
+        ProjectAgreementMilestone(
+            code="M1",
+            trigger="Project initiation and confirmed advance",
+            fee="40%",
+            due_date="Before work commences",
+        ),
+        ProjectAgreementMilestone(
+            code="M2",
+            trigger="Design and core functionality presented on staging",
+            fee="30%",
+            due_date="Upon staging milestone",
+        ),
+        ProjectAgreementMilestone(
+            code="M3",
+            trigger="Final handover and agreed source-code transfer",
+            fee="30%",
+            due_date="Before final deployment / handover",
+        ),
+    ]
+
+
+def _party_names(session_doc: dict) -> tuple[str, list[str]]:
+    users = users_collection()
+    owner_id = str(session_doc.get("owner_id") or "")
+    freelancer_ids = [str(fid) for fid in (session_doc.get("assigned_freelancer_ids") or []) if fid]
+    if users is None:
+        return ("Client" if owner_id else ""), (["Assigned Freelancer"] * len(freelancer_ids))
+
+    lookup_ids = [uid for uid in ([owner_id] + freelancer_ids) if uid]
+    docs = list(users.find({"_id": {"$in": lookup_ids}}, {"full_name": 1})) if lookup_ids else []
+    name_map = {str(doc["_id"]): str(doc.get("full_name") or "Participant") for doc in docs}
+    client_name = name_map.get(owner_id, "Client" if owner_id else "")
+    freelancer_names = [name_map.get(fid, "Freelancer") for fid in freelancer_ids]
+    return client_name, freelancer_names
+
+
+def _compute_status(
+    client_acceptance: dict | None,
+    freelancer_acceptance: dict | None,
+) -> AgreementStatus:
+    if client_acceptance and freelancer_acceptance:
+        return "FULLY_EXECUTED"
+    if client_acceptance:
+        return "ACCEPTED_BY_CLIENT"
+    if freelancer_acceptance:
+        return "ACCEPTED_BY_FREELANCER"
+    return "PENDING"
+
+
+def _to_response(doc: dict, session_doc: dict) -> ProjectAgreementResponse:
+    client_name, freelancer_names = _party_names(session_doc)
+    assigned_ids = [str(fid) for fid in (session_doc.get("assigned_freelancer_ids") or []) if fid]
+    client_acc = doc.get("client_acceptance")
+    freelancer_acc = doc.get("freelancer_acceptance")
+    return ProjectAgreementResponse(
+        agreement_id=str(doc["_id"]),
+        session_id=str(doc["session_id"]),
+        version=int(doc.get("version") or 1),
+        status=_compute_status(client_acc, freelancer_acc),
+        project_type=doc.get("project_type") or "SOFTWARE",
+        city_state=str(doc.get("city_state") or ""),
+        client_name=client_name,
+        freelancer_names=freelancer_names,
+        has_assigned_freelancer=len(assigned_ids) > 0,
+        quotation=ProjectAgreementQuotation(**(doc.get("quotation") or {})),
+        schedule_a=ProjectAgreementScheduleA(**(doc.get("schedule_a") or {})),
+        milestones=[ProjectAgreementMilestone(**m) for m in (doc.get("milestones") or _default_milestones())],
+        schedule_c=ProjectAgreementScheduleC(**(doc.get("schedule_c") or {})),
+        client_acceptance=ProjectAgreementAcceptanceRecord(**client_acc) if client_acc else None,
+        freelancer_acceptance=ProjectAgreementAcceptanceRecord(**freelancer_acc) if freelancer_acc else None,
+        updated_at=doc.get("updated_at") or datetime.now(timezone.utc),
+    )
+
+
+def get_project_agreement(session_id: SessionIdentifier, actor: AuthUser) -> ProjectAgreementResponse:
+    agreements = project_agreements_collection()
+    if agreements is None:
+        raise DatabaseError("Project agreement storage requires an active MongoDB connection")
+
+    session_doc = require_project_document(session_id, actor, access="read")
+    canonical_id = _canonical_session_id(session_doc)
+    existing = agreements.find_one({"session_id": canonical_id})
+    if existing is not None:
+        return _to_response(existing, session_doc)
+
+    project_title, project_summary = _extract_project_context(session_doc)
+    confirmed_reqs = [
+        str(req.get("requirement") or "").strip()
+        for req in (session_doc.get("requirements") or [])
+        if req.get("active", True) and req.get("status") == "confirmed"
+    ]
+    now = datetime.now(timezone.utc)
+    default_doc = {
+        "_id": f"AGR-{canonical_id[:8].upper()}",
+        "session_id": canonical_id,
+        "version": 1,
+        "project_type": "SOFTWARE",
+        "city_state": "",
+        "quotation": ProjectAgreementQuotation().model_dump(),
+        "schedule_a": ProjectAgreementScheduleA(
+            project_title=project_title[:160],
+            project_description=project_summary[:2000],
+            client_requirements="\n".join(confirmed_reqs)[:2000],
+        ).model_dump(),
+        "milestones": [m.model_dump() for m in _default_milestones()],
+        "schedule_c": ProjectAgreementScheduleC().model_dump(),
+        "client_acceptance": None,
+        "freelancer_acceptance": None,
+        "updated_at": now,
+    }
+    return _to_response(default_doc, session_doc)
+
+
+def update_project_agreement(
+    session_id: SessionIdentifier,
+    payload: ProjectAgreementUpdateRequest,
+    actor: AuthUser,
+) -> ProjectAgreementResponse:
+    agreements = project_agreements_collection()
+    if agreements is None:
+        raise DatabaseError("Project agreement storage requires an active MongoDB connection")
+
+    session_doc = require_project_document(session_id, actor, access="read")
+    canonical_id = _canonical_session_id(session_doc)
+    existing = agreements.find_one({"session_id": canonical_id})
+
+    now = datetime.now(timezone.utc)
+    next_version = int(existing.get("version") or 1) + 1 if existing is not None else 1
+    agreement_id = str(existing["_id"]) if existing is not None else f"AGR-{str(uuid4())[:8].upper()}"
+
+    milestones = payload.milestones if payload.milestones else _default_milestones()
+    document = {
+        "_id": agreement_id,
+        "session_id": canonical_id,
+        "version": next_version,
+        "project_type": payload.project_type,
+        "city_state": payload.city_state,
+        "quotation": payload.quotation.model_dump(),
+        "schedule_a": payload.schedule_a.model_dump(),
+        "milestones": [m.model_dump() for m in milestones],
+        "schedule_c": payload.schedule_c.model_dump(),
+        # Any commercial/scope amendment requires fresh acceptance by both parties (Section 20.4).
+        "client_acceptance": None,
+        "freelancer_acceptance": None,
+        "updated_at": now,
+    }
+    agreements.update_one({"session_id": canonical_id}, {"$set": document}, upsert=True)
+
+    project_title, _ = _extract_project_context(session_doc)
+    notify_project_participants(
+        session_doc,
+        actor_id=actor.id,
+        notification_type="PROJECT_BRIEF_UPDATED",
+        title=f"Agreement updated (v{next_version}): {project_title}",
+        message=f"{actor.full_name} updated the Project Services Agreement draft (v{next_version}). Review and accept when ready.",
+        related_session_id=canonical_id,
+        link=f"/dashboard/clarification-sessions/{canonical_id}",
+    )
+    return _to_response(document, session_doc)
+
+
+def accept_project_agreement(
+    session_id: SessionIdentifier,
+    signature_name: str,
+    actor: AuthUser,
+) -> ProjectAgreementResponse:
+    agreements = project_agreements_collection()
+    if agreements is None:
+        raise DatabaseError("Project agreement storage requires an active MongoDB connection")
+
+    session_doc = require_project_document(session_id, actor, access="read")
+    assigned_ids = [str(fid) for fid in (session_doc.get("assigned_freelancer_ids") or []) if fid]
+    if not assigned_ids:
+        raise InvalidInputError("Assign at least one freelancer before executing the project agreement")
+
+    if actor.role == "CLIENT" and str(session_doc.get("owner_id") or "") == actor.id:
+        acceptance_field = "client_acceptance"
+        party_role = "CLIENT"
+    elif actor.role == "FREELANCER" and actor.id in assigned_ids:
+        acceptance_field = "freelancer_acceptance"
+        party_role = "FREELANCER"
+    else:
+        raise ForbiddenError("Only the project client or an assigned freelancer can electronically accept this agreement")
+
+    canonical_id = _canonical_session_id(session_doc)
+    existing = agreements.find_one({"session_id": canonical_id})
+    now = datetime.now(timezone.utc)
+    if existing is None:
+        initial = get_project_agreement(session_id, actor)
+        existing = {
+            "_id": initial.agreement_id,
+            "session_id": canonical_id,
+            "version": initial.version,
+            "project_type": initial.project_type,
+            "city_state": initial.city_state,
+            "quotation": initial.quotation.model_dump(),
+            "schedule_a": initial.schedule_a.model_dump(),
+            "milestones": [m.model_dump() for m in initial.milestones],
+            "schedule_c": initial.schedule_c.model_dump(),
+            "client_acceptance": None,
+            "freelancer_acceptance": None,
+            "updated_at": now,
+        }
+
+    acceptance_record = ProjectAgreementAcceptanceRecord(
+        party_role=party_role,  # type: ignore[arg-type]
+        user_id=actor.id,
+        full_name=actor.full_name,
+        signature_name=signature_name.strip(),
+        accepted_at=now,
+    ).model_dump()
+
+    updated_doc = {
+        **existing,
+        acceptance_field: acceptance_record,
+        "updated_at": now,
+    }
+    agreements.update_one({"session_id": canonical_id}, {"$set": updated_doc}, upsert=True)
+
+    project_title, _ = _extract_project_context(session_doc)
+    new_status = _compute_status(updated_doc.get("client_acceptance"), updated_doc.get("freelancer_acceptance"))
+    notify_project_participants(
+        session_doc,
+        actor_id=actor.id,
+        notification_type="PROJECT_BRIEF_APPROVED" if new_status == "FULLY_EXECUTED" else "PROJECT_BRIEF_UPDATED",
+        title=(
+            f"Agreement fully executed: {project_title}"
+            if new_status == "FULLY_EXECUTED"
+            else f"Agreement accepted by {actor.full_name}: {project_title}"
+        ),
+        message=(
+            f"Both parties have accepted Agreement v{updated_doc['version']} for \"{project_title}\"."
+            if new_status == "FULLY_EXECUTED"
+            else f"{actor.full_name} accepted Agreement v{updated_doc['version']} for \"{project_title}\"."
+        ),
+        related_session_id=canonical_id,
+        link=f"/dashboard/clarification-sessions/{canonical_id}",
+    )
+    return _to_response(updated_doc, session_doc)
