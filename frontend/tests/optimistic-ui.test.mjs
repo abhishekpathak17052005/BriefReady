@@ -17,6 +17,7 @@ after(async () => {
 
 const { OptimisticMutationCoordinator } = await vite.ssrLoadModule('/lib/mutations/optimistic-mutation.ts')
 const { MutationFeedback } = await vite.ssrLoadModule('/components/ui/mutation-feedback.tsx')
+const { LiquidGlassSurface } = await vite.ssrLoadModule('/components/ui/liquid-glass-surface.tsx')
 
 test('OptimisticMutationCoordinator applies optimistic update and reconciles with server response', async () => {
   const coordinator = new OptimisticMutationCoordinator()
@@ -161,7 +162,7 @@ test('OptimisticMutationCoordinator prevents duplicate in-flight submissions and
   assert.deepEqual(state, { value: 'second-server' })
 })
 
-test('MutationFeedback renders accessible states', () => {
+test('MutationFeedback and LiquidGlassSurface render accessible states', () => {
   const savingHtml = renderToStaticMarkup(
     React.createElement(MutationFeedback, { status: 'saving', message: 'Saving answer…' }),
   )
@@ -177,4 +178,10 @@ test('MutationFeedback renders accessible states', () => {
   )
   assert.ok(failedHtml.includes('role="alert"'))
   assert.ok(failedHtml.includes('Retry'))
+
+  const glassHtml = renderToStaticMarkup(
+    React.createElement(LiquidGlassSurface, { variant: 'popover' }, 'Popover content'),
+  )
+  assert.ok(glassHtml.includes('br-glass-tier-popover'))
+  assert.ok(glassHtml.includes('Popover content'))
 })

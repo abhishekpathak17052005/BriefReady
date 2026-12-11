@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import '../styles/liquid-glass.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -122,11 +123,12 @@
   --radius-control: 10px;
   --radius-card: 20px;
   --radius-dialog: 24px;
-  --popup-background: #ffffff;
-  --popup-border: #dbe3df;
+  --popup-background: rgba(250, 252, 251, 0.97);
+  --popup-border: rgba(221, 231, 226, 0.95);
   --popup-shadow:
-    0 12px 32px rgba(20, 45, 35, 0.14),
+    0 12px 36px rgba(20, 45, 35, 0.14),
     0 3px 10px rgba(20, 45, 35, 0.06);
+  --popup-backdrop-blur: 16px;
   --popup-radius: 16px;
   --z-base: 0;
   --z-sticky: 40;
@@ -145,17 +147,20 @@
   --sidebar-border: #e1e8e5;
   --sidebar-ring: #16a673;
 
-  /* BriefReady account menu tokens */
+  /* BriefReady Liquid Glass account tokens */
   --br-forest: #075b46;
   --br-emerald: #10a779;
   --br-mint: #80d9bd;
   --br-text: #192923;
   --br-muted: #60716a;
+  --br-glass-bg: rgba(250, 253, 251, 0.96);
+  --br-glass-border: rgba(255, 255, 255, 0.94);
   --br-radius-control: 11px;
-  --br-radius-card: 16px;
+  --br-radius-card: 20px;
   --br-menu-shadow:
-    0 12px 32px rgba(20, 45, 35, 0.14),
-    0 3px 10px rgba(20, 45, 35, 0.06);
+    0 16px 40px rgba(20, 45, 35, 0.14),
+    0 3px 10px rgba(20, 45, 35, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 @layer base {
@@ -209,13 +214,19 @@
 }
 
 @utility glass-panel {
-  background-color: #ffffff;
-  border-color: var(--border);
-  box-shadow: 0 4px 20px -6px rgba(11, 93, 69, 0.12);
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 8px 30px -8px rgba(11, 93, 69, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 @utility glass-chrome {
-  background-color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 @layer components {
@@ -223,6 +234,8 @@
     isolation: isolate;
     background: var(--popup-background);
     opacity: 1;
+    backdrop-filter: blur(var(--popup-backdrop-blur)) saturate(150%);
+    -webkit-backdrop-filter: blur(var(--popup-backdrop-blur)) saturate(150%);
     border: 1px solid var(--popup-border);
     border-radius: var(--popup-radius);
     box-shadow: var(--popup-shadow);
@@ -230,9 +243,54 @@
   }
 
   .dark .br-popup-surface {
-    background: #162622;
+    background: rgba(22, 38, 34, 0.98);
     color: #f2f7f4;
     border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* Layered Liquid Glass account surface (CSS optical fallback for DOM popups) */
+  .br-account-glass {
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--br-glass-bg);
+    backdrop-filter: blur(24px) saturate(175%);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    border: 1px solid var(--br-glass-border);
+    border-radius: var(--br-radius-card);
+    box-shadow: var(--br-menu-shadow);
+    color: var(--br-text);
+  }
+
+  /* Directional specular glare + subtle Fresnel rim adapted from Liquid Glass Studio */
+  .br-account-glass::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      138deg,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.08) 34%,
+      rgba(128, 217, 189, 0.06) 72%,
+      rgba(255, 255, 255, 0.32) 100%
+    );
+    z-index: 0;
+  }
+
+  .br-account-glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(11, 93, 69, 0.08);
+    z-index: 0;
+  }
+
+  .br-account-glass > * {
+    position: relative;
+    z-index: 1;
   }
 
   .br-account-popover {

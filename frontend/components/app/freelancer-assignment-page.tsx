@@ -215,7 +215,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </p>
             {projectSummary && <p className="mt-2 line-clamp-1 max-w-2xl rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/90">{projectSummary}</p>}
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2">
+          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 backdrop-blur">
             <Users className="size-4 text-emerald-200" aria-hidden="true" />
             <div><p className="text-xl font-bold leading-none">{directory?.total ?? '—'}</p><p className="mt-0.5 text-[10px] text-emerald-50/80">active profiles</p></div>
           </div>
@@ -483,7 +483,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </div>
           </section>}
 
-          <footer className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white p-4 shadow-xl">
+          <footer className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/90 p-4 shadow-xl backdrop-blur-xl">
             <div><p className="text-sm font-semibold">{selectedIds.length} of 20 freelancers selected</p><p className="mt-0.5 text-xs text-muted-foreground">Project access changes apply only after you save.</p></div>
             <button type="button" disabled={contextLoading || !assignments || saving || !changed || selectedIds.length > 20} onClick={() => { setConfirming(true); setSaveError(''); setSaveSuccess('') }} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
               <Check className="size-4" aria-hidden="true" /> Review and save

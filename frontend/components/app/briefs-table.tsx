@@ -52,10 +52,10 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search briefs by title, ID, or keywords..."
-            className="h-9 w-full rounded-lg border bg-white pr-3 pl-8 text-xs outline-none placeholder:text-muted-foreground focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 w-full rounded-lg border bg-white/75 pr-3 pl-8 text-xs outline-none backdrop-blur-xs placeholder:text-muted-foreground focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
-        <nav aria-label="Filter briefs" className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-muted p-1">
+        <nav aria-label="Filter briefs" className="flex gap-1 overflow-x-auto rounded-xl border border-white/70 bg-muted/70 p-1 backdrop-blur-xs">
           {TABS.map((tab) => {
             const isActive = tab.key === filter
             return (

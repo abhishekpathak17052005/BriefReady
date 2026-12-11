@@ -95,7 +95,7 @@ export function Overview() {
               onClick={() => setRefreshKey((k) => k + 1)}
               whileHover={{ y: -1, scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
-              className="flex items-center gap-1.5 rounded-lg border border-white/60 bg-white px-4 py-2 text-xs font-semibold text-primary shadow-sm transition hover:bg-white/95"
+              className="flex items-center gap-1.5 rounded-lg border border-white/60 bg-white/90 px-4 py-2 text-xs font-semibold text-primary shadow-sm backdrop-blur-md transition hover:bg-white"
             >
               <motion.span
                 key={refreshKey}
