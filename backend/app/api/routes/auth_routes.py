@@ -22,7 +22,7 @@ from app.schemas.auth_schema import (
     MessageResponse,
     RegisterRequest,
 )
-from app.security.authentication import current_user
+from app.security.authentication import current_user, invalidate_session_cache
 from app.security.rate_limit import (
     clear_failed_login,
     enforce_login_rate_limit,
@@ -169,6 +169,7 @@ def logout(request: Request, response: Response) -> MessageResponse:
     require_csrf(request)
     session_token = request.cookies.get(SESSION_COOKIE)
     if session_token:
+        invalidate_session_cache(session_token)
         _, sessions = _collections()
         sessions.update_one(
             {"_id": hash_session_token(session_token), "revoked_at": None},

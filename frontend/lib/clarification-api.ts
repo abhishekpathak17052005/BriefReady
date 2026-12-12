@@ -1604,3 +1604,130 @@ export function markProjectChatMessagesRead(sessionId: string): Promise<{ messag
     },
   )
 }
+
+export type AgreementStatus =
+  | 'PENDING'
+  | 'ACCEPTED_BY_CLIENT'
+  | 'ACCEPTED_BY_FREELANCER'
+  | 'FULLY_EXECUTED'
+
+export type AgreementPricingMethod = 'FIXED_PRICE' | 'HOURLY' | 'DAILY'
+export type AgreementProjectType = 'WEBSITE' | 'SOFTWARE' | 'DESIGN' | 'OTHER'
+
+export interface ProjectAgreementQuotation {
+  total_fee: string
+  pricing_method: AgreementPricingMethod
+  advance_payment: string
+  milestone_payments: string
+  final_payment: string
+  estimated_duration: string
+  revisions_included: number
+  additional_hourly_rate: string
+  applicable_taxes: string
+  quotation_validity_days: number
+  included_expenses: string
+  excluded_expenses: string
+  payment_method: string
+  payment_beneficiary: string
+  cancellation_amount: string
+}
+
+export interface ProjectAgreementMilestone {
+  code: string
+  trigger: string
+  fee: string
+  due_date: string
+}
+
+export interface ProjectAgreementScheduleA {
+  project_title: string
+  project_description: string
+  client_requirements: string
+  deliverables: string
+  tech_stack: string
+  exclusions: string
+  start_date: string
+  estimated_completion: string
+  warranty_days: number
+  maintenance_included: boolean
+  client_dependencies: string
+}
+
+export interface ProjectAgreementScheduleC {
+  identified_work: string
+  rights_assigned: string
+  territory: string
+  duration: string
+  consideration: string
+  effective_date: string
+  excluded_background_materials: string
+  third_party_materials: string
+}
+
+export interface ProjectAgreementAcceptanceRecord {
+  party_role: 'CLIENT' | 'FREELANCER'
+  user_id: string
+  full_name: string
+  signature_name: string
+  accepted_at: string
+}
+
+export interface ProjectAgreementResponse {
+  agreement_id: string
+  session_id: string
+  version: number
+  status: AgreementStatus
+  project_type: AgreementProjectType
+  city_state: string
+  client_name: string
+  freelancer_names: string[]
+  has_assigned_freelancer: boolean
+  quotation: ProjectAgreementQuotation
+  schedule_a: ProjectAgreementScheduleA
+  milestones: ProjectAgreementMilestone[]
+  schedule_c: ProjectAgreementScheduleC
+  client_acceptance: ProjectAgreementAcceptanceRecord | null
+  freelancer_acceptance: ProjectAgreementAcceptanceRecord | null
+  updated_at: string
+}
+
+export interface ProjectAgreementUpdateInput {
+  project_type: AgreementProjectType
+  city_state: string
+  quotation: ProjectAgreementQuotation
+  schedule_a: ProjectAgreementScheduleA
+  milestones: ProjectAgreementMilestone[]
+  schedule_c: ProjectAgreementScheduleC
+}
+
+export function getProjectAgreement(sessionId: string): Promise<ProjectAgreementResponse> {
+  return request<ProjectAgreementResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/agreement`,
+  )
+}
+
+export function updateProjectAgreement(
+  sessionId: string,
+  input: ProjectAgreementUpdateInput,
+): Promise<ProjectAgreementResponse> {
+  return request<ProjectAgreementResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/agreement`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    },
+  )
+}
+
+export function acceptProjectAgreement(
+  sessionId: string,
+  signatureName: string,
+): Promise<ProjectAgreementResponse> {
+  return request<ProjectAgreementResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/agreement/accept`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ signature_name: signatureName, declared_accepted: true }),
+    },
+  )
+}

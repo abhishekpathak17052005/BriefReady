@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+
+from app.security.rate_limit import enforce_ai_rate_limit
 from typing import Literal
 
 from app.security.resource_access import SessionIdentifier
@@ -74,12 +76,14 @@ def list_sessions(
 
 @router.post("", response_model=ClarificationSessionResponse, status_code=status.HTTP_201_CREATED)
 async def create_session(
-    request: CreateClarificationSessionRequest,
+    payload: CreateClarificationSessionRequest,
+    request: Request,
     actor: AuthUser = Depends(require_client_or_admin),
     _: None = Depends(require_csrf),
 ) -> ClarificationSessionResponse:
+    enforce_ai_rate_limit(request, actor.id)
     try:
-        return await create_clarification_session(request.project_description, actor)
+        return await create_clarification_session(payload.project_description, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI clarification service is unavailable") from exc
 
@@ -88,12 +92,14 @@ async def create_session(
 async def update_answer(
     session_id: SessionIdentifier,
     question_id: str,
-    request: SubmitClarificationAnswerRequest,
+    payload: SubmitClarificationAnswerRequest,
+    request: Request,
     actor: AuthUser = Depends(require_project_owner_or_admin),
     _: None = Depends(require_csrf),
 ) -> ClarificationSessionResponse:
+    enforce_ai_rate_limit(request, actor.id)
     try:
-        return await submit_clarification_answer(session_id, question_id, request, actor)
+        return await submit_clarification_answer(session_id, question_id, payload, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI clarification service is unavailable") from exc
     except SessionConflictError as exc:
@@ -111,12 +117,14 @@ async def retrieve_session(
 @router.post("/{session_id}/explain", response_model=PlainLanguageExplanation)
 async def explain_session_term_route(
     session_id: SessionIdentifier,
-    request: ExplainClarificationRequest,
+    payload: ExplainClarificationRequest,
+    request: Request,
     actor: AuthUser = Depends(require_project_read_access),
     _: None = Depends(require_csrf),
 ) -> PlainLanguageExplanation:
+    enforce_ai_rate_limit(request, actor.id)
     try:
-        return await explain_session_term(session_id, request, actor)
+        return await explain_session_term(session_id, payload, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI explanation service is unavailable") from exc
 
@@ -146,10 +154,12 @@ async def generate_session_brief_technology_suggestions(
 @router.post("/{session_id}/generate-brief", response_model=ClarificationBriefResponse)
 async def generate_session_brief(
     session_id: SessionIdentifier,
+    request: Request,
     allow_unresolved: bool = Query(default=False),
     actor: AuthUser = Depends(require_project_owner_or_admin),
     _: None = Depends(require_csrf),
 ) -> ClarificationBriefResponse:
+    enforce_ai_rate_limit(request, actor.id)
     try:
         return await generate_brief_from_clarification_session(
             session_id,

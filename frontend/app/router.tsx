@@ -1,6 +1,11 @@
+import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Home from './page'
+import HelpCenterPage from './help-center/page'
+import PrivacyAiPage from './privacy-ai/page'
+import ProjectAgreementPage from './project-agreement/page'
+import TermsOfUsePage from './terms-of-use/page'
 import DashboardLayout from './dashboard/layout'
 import Help from './dashboard/help/page'
 import NewBrief from './dashboard/new/page'
@@ -19,7 +24,7 @@ import { AccessDeniedPage, ClientProjectsPage, ProjectLookupPage, WorkspaceOverv
 import { FreelancerDiscoveryPage } from '@/components/app/freelancer-discovery'
 import { FreelancerAssignmentPage } from '@/components/app/freelancer-assignment-page'
 import { FreelancerAvailabilityPage, MyProfilePage, PublicProfileRoutePage } from '@/components/app/profile-pages'
-import { Link } from '@/components/navigation/link'
+import { Link, HASH_SCROLL_EVENT } from '@/components/navigation/link'
 import { roleCanAccessDashboardPath } from '@/lib/auth-navigation'
 
 function RoleGate({ allowed }: { allowed: AuthRole[] }) {
@@ -46,11 +51,58 @@ function FreelancerAssignmentRoute() {
   return <FreelancerAssignmentPage sessionId={sessionId} />
 }
 
+function RouteScrollManager() {
+  const { pathname, hash } = useLocation()
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    const scrollToHash = (targetHash: string) => {
+      const id = targetHash.replace(/^#/, '')
+      if (!id) return
+      let attempts = 0
+      const tryScroll = () => {
+        const element = document.getElementById(id)
+        if (element) {
+          element.scrollIntoView({
+            behavior: reducedMotion ? 'auto' : 'smooth',
+            block: 'start',
+          })
+          return
+        }
+        attempts += 1
+        if (attempts < 25) {
+          window.setTimeout(tryScroll, 40)
+        }
+      }
+      window.requestAnimationFrame(tryScroll)
+    }
+
+    if (hash) {
+      scrollToHash(hash)
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
+
+    const onSameHash = (event: Event) => {
+      const detail = (event as CustomEvent<{ hash?: string }>).detail
+      if (detail?.hash) scrollToHash(detail.hash)
+    }
+    window.addEventListener(HASH_SCROLL_EVENT, onSameHash)
+    return () => window.removeEventListener(HASH_SCROLL_EVENT, onSameHash)
+  }, [pathname, hash])
+
+  return null
+}
+
 export default function AppRouter() {
   const location = useLocation()
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
+    <>
+      <RouteScrollManager />
+      <AnimatePresence mode="wait" initial={false}>
       <Routes location={location} key={location.pathname.startsWith('/dashboard') ? '/dashboard' : location.pathname}>
         <Route
           path="/"
@@ -88,6 +140,58 @@ export default function AppRouter() {
               transition={{ duration: 0.22, ease: EASE_OUT }}
             >
               <SignUpPage />
+            </motion.div>
+          }
+        />
+        <Route
+          path="/help-center"
+          element={
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+            >
+              <HelpCenterPage />
+            </motion.div>
+          }
+        />
+        <Route
+          path="/privacy-ai"
+          element={
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+            >
+              <PrivacyAiPage />
+            </motion.div>
+          }
+        />
+        <Route
+          path="/terms-of-use"
+          element={
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+            >
+              <TermsOfUsePage />
+            </motion.div>
+          }
+        />
+        <Route
+          path="/project-agreement"
+          element={
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+            >
+              <ProjectAgreementPage />
             </motion.div>
           }
         />
@@ -135,5 +239,6 @@ export default function AppRouter() {
         </Route>
       </Routes>
     </AnimatePresence>
+    </>
   )
 }

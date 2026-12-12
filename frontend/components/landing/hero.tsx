@@ -8,11 +8,11 @@ import { Logo } from '@/components/brand/logo'
 import { AnimatedCounter, EASE_OUT, Tilt3DStage } from '@/components/motion/primitives'
 
 const NAV = [
-  { href: '#features', label: 'Features' },
-  { href: '#process', label: 'How it works' },
-  { href: '#results', label: 'Results' },
-  { href: '#pricing', label: 'Pricing' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '/#features', label: 'Features' },
+  { href: '/#process', label: 'How it works' },
+  { href: '/#results', label: 'Results' },
+  { href: '/#pricing', label: 'Pricing' },
+  { href: '/#faq', label: 'FAQ' },
 ]
 
 export function LandingNav() {
@@ -29,7 +29,7 @@ export function LandingNav() {
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-8 text-sm font-medium text-foreground/80 lg:flex">
           {NAV.map((n) => (
-            <a key={n.href} href={n.href} className="transition-colors hover:text-primary">{n.label}</a>
+            <Link key={n.href} href={n.href} className="transition-colors hover:text-primary">{n.label}</Link>
           ))}
         </nav>
         <div className="flex items-center gap-3">

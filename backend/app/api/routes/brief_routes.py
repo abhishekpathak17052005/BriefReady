@@ -2,7 +2,7 @@ import logging
 import traceback
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 
 from app.integrations.ai_integration import IntegrationUnavailable
@@ -10,6 +10,7 @@ from app.schemas.brief_schema import BriefGenerationRequest, BriefResponse
 from app.services.brief_service import BriefPersistenceError, create_brief
 from app.api.dependencies import require_client_or_admin, require_csrf
 from app.schemas.auth_schema import AuthUser
+from app.security.rate_limit import enforce_ai_rate_limit
 
 ERROR_LOG_PATH = Path(__file__).resolve().parents[3] / "logs" / "briefready-errors.log"
 
@@ -55,14 +56,16 @@ router = APIRouter(prefix="/briefs", tags=["briefs"])
 
 @router.post("/generate", response_model=BriefResponse, status_code=201)
 async def generate_project_brief(
-    request: BriefGenerationRequest,
+    payload: BriefGenerationRequest,
+    request: Request,
     actor: AuthUser = Depends(require_client_or_admin),
     _: None = Depends(require_csrf),
 ) -> BriefResponse:
+    enforce_ai_rate_limit(request, actor.id)
     try:
-        return await create_brief(request.project_description, actor)
+        return await create_brief(payload.project_description, actor)
     except IntegrationUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail="AI brief service is unavailable") from exc
     except ValidationError as exc:
         _configure_diagnostic_logger()
         logger.error(
@@ -72,7 +75,7 @@ async def generate_project_brief(
         )
         raise HTTPException(status_code=502, detail="AI module returned an invalid brief schema") from exc
     except BriefPersistenceError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail="Brief storage is unavailable") from exc
     except Exception as exc:
         _configure_diagnostic_logger()
         logger.exception("Brief generation failed")

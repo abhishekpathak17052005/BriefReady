@@ -78,6 +78,8 @@ class SlidingWindowLimiter:
 _REGISTER_IP_LIMITER = SlidingWindowLimiter(max_attempts=20, window_seconds=60)
 _LOGIN_IP_LIMITER = SlidingWindowLimiter(max_attempts=30, window_seconds=60)
 _LOGIN_FAILURE_LIMITER = SlidingWindowLimiter(max_attempts=5, window_seconds=300)
+_AI_USER_LIMITER = SlidingWindowLimiter(max_attempts=30, window_seconds=60)
+_MESSAGING_USER_LIMITER = SlidingWindowLimiter(max_attempts=60, window_seconds=60)
 
 
 def client_identifier(request: Request) -> str:
@@ -130,7 +132,31 @@ def clear_failed_login(request: Request, email: str) -> None:
     _LOGIN_FAILURE_LIMITER.clear_key(_login_failure_key(ip, email))
 
 
+def enforce_ai_rate_limit(request: Request, actor_id: str) -> None:
+    ip = client_identifier(request)
+    limited, retry_after = _AI_USER_LIMITER.record(f"ai:{actor_id}:{ip}")
+    if limited:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many AI generation requests. Please wait a moment and retry.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def enforce_messaging_rate_limit(request: Request, actor_id: str) -> None:
+    ip = client_identifier(request)
+    limited, retry_after = _MESSAGING_USER_LIMITER.record(f"msg:{actor_id}:{ip}")
+    if limited:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many messages or invitations sent. Please slow down.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def reset_rate_limiters() -> None:
     _REGISTER_IP_LIMITER.clear_all()
     _LOGIN_IP_LIMITER.clear_all()
     _LOGIN_FAILURE_LIMITER.clear_all()
+    _AI_USER_LIMITER.clear_all()
+    _MESSAGING_USER_LIMITER.clear_all()

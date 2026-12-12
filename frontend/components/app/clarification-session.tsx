@@ -31,6 +31,7 @@ import { safeFeasibilityErrorMessage } from '@/lib/feasibility'
 import { FeasibilityDashboard } from '@/components/app/feasibility-dashboard'
 import { FreelancerAssignmentPanel } from '@/components/app/freelancer-assignment-panel'
 import { PrdBriefEditor } from '@/components/app/prd-brief-editor'
+import { ProjectAgreementPanel } from '@/components/app/project-agreement-panel'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { ProjectPhaseTimeline } from '@/components/app/project-phase-timeline'
 import { useAuth } from '@/components/auth/auth-provider'
@@ -1020,6 +1021,12 @@ export function ClarificationSessionPage() {
         </div>
       )}
       </>}
+
+      <ProjectAgreementPanel
+        sessionId={session.session_id}
+        userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
+        defaultSignerName={user?.full_name}
+      />
     </div>
   )
 }

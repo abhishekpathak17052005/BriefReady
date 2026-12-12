@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.api.routes.admin_routes import router as admin_router
 from app.api.routes.brief_routes import router as brief_router
@@ -19,6 +19,7 @@ from app.api.routes.health_routes import router as health_router
 from app.api.routes.implementation_plan_routes import router as implementation_plan_router
 from app.api.routes.notification_routes import router as notification_router
 from app.api.routes.profile_routes import router as profile_router
+from app.api.routes.project_agreement_routes import router as project_agreement_router
 from app.api.routes.project_chat_routes import router as project_chat_router
 from app.core.config import get_settings
 from app.core.request_context import request_id_var
@@ -125,6 +126,17 @@ async def add_security_headers(request, call_next):
     token = request_id_var.set(request_id)
     started = perf_counter()
     logger.info("Request received", extra={"request_id": request_id, "stage": "request", "status": "started"})
+    content_length = request.headers.get("content-length")
+    if content_length and request.url.path.startswith(settings.api_v1_prefix):
+        try:
+            if int(content_length) > 1_048_576:
+                request_id_var.reset(token)
+                return JSONResponse(
+                    status_code=413,
+                    content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body exceeds 1 MB limit", "request_id": request_id}},
+                )
+        except ValueError:
+            pass
     response = await call_next(request)
     if response.status_code == 404 and request.method in {"GET", "HEAD"}:
         spa_response = _resolve_spa_response(request.url.path)
@@ -133,6 +145,9 @@ async def add_security_headers(request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if settings.app_env == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     response.headers["X-Request-ID"] = request_id
     if request.url.path.startswith(f"{settings.api_v1_prefix}/auth"):
         response.headers.setdefault("Cache-Control", "no-store")
@@ -157,4 +172,5 @@ app.include_router(health_router, prefix=settings.api_v1_prefix)
 app.include_router(implementation_plan_router, prefix=settings.api_v1_prefix)
 app.include_router(notification_router, prefix=settings.api_v1_prefix)
 app.include_router(profile_router, prefix=settings.api_v1_prefix)
+app.include_router(project_agreement_router, prefix=settings.api_v1_prefix)
 app.include_router(project_chat_router, prefix=settings.api_v1_prefix)
