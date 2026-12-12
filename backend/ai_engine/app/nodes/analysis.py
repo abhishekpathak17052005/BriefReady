@@ -11,12 +11,13 @@ from ai_engine.app.schemas import (
     ExtractionResult,
     ProjectPlan,
     PlainLanguageExplanationDraft,
+    TechnologySuggestionResult,
 )
 from ai_engine.app.workflows.state import BriefState
 
 
 CLARIFICATION_PROMPT_VERSION = "2.1.0"
-PRD_PROMPT_VERSION = "2.1.0"
+PRD_PROMPT_VERSION = "2.2.0"
 _TECHNICAL_CHOICE_PATTERN = re.compile(
     r"\b(database|postgres(?:ql)?|mysql|mongodb|mongo|rest(?:ful)?|graphql|"
     r"jwt|oauth|openid|api protocol|cloud provider|hosting architecture|"
@@ -414,19 +415,73 @@ Requirements and truthfulness:
   Return an empty list when none can be supported.
 - Deliverables must map directly to confirmed requirements. Do not promote suggestions
   or unresolved decisions to deliverables.
-- Do not add technical suggestions; unsupported technology choices are not approved.
-- Only populate problem_statement, objectives, target_users, user_roles_and_permissions,
-  features_and_modules, non_functional_requirements, technical_requirements, and
-  dependencies from confirmed requirements or confirmed client answers. Return "" or [] for
-  any section not explicitly supported. Place any contextual assumption strictly in
-  assumptions and never present assumptions as confirmed requirements or deliverables.
+- Keep confirmed technical requirements strict: only repeat technology choices explicitly
+  requested or confirmed by the client in technical_requirements.
+- Do not add technical suggestions to technical_requirements; unsupported technology
+  choices are not approved there.
+- You may add optional implementation candidates only in technical_suggestions. They are
+  freelancer guidance, not requirements, decisions, or approved scope. Explain the
+  technology and its specific fit in one concise bullet, and phrase it as a candidate to
+  evaluate with the client. Return [] when no specific technology is clearly useful.
+- Base candidates only on confirmed requirements and saved client answers. Ignore unclear,
+  missing, skipped, or unresolved items when selecting technologies.
+- Recommend LangChain or LangGraph only when the confirmed project needs substantial
+  LLM orchestration, tool use, or stateful multi-step AI workflows. Do not suggest them
+  for ordinary websites or CRUD applications. Do not list popular tools without a
+  project-specific reason. Suggest no more than six options.
+
+STAKEHOLDER-FACING SECTIONS (Enhanced for Documentation):
+For problem_statement, objectives, target_users, user_roles_and_permissions,
+features_and_modules, and non_functional_requirements sections:
+- Generate reasonable, contextual content based on the ENTIRE project context including
+  the original request, confirmed requirements, and answered questions
+- These sections are for stakeholder documentation and planning purposes
+- Use professional judgment to infer logical user types, typical security requirements,
+  and standard non-functional needs (performance, scalability, reliability) based on the
+  project type
+- For target_users: infer typical user personas from the project domain (e.g., "End customers",
+  "Administrative staff", "System administrators" for a booking system)
+- For non_functional_requirements: include reasonable expectations like "System should respond
+  within 2-3 seconds for typical operations", "Support 100+ concurrent users", "99.5% uptime
+  during business hours", "Mobile-responsive design"
+- For user_roles_and_permissions: THIS FIELD MUST CONTAIN DETAILED USER WORKFLOWS, NOT JUST ROLE NAMES
+  * Generate step-by-step workflow descriptions showing how users interact with the system
+  * Each workflow should describe a complete user journey from start to finish
+  * Include specific actions and system responses in sequence
+  * Example format: "Guest User Registration Workflow: 1) User visits landing page and clicks 'Sign Up'
+    2) System displays registration form with email, password, and profile fields 3) User fills form
+    and submits 4) System validates data and sends verification email 5) User clicks verification link
+    6) System activates account and redirects to dashboard"
+  * Example format: "Payment Processing Workflow: 1) User selects service/product and clicks 'Checkout'
+    2) System displays payment form with secure payment gateway 3) User enters payment details
+    (card/UPI/wallet) 4) System processes payment securely through payment provider 5) Payment provider
+    returns success/failure status 6) System updates order status and sends confirmation email 7) User
+    receives receipt and confirmation"
+  * Example format: "Maintenance Subscription Workflow: 1) Admin user navigates to subscription settings
+    2) System displays available maintenance plans with pricing 3) User selects plan and billing frequency
+    4) System processes recurring payment setup 5) System activates maintenance subscription 6) System
+    sends monthly/quarterly invoices automatically 7) User receives maintenance reports and updates"
+  * Always include workflows for: registration, login, main feature usage, payment/checkout, admin operations
+  * Infer logical workflows from the project domain and confirmed features
+  * Each entry should be a complete narrative workflow, not just a role name like "Resident" or "Admin"
+- For features_and_modules: organize confirmed functionality into logical feature groups
+- Mark as [] ONLY if absolutely no context exists to infer reasonable content
+
+Technical sections (technical_requirements and dependencies):
+- Keep strict: only populate from confirmed requirements or confirmed client answers
+- Return "" or [] for any section not explicitly supported
+- Place any contextual assumption strictly in assumptions
+
+technical_suggestions is a separate advisory list. It may propose optional technologies
+for the freelancer to evaluate, but must never be copied into technical_requirements,
+dependencies, confirmed scope, or client decisions.
+
+General guidance:
 - Keep the title, overview, scope, deliverables, and acceptance criteria consistent.
 - Avoid repeating the original request across multiple sections. Each fact should appear
   once in its most useful section; do not restate the same requirement as an objective,
   feature, and deliverable unless each adds distinct implementation value.
-- Prefer concise bullets over explanatory paragraphs. Target-users, technical, dependency,
-  assumption, and non-functional sections must stay empty when unsupported by confirmed
-  facts. Do not add standard web features merely because they are common.
+- Prefer concise bullets over explanatory paragraphs.
 - The overview or scope must clearly say this is a draft awaiting client review.
 - Use clear language for a non-technical client.
 
@@ -442,6 +497,7 @@ Session context (JSON): {context}""".format(
         "features_and_modules",
         "non_functional_requirements",
         "technical_requirements",
+        "technical_suggestions",
         "dependencies",
         "assumptions",
         "deliverables",
@@ -450,6 +506,30 @@ Session context (JSON): {context}""".format(
     ):
         plan[field] = _deduplicate_generated_texts(plan.get(field, []))
     return plan
+
+
+async def generate_clarification_technology_suggestions(context: dict) -> dict:
+    """Suggest optional implementation tools from a minimal, validated project context."""
+    prompt = """Suggest up to six optional technologies, frameworks, or services that a freelancer
+could evaluate for implementing this project. Return only the structured suggestions field.
+
+Rules:
+- Use only the supplied confirmed requirements and brief context to decide relevance.
+- Each suggestion must name the technology and explain its project-specific use in one
+  concise sentence. Phrase it as an option to evaluate, not a directive.
+- Do not invent requirements, decisions, integrations, providers, or client preferences.
+- These are advisory freelancer options only. They are not required, selected, or approved
+  scope and must not replace client confirmation.
+- Return an empty list if no particular technology is clearly useful.
+- Mention LangChain or LangGraph only for a real LLM-orchestration, tool-using, or
+  stateful multi-step AI need. Do not recommend either for a standard website or CRUD app.
+- Avoid generic suggestions such as "use a modern framework" and avoid popularity-based lists.
+
+Validated project context (JSON): {context}""".format(
+        context=json.dumps(context, ensure_ascii=False)
+    )
+    result = await structured_model(TechnologySuggestionResult).ainvoke(prompt)
+    return {"suggestions": _deduplicate_generated_texts(result.suggestions)[:6]}
 
 
 async def explain_clarification_term(context: dict) -> dict:

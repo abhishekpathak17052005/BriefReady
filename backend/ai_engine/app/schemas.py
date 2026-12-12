@@ -84,11 +84,19 @@ class ClarificationProjectPlan(BaseModel):
     features_and_modules: list[str] = Field(default_factory=list, max_length=30)
     non_functional_requirements: list[str] = Field(default_factory=list, max_length=20)
     technical_requirements: list[str] = Field(default_factory=list, max_length=20)
+    technical_suggestions: list[str] = Field(default_factory=list, max_length=6)
     dependencies: list[str] = Field(default_factory=list, max_length=20)
     assumptions: list[str] = Field(default_factory=list, max_length=20)
     deliverables: list[str] = Field(default_factory=list, max_length=30)
     acceptance_criteria: list[str] = Field(default_factory=list, max_length=40)
     out_of_scope: list[str] = Field(default_factory=list, max_length=30)
+
+
+class TechnologySuggestionResult(BaseModel):
+    """Optional implementation technology candidates, kept outside confirmed requirements."""
+
+    model_config = ConfigDict(extra="forbid")
+    suggestions: list[str] = Field(default_factory=list, max_length=6)
 
 
 class PlainLanguageExplanationDraft(BaseModel):

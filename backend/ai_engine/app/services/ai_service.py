@@ -3,10 +3,17 @@ import logging
 from ai_engine.app.nodes.analysis import (
     generate_clarification_followups as _generate_followups,
     generate_clarification_project_plan as _generate_clarification_plan,
+    generate_clarification_technology_suggestions as _generate_technology_suggestions,
     explain_clarification_term as _explain_clarification_term,
 )
 from ai_engine.app.nodes.feasibility import (
     assess_project_feasibility as _assess_project_feasibility,
+)
+from ai_engine.app.nodes.implementation_plan import (
+    generate_implementation_plan as _generate_implementation_plan,
+)
+from ai_engine.app.nodes.project_cost_proposal import (
+    generate_project_cost_proposal as _generate_project_cost_proposal,
 )
 from ai_engine.app.workflows.brief_workflow import (
     build_brief_workflow,
@@ -78,6 +85,15 @@ async def generate_clarification_project_brief(context: dict) -> dict:
         raise
 
 
+async def generate_clarification_technology_suggestions(context: dict) -> dict:
+    """Return advisory implementation technology options without changing project scope."""
+    try:
+        return await _generate_technology_suggestions(context)
+    except Exception:
+        logger.exception("Clarification technology suggestion generation failed")
+        raise
+
+
 async def explain_clarification_term(context: dict) -> dict:
     """Explain a selected term in the context of a saved clarification session."""
     try:
@@ -93,4 +109,22 @@ async def assess_project_feasibility(context: dict) -> dict:
         return await _assess_project_feasibility(context)
     except Exception:
         logger.exception("Project feasibility assessment failed")
+        raise
+
+
+async def generate_implementation_plan(context: dict) -> dict:
+    """Generate a structured project implementation plan for review."""
+    try:
+        return await _generate_implementation_plan(context)
+    except Exception:
+        logger.exception("Implementation plan generation failed")
+        raise
+
+
+async def generate_project_cost_proposal(context: dict) -> dict:
+    """Create a freelancer-reviewed proposal from manually supplied work-area prices."""
+    try:
+        return await _generate_project_cost_proposal(context)
+    except Exception:
+        logger.exception("Project cost proposal generation failed")
         raise

@@ -8,10 +8,11 @@ from pydantic import ValidationError
 
 from app.database.mongodb import briefs_collection, clarification_sessions_collection
 from ai_engine.app.nodes.analysis import PRD_PROMPT_VERSION
-from ai_engine.app.schemas import ClarificationProjectPlan
+from ai_engine.app.schemas import ClarificationProjectPlan, TechnologySuggestionResult
 from app.integrations.ai_integration import (
     IntegrationUnavailable,
     generate_clarification_project_brief,
+    generate_clarification_technology_suggestions,
 )
 from app.integrations.evidence_integration import validate_requirements
 from app.schemas.brief_schema import GeneratedBrief, Requirement
@@ -381,7 +382,7 @@ async def generate_brief_from_clarification_session(
             "missing_information": [
                 item.model_dump() for item in unresolved if item.status == "missing"
             ],
-            "technical_suggestions": [],
+            "technical_suggestions": list(raw_plan.get("technical_suggestions", []) or []),
             "draft_status": "draft_awaiting_client_review",
             "created_at": now,
             "updated_at": now,
@@ -442,6 +443,118 @@ async def generate_brief_from_clarification_session(
         link=f"/dashboard/clarification-sessions/{session.session_id}",
     )
     return result
+
+
+async def generate_brief_technology_suggestions(
+    session_id: SessionIdentifier,
+    actor: AuthUser,
+) -> ClarificationBriefResponse:
+    """Generate and persist advisory technology candidates without changing approved scope."""
+    sessions = clarification_sessions_collection()
+    briefs = briefs_collection()
+    if sessions is None or briefs is None:
+        raise DatabaseError("Clarification sessions and briefs require an active MongoDB connection")
+
+    try:
+        raw_session = find_project_session_document(sessions, session_id, actor, "owner")
+    except Exception as exc:
+        raise DatabaseError("Clarification session could not be retrieved") from exc
+    if raw_session is None:
+        raise NotFoundError("Clarification session was not found")
+
+    try:
+        session = session_response_from_document(raw_session)
+    except Exception as exc:
+        raise InvalidInputError("Clarification session data is invalid") from exc
+
+    brief_id = session.generated_brief_id
+    if not brief_id:
+        raise NotFoundError("No generated brief is linked to this clarification session")
+    try:
+        existing = briefs.find_one({"brief_id": brief_id, "clarification_session_id": str(session_id)})
+    except Exception as exc:
+        raise DatabaseError("Generated brief could not be retrieved") from exc
+    if existing is None:
+        raise NotFoundError("Generated brief was not found")
+
+    context = {
+        "confirmed_requirements": [
+            {"requirement": item.requirement, "source_quote": item.source_quote}
+            for item in session.requirements
+            if item.active and item.status == "confirmed"
+        ],
+        "confirmed_client_answers": [
+            {"question": item.question, "answer": item.answer}
+            for item in session.questions
+            if item.active and not item.skipped and item.answer and item.answer.strip()
+        ],
+        "confirmed_technical_requirements": list(existing.get("technical_requirements") or []),
+    }
+    try:
+        raw_result = await generate_clarification_technology_suggestions(context)
+        if hasattr(raw_result, "model_dump"):
+            raw_result = raw_result.model_dump()
+        suggestions = TechnologySuggestionResult.model_validate(raw_result).suggestions
+    except IntegrationUnavailable:
+        raise
+    except Exception as exc:
+        raise AIProcessingError("Technology suggestions could not be generated") from exc
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for suggestion in suggestions:
+        value = " ".join(suggestion.split())
+        key = value.casefold()
+        if value and key not in seen:
+            seen.add(key)
+            normalized.append(value)
+        if len(normalized) == 6:
+            break
+
+    updated = _without_mongo_id(existing)
+    if updated.get("technical_suggestions", []) == normalized:
+        return ClarificationBriefResponse.model_validate(updated)
+
+    now = datetime.now(timezone.utc)
+    history = list(updated.get("change_history") or [])
+    history.append(
+        BriefChangeEntry(
+            revision=len(history) + 1,
+            actor_id=actor.id,
+            actor_name=actor.full_name,
+            actor_role=actor.role,
+            action="updated",
+            sections_changed=["technical_suggestions"],
+            summary="Generated optional implementation technology suggestions; confirmed scope unchanged",
+            changed_at=now,
+        ).model_dump()
+    )
+    current_revision = int(updated.get("revision", 0))
+    updated["technical_suggestions"] = normalized
+    updated["change_history"] = history
+    updated["revision"] = current_revision + 1
+    updated["updated_at"] = now
+    try:
+        result = ClarificationBriefResponse.model_validate(updated)
+        stored = result.model_dump()
+        stored["_id"] = existing["_id"]
+        saved = briefs.replace_one(
+            {
+                "_id": existing["_id"],
+                "brief_id": brief_id,
+                "clarification_session_id": str(session_id),
+                "revision": current_revision,
+            },
+            stored,
+            upsert=False,
+        )
+        if saved.matched_count != 1:
+            raise SessionConflictError("Brief changed while technology suggestions were being generated")
+        return result
+    except (SessionConflictError, NotFoundError, DatabaseError):
+        raise
+    except Exception as exc:
+        raise DatabaseError("Technology suggestions could not be saved") from exc
 
 
 async def update_generated_clarification_brief(
