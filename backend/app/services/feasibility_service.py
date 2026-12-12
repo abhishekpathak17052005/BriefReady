@@ -46,6 +46,7 @@ from app.services.clarification_session_service import (
 )
 from app.services.knowledge_retrieval_service import retrieve_knowledge
 from app.services.project_intelligence_service import (
+    COST_ESTIMATE_LOGIC_VERSION,
     build_cost_estimate,
     build_timeline_plan,
     map_intelligence_status,
@@ -62,7 +63,7 @@ class FeasibilityForbiddenError(Exception):
     """Raised when the authenticated actor lacks permission for a feasibility action."""
 
 STALE_REPORT_REASON = (
-    "Clarification session answers or brief scope changed since this feasibility report was generated."
+    "Project scope, feasibility inputs, or estimation rules changed since this report was generated."
 )
 
 
@@ -139,6 +140,9 @@ def _load_linked_brief(brief_id: str | None, session_id: str) -> dict[str, Any] 
         "acceptance_criteria": brief_body.get("acceptance_criteria", []),
         "deliverables": clean.get("deliverables", []),
         "out_of_scope": clean.get("out_of_scope", []),
+        # Used only to migrate legacy report freshness checks. Keep it out of
+        # validation context and the deterministic content hash.
+        "_source_updated_at": clean.get("updated_at"),
     }
 
 
@@ -242,7 +246,7 @@ def _build_contexts(
     # Keep draft text available in Agent 1's contract, but don't let it become
     # feasibility evidence or project scope before client approval.
     approved_brief = (
-        linked_brief
+        {key: value for key, value in linked_brief.items() if key != "_source_updated_at"}
         if linked_brief is not None and linked_brief.get("draft_status") == "approved"
         else None
     )
@@ -253,6 +257,7 @@ def _build_contexts(
     ai_context["constraint_facts"] = constraints.model_dump()
 
     hash_payload = {
+        "cost_estimate_logic_version": COST_ESTIMATE_LOGIC_VERSION,
         "original_request": session.original_request,
         "requirements": active_requirements,
         "questions": active_questions,
@@ -261,8 +266,9 @@ def _build_contexts(
         "stated_deadline": (
             stated_deadline.strip() if isinstance(stated_deadline, str) and stated_deadline.strip() else None
         ),
-        "knowledge_retrieval_status": knowledge_retrieval_status,
-        "reference_fingerprint": reference_fingerprint,
+        # Qdrant retrieval is optional advisory context. Its availability and
+        # retrieved chunks can change independently of project scope, so they
+        # must not make an otherwise current feasibility report stale.
     }
     serialized = json.dumps(hash_payload, sort_keys=True, ensure_ascii=False, default=str)
     context_hash = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
@@ -300,14 +306,42 @@ def _staleness_status(
     report: dict[str, Any],
     session: ClarificationSessionResponse,
     current_hash: str,
+    linked_brief: dict[str, Any] | None = None,
 ) -> tuple[bool, str | None]:
     if (
         report.get("session_revision") != session.revision
-        or report.get("context_hash") != current_hash
         or report.get("generated_brief_id") != session.generated_brief_id
     ):
         return True, STALE_REPORT_REASON
-    return False, None
+
+    if report.get("context_hash") == current_hash:
+        return False, None
+
+    # Reports created before context_hash_version was introduced used a hash
+    # that included optional, changing Qdrant retrieval data. Preserve them
+    # when the project revision and linked brief have not changed since the
+    # report was saved. Brief edits update updated_at, so scope edits remain
+    # stale even though the brief keeps the same ID.
+    if "context_hash_version" not in report:
+        report_created_at = report.get("created_at") or report.get("updated_at")
+        if isinstance(report_created_at, datetime) and report_created_at.tzinfo is None:
+            report_created_at = report_created_at.replace(tzinfo=timezone.utc)
+        brief_updated_at = linked_brief.get("_source_updated_at") if linked_brief else None
+        if isinstance(brief_updated_at, datetime) and brief_updated_at.tzinfo is None:
+            brief_updated_at = brief_updated_at.replace(tzinfo=timezone.utc)
+        if (
+            isinstance(report_created_at, datetime)
+            and (
+                (linked_brief is None and session.generated_brief_id is None)
+                or (
+                    isinstance(brief_updated_at, datetime)
+                    and brief_updated_at <= report_created_at
+                )
+            )
+        ):
+            return False, None
+
+    return True, STALE_REPORT_REASON
 
 
 async def _resolve_requirements_contract(
@@ -429,12 +463,16 @@ async def assess_clarification_session_feasibility(
     existing_reports = _list_session_reports(reports, session.session_id)
     latest = existing_reports[0] if existing_reports else None
 
+    latest_is_current = (
+        latest is not None
+        and not _staleness_status(latest, session, context_hash, linked_brief)[0]
+    )
     if (
         latest is not None
         and not req.force_refresh
-        and latest.get("session_revision") == session.revision
-        and latest.get("context_hash") == context_hash
-        and latest.get("generated_brief_id") == session.generated_brief_id
+        and latest_is_current
+        and latest.get("stated_budget_override") == budget_override
+        and latest.get("stated_deadline_override") == deadline_override
         and _report_pricing_matches_request(latest, req)
     ):
         try:
@@ -507,6 +545,7 @@ async def assess_clarification_session_feasibility(
             "stated_budget_override": budget_override,
             "stated_deadline_override": deadline_override,
             "context_hash": context_hash,
+            "context_hash_version": 2,
             "is_stale": False,
             "stale_reason": None,
             "created_at": now,
@@ -579,18 +618,15 @@ async def get_clarification_session_feasibility(
 
     latest = existing_reports[0]
     linked_brief = _load_linked_brief(session.generated_brief_id, session.session_id)
-    retrieval_status, _, reference_fingerprint = _retrieve_reference_knowledge(
-        _feasibility_retrieval_query(session)
-    )
     _, _, current_hash = _build_contexts(
         session,
         linked_brief,
         stated_budget=latest.get("stated_budget_override"),
         stated_deadline=latest.get("stated_deadline_override"),
-        knowledge_retrieval_status=retrieval_status,
-        reference_fingerprint=reference_fingerprint,
+        knowledge_retrieval_status="not_retrieved_for_freshness",
+        reference_fingerprint=[],
     )
-    is_stale, stale_reason = _staleness_status(latest, session, current_hash)
+    is_stale, stale_reason = _staleness_status(latest, session, current_hash, linked_brief)
 
     try:
         return _hydrated_report_model(latest, is_stale=is_stale, stale_reason=stale_reason)
@@ -614,9 +650,6 @@ async def list_clarification_session_feasibility_history(
         return []
 
     linked_brief = _load_linked_brief(session.generated_brief_id, session.session_id)
-    retrieval_status, _, reference_fingerprint = _retrieve_reference_knowledge(
-        _feasibility_retrieval_query(session)
-    )
     results: list[FeasibilityReportResponse] = []
     for item in existing_reports:
         _, _, current_hash = _build_contexts(
@@ -624,10 +657,10 @@ async def list_clarification_session_feasibility_history(
             linked_brief,
             stated_budget=item.get("stated_budget_override"),
             stated_deadline=item.get("stated_deadline_override"),
-            knowledge_retrieval_status=retrieval_status,
-            reference_fingerprint=reference_fingerprint,
+            knowledge_retrieval_status="not_retrieved_for_freshness",
+            reference_fingerprint=[],
         )
-        is_stale, stale_reason = _staleness_status(item, session, current_hash)
+        is_stale, stale_reason = _staleness_status(item, session, current_hash, linked_brief)
         try:
             results.append(
                 _hydrated_report_model(item, is_stale=is_stale, stale_reason=stale_reason)
@@ -668,18 +701,15 @@ def _resolve_target_report_with_staleness(
         target_doc = matched
 
     linked_brief = _load_linked_brief(session.generated_brief_id, session.session_id)
-    retrieval_status, _, reference_fingerprint = _retrieve_reference_knowledge(
-        _feasibility_retrieval_query(session)
-    )
     _, _, current_hash = _build_contexts(
         session,
         linked_brief,
         stated_budget=target_doc.get("stated_budget_override"),
         stated_deadline=target_doc.get("stated_deadline_override"),
-        knowledge_retrieval_status=retrieval_status,
-        reference_fingerprint=reference_fingerprint,
+        knowledge_retrieval_status="not_retrieved_for_freshness",
+        reference_fingerprint=[],
     )
-    report_is_stale, stale_reason = _staleness_status(target_doc, session, current_hash)
+    report_is_stale, stale_reason = _staleness_status(target_doc, session, current_hash, linked_brief)
     return target_doc, report_is_stale, stale_reason
 
 

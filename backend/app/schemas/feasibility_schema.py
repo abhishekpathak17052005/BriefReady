@@ -424,6 +424,7 @@ class FeasibilityReportResponse(FeasibilityAssessment):
     stated_budget_override: str | None = None
     stated_deadline_override: str | None = None
     context_hash: str
+    context_hash_version: int = Field(default=2, ge=1)
     is_stale: bool = False
     stale_reason: str | None = None
     created_at: datetime

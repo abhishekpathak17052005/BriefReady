@@ -30,6 +30,10 @@ COMPLEXITY_MULTIPLIERS: dict[str, float] = {
     "insufficient_information": 1.15,
 }
 
+# Bump when deterministic scope classification changes so persisted reports
+# become stale and must be regenerated before freelancers price them.
+COST_ESTIMATE_LOGIC_VERSION = "confirmed-storage-signals-v2"
+
 
 def suppress_unverified_legacy_prices(report: dict) -> dict:
     """Hide monetary values from historical reports that used implicit default rates."""
@@ -312,13 +316,17 @@ def _supported_scope_signals(
     backend = has_scope and _contains_any(
         corpus,
         r"\b(form|submit|booking|appointment|order|checkout|payment|login|account|"
-        r"cms|content management|admin|upload|save|store|notification|webhook|api|"
+        r"cms|content management|admin|upload|sav(?:e|es|ed|ing)|stor(?:e|es|ed|ing|age)|"
+        r"persist(?:s|ed|ing|ence)?|file storage|document storage|file management|personal files|"
+        r"notification|webhook|api|"
         r"workflow|inventory|track|integration|crm)\b",
     )
     database = has_scope and _contains_any(
         corpus,
-        r"\b(database|cms|content management|save|store|persist|inventory|account|"
-        r"booking|appointment|order history|user-generated|customer records)\b",
+        r"\b(database|cms|content management|sav(?:e|es|ed|ing)|stor(?:e|es|ed|ing|age)|"
+        r"persist(?:s|ed|ing|ence)?|file storage|document storage|file management|"
+        r"personal files|inventory|account|booking|appointment|order history|"
+        r"user-generated|customer records)\b",
     )
     security = has_scope and _contains_any(
         corpus,
