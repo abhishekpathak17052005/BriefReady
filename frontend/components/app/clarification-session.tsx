@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, ListChecks, Loader2, MessageCircle, Quote } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, ListChecks, Loader2, MessageCircle, Quote, Sparkles } from 'lucide-react'
 import { RequirementExplanationPopover } from '@/components/ui/ai-explanation-popover'
 import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
 import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
@@ -12,14 +12,18 @@ import {
   generateClarificationBrief,
   getClarificationBrief,
   getClarificationSession,
+  getDiscoverySummary,
   getSessionClientProfile,
   getSessionFeasibility,
   rememberClarificationSession,
+  requestDecisionRecommendation,
   submitClarificationAnswer,
   type ClarificationGeneratedBrief,
   type ClarificationQuestion,
   type ClarificationSession,
   type ClientProfile,
+  type DiscoveryRecommendationResponse,
+  type DiscoverySummaryResponse,
   type FeasibilityReport,
   type PlainLanguageExplanation,
   type RequirementStatus,
@@ -31,7 +35,6 @@ import { safeFeasibilityErrorMessage } from '@/lib/feasibility'
 import { FeasibilityDashboard } from '@/components/app/feasibility-dashboard'
 import { FreelancerAssignmentPanel } from '@/components/app/freelancer-assignment-panel'
 import { PrdBriefEditor } from '@/components/app/prd-brief-editor'
-import { ProjectAgreementPanel } from '@/components/app/project-agreement-panel'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { ProjectPhaseTimeline } from '@/components/app/project-phase-timeline'
 import { useAuth } from '@/components/auth/auth-provider'
@@ -229,6 +232,14 @@ export function ClarificationSessionPage() {
   const [selectedOption, setSelectedOption] = useState('')
   const [selectedOptions, setSelectedOptions] = useState<string[]>([])
   const [customAnswer, setCustomAnswer] = useState('')
+  const [structuredValues, setStructuredValues] = useState<Record<string, string>>({})
+  const [additionalContext, setAdditionalContext] = useState('')
+  const [showAdditionalContext, setShowAdditionalContext] = useState(false)
+  const [recommending, setRecommending] = useState(false)
+  const [activeRecommendation, setActiveRecommendation] = useState<DiscoveryRecommendationResponse | null>(null)
+  const [recommendationAccepted, setRecommendationAccepted] = useState(false)
+  const [discoverySummary, setDiscoverySummary] = useState<DiscoverySummaryResponse | null>(null)
+  const [summaryLoading, setSummaryLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [answerMutationStatus, setAnswerMutationStatus] = useState<MutationStatus>('idle')
@@ -374,10 +385,53 @@ export function ClarificationSessionPage() {
       setSelectedOption('')
       setSelectedOptions([])
       setCustomAnswer('')
+      setStructuredValues({})
+      setAdditionalContext('')
+      setShowAdditionalContext(false)
+      setActiveRecommendation(null)
+      setRecommendationAccepted(false)
       return
     }
+    setAdditionalContext(question.additional_context ?? '')
+    setShowAdditionalContext(Boolean(question.additional_context))
+    setRecommendationAccepted(question.recommendation_status === 'accepted')
+    setActiveRecommendation(
+      question.ai_recommendation
+        ? {
+            question_id: question.id,
+            ...question.ai_recommendation,
+          }
+        : null,
+    )
     const answer = question.answer ?? ''
-    if (question.allow_multiple) {
+    const inputType = question.input_type ?? (question.allow_multiple ? 'multiple_choice' : 'single_choice')
+    if (inputType === 'structured_group' && question.structured_fields?.length) {
+      const nextMap: Record<string, string> = {}
+      if (answer) {
+        try {
+          const parsed = JSON.parse(answer)
+          if (parsed && typeof parsed === 'object') {
+            for (const f of question.structured_fields) {
+              nextMap[f.key] = String((parsed as Record<string, unknown>)[f.key] ?? '')
+            }
+          }
+        } catch {
+          // Fallback: leave empty or parse key: val lines
+        }
+      }
+      setStructuredValues(nextMap)
+      setSelectedOption('')
+      setSelectedOptions([])
+      setCustomAnswer(answer)
+      return
+    }
+    if (inputType === 'short_text' || inputType === 'long_text' || inputType === 'number' || inputType === 'date_time') {
+      setSelectedOption('')
+      setSelectedOptions([])
+      setCustomAnswer(answer)
+      return
+    }
+    if (question.allow_multiple || inputType === 'multiple_choice') {
       const preset = Array.isArray(question.selected_options) && question.selected_options.length
         ? question.selected_options
         : answer
@@ -392,9 +446,28 @@ export function ClarificationSessionPage() {
     }
     setSelectedOptions([])
     const option = question.suggested_options.find((item) => item !== 'Other' && item === answer)
-    setSelectedOption(option ?? 'Other')
+    setSelectedOption(option ?? (answer ? 'Other' : ''))
     setCustomAnswer(option ? '' : answer)
   }, [question?.id, question?.answer])
+
+  useEffect(() => {
+    if (!session?.session_id || !clientQuizOnly || !quizFinished) return
+    let active = true
+    setSummaryLoading(true)
+    getDiscoverySummary(session.session_id)
+      .then((res) => {
+        if (active) setDiscoverySummary(res)
+      })
+      .catch(() => {
+        if (active) setDiscoverySummary(null)
+      })
+      .finally(() => {
+        if (active) setSummaryLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [session?.session_id, session?.revision, clientQuizOnly, quizFinished])
 
   function toggleMultiOption(optionValue: string) {
     if (optionValue === 'Other') {
@@ -408,12 +481,66 @@ export function ClarificationSessionPage() {
     )
   }
 
+  async function handleRequestRecommendation() {
+    if (!session || !question || recommending) return
+    setRecommending(true)
+    setError('')
+    try {
+      const rec = await requestDecisionRecommendation(session.session_id, question.id)
+      setActiveRecommendation(rec)
+      setRecommendationAccepted(false)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to generate recommendation right now.')
+    } finally {
+      setRecommending(false)
+    }
+  }
+
+  function applyRecommendedAnswer(acceptDirectly: boolean) {
+    if (!activeRecommendation || !question) return
+    const suggested = activeRecommendation.suggested_answer.trim()
+    const inputType = question.input_type ?? (question.allow_multiple ? 'multiple_choice' : 'single_choice')
+    if (inputType === 'short_text' || inputType === 'long_text' || inputType === 'number' || inputType === 'date_time') {
+      setCustomAnswer(suggested)
+    } else if (question.allow_multiple || inputType === 'multiple_choice') {
+      const matched = question.suggested_options.find((opt) => opt.toLowerCase() === suggested.toLowerCase())
+      if (matched && matched !== 'Other') {
+        setSelectedOptions((prev) => (prev.includes(matched) ? prev : [...prev, matched]))
+      } else {
+        setSelectedOption('Other')
+        setCustomAnswer(suggested)
+      }
+    } else {
+      const matched = question.suggested_options.find((opt) => opt.toLowerCase() === suggested.toLowerCase())
+      if (matched && matched !== 'Other') {
+        setSelectedOption(matched)
+        setCustomAnswer('')
+      } else {
+        setSelectedOption('Other')
+        setCustomAnswer(suggested)
+      }
+    }
+    setRecommendationAccepted(acceptDirectly)
+  }
+
   async function saveAnswer(skipped = false) {
     if (!session || !question || saving) return
     let answer: string | null = null
     let chosenOptions: string[] | undefined
+    const inputType = question.input_type ?? (question.allow_multiple ? 'multiple_choice' : 'single_choice')
     if (!skipped) {
-      if (question.allow_multiple) {
+      if (inputType === 'structured_group' && question.structured_fields?.length) {
+        const filled = question.structured_fields.reduce<Record<string, string>>((acc, field) => {
+          const val = (structuredValues[field.key] ?? '').trim()
+          if (val) acc[field.key] = val
+          return acc
+        }, {})
+        if (Object.keys(filled).length > 0) {
+          answer = JSON.stringify(filled)
+        }
+      } else if (inputType === 'short_text' || inputType === 'long_text' || inputType === 'number' || inputType === 'date_time') {
+        answer = customAnswer.trim()
+      } else if (question.allow_multiple || inputType === 'multiple_choice') {
         const parts = [...selectedOptions]
         if (selectedOption === 'Other' && customAnswer.trim()) {
           parts.push(customAnswer.trim())
@@ -457,6 +584,10 @@ export function ClarificationSessionPage() {
           answer,
           skipped,
           chosenOptions,
+          {
+            recommendationAccepted,
+            additionalContext: additionalContext.trim() || null,
+          },
         ),
       reconcile: (updated) => {
         setSession(updated)
@@ -583,11 +714,25 @@ export function ClarificationSessionPage() {
   if (!session) return null
 
   const saved = !!question && (question.answer !== null || question.skipped)
-  const visibleAnswer = question?.allow_multiple
-    ? [...selectedOptions, ...(selectedOption === 'Other' && customAnswer.trim() ? [customAnswer.trim()] : [])].join(', ')
-    : selectedOption === 'Other'
-      ? customAnswer
-      : selectedOption
+  const currentInputType = question?.input_type ?? (question?.allow_multiple ? 'multiple_choice' : 'single_choice')
+  const visibleAnswer = (() => {
+    if (!question) return ''
+    if (currentInputType === 'structured_group' && question.structured_fields?.length) {
+      const filled = question.structured_fields.reduce<Record<string, string>>((acc, f) => {
+        const v = (structuredValues[f.key] ?? '').trim()
+        if (v) acc[f.key] = v
+        return acc
+      }, {})
+      return Object.keys(filled).length > 0 ? JSON.stringify(filled) : ''
+    }
+    if (currentInputType === 'short_text' || currentInputType === 'long_text' || currentInputType === 'number' || currentInputType === 'date_time') {
+      return customAnswer
+    }
+    if (question.allow_multiple || currentInputType === 'multiple_choice') {
+      return [...selectedOptions, ...(selectedOption === 'Other' && customAnswer.trim() ? [customAnswer.trim()] : [])].join(', ')
+    }
+    return selectedOption === 'Other' ? customAnswer : selectedOption
+  })()
   const canProceedWithOptionalUnresolved =
     canAnswerClarifications
     && session.progress.remaining_questions > 0
@@ -613,9 +758,22 @@ export function ClarificationSessionPage() {
             animate={{ opacity: 1, y: 0 }}
             className="workflow-step-header rounded-2xl p-4 md:p-5"
           >
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 2 of 6 · Guided clarification</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 2 of 6 · Project Discovery</p>
             <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Let’s make the project specific</h1>
             <p className="mt-2 line-clamp-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full bg-white/85 px-2.5 py-1 font-medium text-emerald-950">
+                {session.progress.resolved_decisions ?? session.progress.answered_questions} decisions resolved
+              </span>
+              <span className="rounded-full bg-white/85 px-2.5 py-1 font-medium text-amber-900">
+                {session.progress.important_remaining ?? session.progress.remaining_questions} important decisions remaining
+              </span>
+              {(session.progress.required_remaining ?? 0) > 0 && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-950">
+                  {session.progress.required_remaining} required remaining
+                </span>
+              )}
+            </div>
           </motion.header>
         )}
       </>}
@@ -645,16 +803,132 @@ export function ClarificationSessionPage() {
 
       {canAnswerClarifications ? (
         clientQuizOnly && quizFinished ? (
-          <section className="workflow-step-header flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-100">Step 2 complete</p>
-              <h2 className="mt-1 text-lg font-semibold text-white">Your clarification answers are saved</h2>
-              <p className="mt-1 text-sm text-emerald-50/90">Continue to a separate page to review and create the project brief.</p>
-            </div>
-            <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/brief`} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50">
-              Next: Create project brief <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </section>
+          <div className="space-y-4">
+            <section className="workflow-step-header flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-100">Step 2 · Discovery Review</p>
+                <h2 className="mt-1 text-lg font-semibold text-white">Review your project discovery summary</h2>
+                <p className="mt-1 text-sm text-emerald-50/90">
+                  Confirm your decisions or reopen any question before generating the project brief.
+                </p>
+              </div>
+              <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/brief`} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50">
+                Confirm &amp; Create Project Brief <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </section>
+
+            {summaryLoading ? (
+              <div className="glass-panel rounded-2xl border p-6 text-sm text-muted-foreground">
+                Evaluating requirement coverage checklist...
+              </div>
+            ) : discoverySummary && (
+              <section className="glass-panel rounded-2xl border p-5 space-y-5">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="rounded-xl border bg-white/80 p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+                      Confirmed Requirements ({discoverySummary.confirmed_requirements.length})
+                    </h3>
+                    <ul className="mt-2 space-y-1.5 text-xs text-foreground">
+                      {discoverySummary.confirmed_requirements.slice(0, 8).map((r) => (
+                        <li key={r.id}>• {r.client_answer ? `${r.requirement}: ${r.client_answer}` : r.requirement}</li>
+                      ))}
+                      {discoverySummary.confirmed_requirements.length === 0 && (
+                        <li className="text-muted-foreground">None recorded yet.</li>
+                      )}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-xl border bg-white/80 p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-sky-900">
+                      AI Suggestions Accepted ({discoverySummary.ai_suggestions_accepted.length})
+                    </h3>
+                    <ul className="mt-2 space-y-1.5 text-xs text-foreground">
+                      {discoverySummary.ai_suggestions_accepted.map((r) => (
+                        <li key={r.id}>• {r.requirement}: {r.client_answer}</li>
+                      ))}
+                      {discoverySummary.ai_suggestions_accepted.length === 0 && (
+                        <li className="text-muted-foreground">No AI-assisted suggestions accepted.</li>
+                      )}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-xl border bg-white/80 p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-amber-900">
+                      Important Decisions Deferred ({discoverySummary.important_decisions_deferred.length})
+                    </h3>
+                    <ul className="mt-2 space-y-1.5 text-xs text-foreground">
+                      {discoverySummary.important_decisions_deferred.map((q) => (
+                        <li key={q.id} className="flex items-center justify-between gap-2">
+                          <span>• {q.question}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setContinueWithUnresolved(false)
+                              setSelectedQuestionId(q.id)
+                            }}
+                            className="shrink-0 text-[11px] font-semibold text-primary underline"
+                          >
+                            Answer
+                          </button>
+                        </li>
+                      ))}
+                      {discoverySummary.important_decisions_deferred.length === 0 && (
+                        <li className="text-muted-foreground">No deferred important decisions.</li>
+                      )}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-xl border bg-white/80 p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-rose-900">
+                      Missing Info &amp; Potential Scope Risks ({discoverySummary.missing_information.length + discoverySummary.potential_scope_risks.length})
+                    </h3>
+                    <ul className="mt-2 space-y-1.5 text-xs text-foreground">
+                      {discoverySummary.potential_scope_risks.map((risk, idx) => (
+                        <li key={idx}>• {risk}</li>
+                      ))}
+                      {discoverySummary.missing_information.map((q) => (
+                        <li key={q.id} className="flex items-center justify-between gap-2">
+                          <span>• {q.question}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setContinueWithUnresolved(false)
+                              setSelectedQuestionId(q.id)
+                            }}
+                            className="shrink-0 text-[11px] font-semibold text-primary underline"
+                          >
+                            Reopen
+                          </button>
+                        </li>
+                      ))}
+                      {discoverySummary.missing_information.length === 0 && discoverySummary.potential_scope_risks.length === 0 && (
+                        <li className="text-muted-foreground">No material scope risks detected.</li>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="border-t pt-4">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                    Requirement Coverage Checklist
+                  </h3>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {discoverySummary.coverage_checklist.map((item) => (
+                      <div key={item.dimension} className="rounded-lg border bg-white/75 px-3 py-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-foreground">{item.dimension}</span>
+                          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold capitalize text-primary">
+                            {item.status.replace('_', ' ')}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground">{item.evidence_note}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
         ) : <>
           {!clientQuizOnly && <motion.header
             initial={{ opacity: 0, y: 10 }}
@@ -677,9 +951,14 @@ export function ClarificationSessionPage() {
               aria-labelledby="question-heading"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-                  Question {selectedIndex + 1} of {session.progress.total_questions}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-primary">
+                    {question.category || 'Core Functionality'}
+                  </span>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Decision {selectedIndex + 1} · {session.progress.resolved_decisions ?? session.progress.answered_questions} resolved
+                  </p>
+                </div>
                 <span className={cn(
                   'rounded-full px-2.5 py-1 text-xs font-medium',
                   questionPriority === 'required'
@@ -706,43 +985,109 @@ export function ClarificationSessionPage() {
               </div>
 
               <fieldset disabled={saving || !canAnswerClarifications}>
-                <legend className="mb-2 text-xs font-semibold text-foreground/80">
-                  {question.allow_multiple
-                    ? 'Suggested answers — select all that apply or enter your own'
-                    : 'Suggested answers — choose one or enter your own'}
-                </legend>
-                <p className="mb-2 text-xs text-muted-foreground">These are suggestions only. A decision is recorded as confirmed only after you save your answer.</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {question.suggested_options.map((option) => {
-                    const isOther = option.trim().toLowerCase() === 'other'
-                    const value = isOther ? 'Other' : option
-                    const selected = question.allow_multiple
-                      ? (isOther ? selectedOption === 'Other' : selectedOptions.includes(value))
-                      : selectedOption === value
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() =>
-                          question.allow_multiple ? toggleMultiOption(value) : setSelectedOption(value)
-                        }
-                        className={cn(
-                          'flex min-h-12 items-center justify-between rounded-xl border bg-white/75 px-4 py-3 text-left text-sm transition hover:border-brand/50 hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                          selected && 'border-primary bg-secondary/75 text-primary shadow-sm',
-                        )}
-                      >
-                        <span>{option}</span>
-                        {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
-                      </button>
-                    )
-                  })}
-                </div>
+                {(currentInputType === 'short_text' || currentInputType === 'long_text' || currentInputType === 'number' || currentInputType === 'date_time') ? (
+                  <div className="space-y-2">
+                    <legend className="text-xs font-semibold text-foreground/80">
+                      {question.helper_text || 'Provide your project-specific details below'}
+                    </legend>
+                    {currentInputType === 'long_text' ? (
+                      <textarea
+                        rows={3}
+                        value={customAnswer}
+                        onChange={(e) => setCustomAnswer(e.target.value)}
+                        placeholder={question.placeholder || 'Describe the workflow, rule, or requirement in your own words...'}
+                        className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                    ) : (
+                      <input
+                        type={currentInputType === 'number' ? 'number' : currentInputType === 'date_time' ? 'date' : 'text'}
+                        value={customAnswer}
+                        onChange={(e) => setCustomAnswer(e.target.value)}
+                        placeholder={question.placeholder || 'Enter your answer...'}
+                        className="h-11 w-full rounded-xl border bg-white/80 px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                    )}
+                  </div>
+                ) : currentInputType === 'structured_group' && question.structured_fields?.length ? (
+                  <div className="space-y-3">
+                    <legend className="text-xs font-semibold text-foreground/80">
+                      {question.helper_text || 'Fill in the relevant details below'}
+                    </legend>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {question.structured_fields.map((field) => (
+                        <div key={field.key}>
+                          <label className="mb-1 block text-xs font-medium text-foreground/80">{field.label}</label>
+                          {field.field_type === 'select' && field.options?.length ? (
+                            <select
+                              value={structuredValues[field.key] ?? ''}
+                              onChange={(e) => setStructuredValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                              className="h-10 w-full rounded-xl border bg-white/80 px-3 text-sm"
+                            >
+                              <option value="">Select...</option>
+                              {field.options.map((opt) => (
+                                <option key={opt} value={opt}>{opt}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type={field.field_type === 'number' ? 'number' : field.field_type === 'time' ? 'time' : 'text'}
+                              value={structuredValues[field.key] ?? ''}
+                              onChange={(e) => setStructuredValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                              placeholder={field.placeholder || ''}
+                              className="h-10 w-full rounded-xl border bg-white/80 px-3 text-sm"
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <legend className="mb-2 text-xs font-semibold text-foreground/80">
+                      {question.allow_multiple || currentInputType === 'multiple_choice'
+                        ? 'Suggested answers — select all that apply or enter your own'
+                        : 'Suggested answers — choose one or enter your own'}
+                    </legend>
+                    <p className="mb-2 text-xs text-muted-foreground">
+                      {question.helper_text || 'These are suggestions only. A decision is recorded as confirmed only after you save your answer.'}
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {question.suggested_options.map((option) => {
+                        const isOther = option.trim().toLowerCase() === 'other'
+                        const value = isOther ? 'Other' : option
+                        const selected = question.allow_multiple || currentInputType === 'multiple_choice'
+                          ? (isOther ? selectedOption === 'Other' : selectedOptions.includes(value))
+                          : selectedOption === value
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() =>
+                              question.allow_multiple || currentInputType === 'multiple_choice'
+                                ? toggleMultiOption(value)
+                                : setSelectedOption(value)
+                            }
+                            className={cn(
+                              'flex min-h-12 items-center justify-between rounded-xl border bg-white/75 px-4 py-3 text-left text-sm transition hover:border-brand/50 hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                              selected && 'border-primary bg-secondary/75 text-primary shadow-sm',
+                            )}
+                          >
+                            <span>{option}</span>
+                            {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
               </fieldset>
 
               {selectedOption === 'Other' && (
                 <div>
-                  <label htmlFor="custom-answer" className="mb-1.5 block text-xs font-semibold">Your answer</label>
+                  <label htmlFor="custom-answer" className="mb-1.5 block text-xs font-semibold">
+                    Custom answer {question.helper_text ? `— ${question.helper_text}` : ''}
+                  </label>
                   <textarea
                     id="custom-answer"
                     value={customAnswer}
@@ -750,8 +1095,89 @@ export function ClarificationSessionPage() {
                     maxLength={4000}
                     rows={3}
                     disabled={saving || !canAnswerClarifications}
-                    placeholder="Type a different answer..."
+                    placeholder={question.placeholder || 'Describe how this should work for your project...'}
                     className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </div>
+              )}
+
+              {/* AI-Assisted Decision ("Not sure — help me decide") & Additional Context */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={recommending || saving}
+                  onClick={() => void handleRequestRecommendation()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100/70 disabled:opacity-50"
+                >
+                  {recommending ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+                  {recommending ? 'Analyzing options...' : 'Not sure — help me decide'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAdditionalContext((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border bg-white/80 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  {showAdditionalContext ? 'Hide extra context' : 'Add more context'}
+                </button>
+              </div>
+
+              {activeRecommendation && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-950">AI Advisory Recommendation (Not Confirmed Yet)</span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveRecommendation(null)}
+                      className="text-emerald-800 underline"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <p className="text-emerald-950 leading-relaxed">{activeRecommendation.recommendation}</p>
+                  {activeRecommendation.advantages.length > 0 && (
+                    <div>
+                      <span className="font-semibold text-emerald-900">Advantages:</span>
+                      <ul className="mt-1 list-disc pl-4 space-y-0.5 text-emerald-900">
+                        {activeRecommendation.advantages.map((adv, idx) => <li key={idx}>{adv}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {activeRecommendation.limitations.length > 0 && (
+                    <div>
+                      <span className="font-semibold text-amber-900">Limitations:</span>
+                      <ul className="mt-1 list-disc pl-4 space-y-0.5 text-amber-900">
+                        {activeRecommendation.limitations.map((lim, idx) => <li key={idx}>{lim}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => applyRecommendedAnswer(true)}
+                      className="rounded-lg bg-emerald-800 px-3 py-1.5 font-semibold text-white hover:bg-emerald-900"
+                    >
+                      Use Suggested Answer
+                    </button>
+                    <span className="text-[11px] text-emerald-800">
+                      Suggested: &ldquo;{activeRecommendation.suggested_answer}&rdquo; (click Save answer to confirm)
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {showAdditionalContext && (
+                <div>
+                  <label htmlFor="additional-context" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Additional context or edge cases (optional)
+                  </label>
+                  <textarea
+                    id="additional-context"
+                    rows={2}
+                    maxLength={1000}
+                    value={additionalContext}
+                    onChange={(e) => setAdditionalContext(e.target.value)}
+                    placeholder="Add any extra rules, exceptions, or notes for this decision..."
+                    className="w-full rounded-xl border bg-white/80 p-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
               )}
@@ -1021,12 +1447,6 @@ export function ClarificationSessionPage() {
         </div>
       )}
       </>}
-
-      <ProjectAgreementPanel
-        sessionId={session.session_id}
-        userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
-        defaultSignerName={user?.full_name}
-      />
     </div>
   )
 }

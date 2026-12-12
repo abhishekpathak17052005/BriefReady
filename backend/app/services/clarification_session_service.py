@@ -16,6 +16,7 @@ from ai_engine.app.nodes.analysis import (
 from ai_engine.app.schemas import (
     ClassifiedRequirement,
     ClarificationDecisionDraft,
+    MAX_DISCOVERY_QUESTIONS,
 )
 from app.database.mongodb import (
     assignment_audit_logs_collection,
@@ -31,6 +32,7 @@ from app.integrations.ai_integration import (
     IntegrationUnavailable,
     analyze_clarification_session,
     generate_clarification_followups,
+    recommend_clarification_decision,
 )
 from app.integrations.evidence_integration import validate_requirements
 from app.services.knowledge_retrieval_service import retrieve_knowledge
@@ -50,6 +52,9 @@ from app.security.resource_access import (
 from app.schemas.clarification_session_schema import (
     AnswerRevision,
     ClarificationSessionResponse,
+    CoverageDimensionItem,
+    DiscoveryRecommendationResponse,
+    DiscoverySummaryResponse,
     RequirementsContractScope,
     RequirementsOutputContract,
     SessionProgress,
@@ -58,6 +63,7 @@ from app.schemas.clarification_session_schema import (
     ProjectListItem,
     ProjectListResponse,
     SubmitClarificationAnswerRequest,
+    _expected_progress,
 )
 from app.utils.exceptions import (
     AIProcessingError, AIProviderError, DatabaseError, InvalidInputError,
@@ -66,10 +72,10 @@ from app.utils.exceptions import (
 
 
 logger = logging.getLogger("briefready")
-MAX_ACTIVE_CLARIFICATION_QUESTIONS = 5
+MAX_ACTIVE_CLARIFICATION_QUESTIONS = MAX_DISCOVERY_QUESTIONS
 MAX_INITIAL_CLARIFICATION_QUESTIONS = MAX_ACTIVE_CLARIFICATION_QUESTIONS
 CLARIFICATION_FOLLOWUP_TIMEOUT_SECONDS = 8.0
-INITIAL_CLARIFICATION_RETRIEVAL_TIMEOUT_SECONDS = 1.5
+INITIAL_CLARIFICATION_RETRIEVAL_TIMEOUT_SECONDS = 4.0
 
 
 def _retrieve_reference_context(query: str) -> list[dict[str, Any]]:
@@ -119,18 +125,8 @@ def _normalize(value: str) -> str:
 
 
 def _progress(questions: list[dict[str, Any]]) -> SessionProgress:
-    active = [item for item in questions if item.get("active", True)]
-    answered = sum(item.get("answer") is not None and not item.get("skipped", False) for item in active)
-    skipped = sum(bool(item.get("skipped")) for item in active)
-    total = len(active)
-    remaining = total - answered - skipped
-    return SessionProgress(
-        total_questions=total,
-        answered_questions=answered,
-        skipped_questions=skipped,
-        remaining_questions=remaining,
-        completion_status="complete" if remaining == 0 else "in_progress",
-    )
+    validated = [SessionQuestion.model_validate(item) for item in questions]
+    return SessionProgress.model_validate(_expected_progress(validated))
 
 
 def _refresh_progress(document: dict[str, Any]) -> None:
@@ -254,17 +250,30 @@ def _append_decisions(
                 parent_decision_id=parent_decision_id,
             ).model_dump()
         )
-        options = list(proposal.suggested_options)
-        if not any(_normalize(option) == "other" for option in options):
-            options.append("Other")
+        input_type = getattr(proposal, "input_type", "single_choice")
+        allow_custom = getattr(proposal, "allow_custom_answer", True)
+        options = list(proposal.suggested_options or [])
+        if input_type in {"single_choice", "multiple_choice"} and allow_custom:
+            if not any(_normalize(option) == "other" for option in options):
+                options.append("Other")
         questions.append(
             SessionQuestion(
                 id=question_id,
                 requirement_id=decision_id,
+                category=getattr(proposal, "category", "Core Functionality"),
+                input_type=input_type,
                 question=proposal.question,
                 why_needed=proposal.why_needed,
+                helper_text=getattr(proposal, "helper_text", None),
+                placeholder=getattr(proposal, "placeholder", None),
                 suggested_options=options,
-                allow_multiple=getattr(proposal, "allow_multiple", False),
+                allow_multiple=getattr(proposal, "allow_multiple", False) or input_type == "multiple_choice",
+                allow_custom_answer=allow_custom,
+                structured_fields=[
+                    f.model_dump() if hasattr(f, "model_dump") else dict(f)
+                    for f in (getattr(proposal, "structured_fields", None) or [])
+                ],
+                validation_rules=dict(getattr(proposal, "validation_rules", None) or {}),
                 priority=proposal.priority,
                 required=proposal.priority == "required",
                 parent_question_id=parent_question_id,
@@ -536,6 +545,13 @@ async def submit_clarification_answer(
     question["answer"] = answer
     question["selected_options"] = [] if skipped else selected_options
     question["skipped"] = skipped
+    question["deferred"] = bool(skipped and question.get("priority") == "important")
+    if submission.additional_context is not None:
+        question["additional_context"] = submission.additional_context.strip() or None
+    if submission.recommendation_accepted and not skipped:
+        question["recommendation_status"] = "accepted"
+    elif question.get("recommendation_status") == "pending_review" and not skipped:
+        question["recommendation_status"] = "rejected"
 
     decision = next(
         (item for item in document["requirements"] if item["id"] == question["requirement_id"] and item.get("active", True)),
@@ -895,6 +911,10 @@ def update_session_freelancer_assignments(
 
     if len(normalized_ids) > 1:
         raise InvalidInputError("A project can be assigned to one freelancer at a time")
+    if actor.role == "CLIENT" and normalized_ids and normalized_ids != previous_ids:
+        raise InvalidInputError(
+            "Send a project request instead of assigning a freelancer directly; access is granted after the freelancer accepts."
+        )
     if len(previous_ids) == 1 and normalized_ids and normalized_ids != previous_ids:
         raise SessionConflictError(
             "This project is locked to its assigned freelancer. Revoke and save that assignment before selecting another."
@@ -1074,4 +1094,167 @@ async def get_requirements_output_contract(
         explicit_constraints=explicit_constraints,
         unresolved_questions=unresolved_questions,
         project_scope_and_deliverables=scope_data,
+    )
+
+
+async def request_ai_decision_recommendation(
+    session_id: SessionIdentifier,
+    question_id: str,
+    actor: AuthUser,
+) -> DiscoveryRecommendationResponse:
+    """Generate an AI recommendation for a discovery question without auto-confirming it."""
+    sessions = clarification_sessions_collection()
+    if sessions is None:
+        raise DatabaseError("Clarification session storage is unavailable")
+    document = _get_session(sessions, session_id, actor, access="owner")
+    question = next(
+        (item for item in document.get("questions", []) if item["id"] == question_id and item.get("active", True)),
+        None,
+    )
+    if question is None:
+        raise NotFoundError("Clarification question was not found")
+
+    confirmed = [
+        item.get("client_answer") or item.get("requirement")
+        for item in document.get("requirements", [])
+        if item.get("active", True) and item.get("status") == "confirmed"
+    ]
+    context = {
+        "original_request": document.get("original_request", ""),
+        "confirmed_requirements": confirmed,
+        "question": question.get("question"),
+        "why_needed": question.get("why_needed"),
+        "category": question.get("category", "Core Functionality"),
+        "suggested_options": question.get("suggested_options", []),
+    }
+    try:
+        raw = await asyncio.wait_for(
+            recommend_clarification_decision(context),
+            timeout=CLARIFICATION_FOLLOWUP_TIMEOUT_SECONDS,
+        )
+    except IntegrationUnavailable as exc:
+        raise AIProviderError("AI decision assistant is currently unavailable") from exc
+    except Exception as exc:
+        raise AIProcessingError("Unable to generate a decision recommendation right now") from exc
+
+    rec_payload = {
+        "recommendation": str(raw.get("recommendation") or ""),
+        "advantages": list(raw.get("advantages") or []),
+        "limitations": list(raw.get("limitations") or []),
+        "suggested_answer": str(raw.get("suggested_answer") or ""),
+        "status": "pending_review",
+    }
+    question["ai_recommendation"] = rec_payload
+    question["recommendation_status"] = "pending_review"
+    document["updated_at"] = datetime.now(timezone.utc)
+    sessions.replace_one({"_id": document["_id"]}, document)
+
+    return DiscoveryRecommendationResponse(
+        question_id=question_id,
+        **rec_payload,
+    )
+
+
+_COVERAGE_DIMENSIONS = [
+    ("Project Objective", ("goal", "objective", "purpose", "solve", "build", "website", "app", "platform")),
+    ("User Roles & Access", ("user", "role", "patient", "doctor", "admin", "client", "staff", "login", "account", "guest")),
+    ("Core Functionalities", ("feature", "view", "search", "manage", "book", "cart", "checkout", "dashboard", "portal")),
+    ("Major User Workflows", ("workflow", "request", "approve", "cancel", "reschedule", "status", "submit", "flow")),
+    ("Business Rules", ("rule", "limit", "duration", "slot", "approval", "policy", "restriction", "fee", "price")),
+    ("Required Data", ("data", "store", "record", "profile", "history", "detail", "information")),
+    ("Deliverables", ("deliverable", "responsive", "mobile", "admin", "panel", "report", "portal")),
+    ("Integrations", ("payment", "gateway", "email", "sms", "otp", "notification", "api", "calendar", "map")),
+    ("Design & UX", ("design", "ui", "ux", "responsive", "mobile", "layout", "theme", "accessibility")),
+    ("Security & Privacy", ("privacy", "security", "medical", "sensitive", "permission", "access", "auth")),
+    ("Dependencies", ("dependency", "third-party", "external", "hosting", "integration")),
+    ("Acceptance Criteria", ("criteria", "test", "accept", "verify", "complete", "launch")),
+]
+
+
+def get_discovery_summary(
+    session_id: SessionIdentifier,
+    actor: AuthUser,
+) -> DiscoverySummaryResponse:
+    """Evaluate requirement coverage and organize discovery findings before brief generation."""
+    sessions = clarification_sessions_collection()
+    if sessions is None:
+        raise DatabaseError("Clarification session storage is unavailable")
+    document = _get_session(sessions, session_id, actor, access="read")
+    session = session_response_from_document(document)
+
+    confirmed: list[SessionRequirement] = []
+    ai_accepted: list[SessionRequirement] = []
+    accepted_req_ids = {
+        q.requirement_id
+        for q in session.questions
+        if q.active and q.recommendation_status == "accepted"
+    }
+    for req in session.requirements:
+        if not req.active:
+            continue
+        if req.status == "confirmed":
+            if req.id in accepted_req_ids:
+                ai_accepted.append(req)
+            else:
+                confirmed.append(req)
+
+    deferred: list[SessionQuestion] = []
+    missing_q: list[SessionQuestion] = []
+    for q in session.questions:
+        if not q.active:
+            continue
+        if q.skipped or q.deferred:
+            deferred.append(q)
+        elif q.answer is None:
+            missing_q.append(q)
+
+    risks: list[str] = []
+    for req in session.requirements:
+        if req.active and req.status == "unclear":
+            risks.append(f"Unclear requirement ({req.id}): {req.requirement}")
+    for q in missing_q:
+        if q.priority == "required":
+            risks.append(f"Unanswered required decision ({q.category}): {q.question}")
+
+    corpus = " ".join(
+        [session.original_request.lower()]
+        + [r.requirement.lower() for r in confirmed + ai_accepted]
+        + [(r.client_answer or "").lower() for r in confirmed + ai_accepted]
+    )
+
+    checklist: list[CoverageDimensionItem] = []
+    for dim, keywords in _COVERAGE_DIMENSIONS:
+        matches = [kw for kw in keywords if kw in corpus]
+        has_open_q = any(
+            q.category.lower().startswith(dim.split()[0].lower()) and q.answer is None and not q.skipped
+            for q in session.questions
+            if q.active
+        )
+        if has_open_q:
+            status_val = "partially_specified"
+            note = "Open discovery question(s) remain in this dimension."
+        elif len(matches) >= 2:
+            status_val = "sufficiently_specified"
+            note = f"Supported by confirmed project details ({', '.join(matches[:3])})."
+        elif len(matches) == 1:
+            status_val = "partially_specified"
+            note = f"Partially mentioned ({matches[0]})."
+        elif dim in {"Integrations", "Design & UX", "Dependencies"}:
+            status_val = "not_applicable"
+            note = "No specific requirements indicated for this dimension."
+        else:
+            status_val = "missing"
+            note = "No explicit details recorded yet."
+        checklist.append(CoverageDimensionItem(dimension=dim, status=status_val, evidence_note=note))
+
+    can_complete = session.progress.required_remaining == 0
+    return DiscoverySummaryResponse(
+        session_id=session.session_id,
+        confirmed_requirements=confirmed,
+        ai_suggestions_accepted=ai_accepted,
+        important_decisions_deferred=deferred,
+        missing_information=missing_q,
+        potential_scope_risks=risks,
+        coverage_checklist=checklist,
+        can_complete_discovery=can_complete,
     )
