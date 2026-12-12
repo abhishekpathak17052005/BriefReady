@@ -62,6 +62,22 @@ def _create_indexes() -> None:
     
     # Feasibility reports
     database["feasibility_reports"].create_index("session_id", background=True)
+
+    # Implementation plans are immutable versioned proposals linked to session roots.
+    database["implementation_plans"].create_index(
+        [("session_id", 1), ("version", 1)], unique=True, background=True
+    )
+    database["implementation_plans"].create_index(
+        [("session_id", 1), ("created_at", -1)], background=True
+    )
+
+    # Freelancer cost proposals are immutable versions tied to a feasibility report.
+    database["project_cost_proposals"].create_index(
+        [("session_id", 1), ("version", 1)], unique=True, background=True
+    )
+    database["project_cost_proposals"].create_index(
+        [("session_id", 1), ("created_at", -1)], background=True
+    )
     
     # Audit logs
     database["assignment_audit_logs"].create_index([("session_id", 1), ("timestamp", -1)], background=True)
@@ -82,6 +98,20 @@ def _create_indexes() -> None:
 
     # Project chat messages
     database["project_messages"].create_index([("session_id", 1), ("created_at", 1)], background=True)
+    database["project_messages"].create_index(
+        [("idempotency_key", 1)],
+        unique=True,
+        partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        background=True,
+    )
+
+    # One client rating per project and final phase completer.
+    database["project_reviews"].create_index(
+        [("session_id", 1), ("client_id", 1)], unique=True, background=True
+    )
+    database["project_reviews"].create_index(
+        [("freelancer_id", 1), ("created_at", -1)], background=True
+    )
     database["project_messages"].create_index([("session_id", 1), ("read_by_user_ids", 1)], background=True)
 
 
@@ -114,6 +144,18 @@ def feasibility_reports_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["feasibility_reports"]
+
+
+def implementation_plans_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["implementation_plans"]
+
+
+def project_cost_proposals_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_cost_proposals"]
 
 
 def users_collection() -> Collection | None:
@@ -162,3 +204,9 @@ def project_messages_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["project_messages"]
+
+
+def project_reviews_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_reviews"]

@@ -20,8 +20,11 @@ class Settings(BaseSettings):
     clarification_ai_function: str = "analyze_clarification_session"
     clarification_followup_ai_function: str = "generate_clarification_followups"
     clarification_brief_ai_function: str = "generate_clarification_project_brief"
+    clarification_technology_suggestions_ai_function: str = "generate_clarification_technology_suggestions"
     clarification_explanation_ai_function: str = "explain_clarification_term"
     feasibility_ai_function: str = "assess_project_feasibility"
+    implementation_plan_ai_function: str = "generate_implementation_plan"
+    cost_proposal_ai_function: str = "generate_project_cost_proposal"
     evidence_module: str = "evidence_module"
     evidence_function: str = "validate_requirements"
     mongodb_uri: str | None = None

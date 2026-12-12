@@ -5,7 +5,10 @@ import DashboardLayout from './dashboard/layout'
 import Help from './dashboard/help/page'
 import NewBrief from './dashboard/new/page'
 import ClarificationSession from './dashboard/clarification-sessions/[sessionId]/page'
+import ClarificationBrief from './dashboard/clarification-sessions/[sessionId]/brief/page'
 import ClarificationFeasibility from './dashboard/clarification-sessions/[sessionId]/feasibility/page'
+import ClarificationImplementationPlan from './dashboard/clarification-sessions/[sessionId]/implementation-plan/page'
+import ProjectCostEstimate from './dashboard/clarification-sessions/[sessionId]/cost-estimate/page'
 import Settings from './dashboard/settings/page'
 import SignInPage from './sign-in/page'
 import SignUpPage from './sign-up/page'
@@ -112,6 +115,7 @@ export default function AppRouter() {
           </Route>
           <Route element={<RoleGate allowed={['CLIENT', 'ADMIN']} />}>
             <Route path="clarification-sessions/:sessionId/assign-freelancers" element={<FreelancerAssignmentRoute />} />
+            <Route path="clarification-sessions/:sessionId/brief" element={<ClarificationBrief />} />
           </Route>
           <Route element={<RoleGate allowed={['CLIENT', 'ADMIN']} />}>
             <Route path="freelancers/:freelancerId" element={<PublicProfileRoutePage targetRole="FREELANCER" />} />
@@ -122,6 +126,8 @@ export default function AppRouter() {
           <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER', 'ADMIN']} />}>
             <Route path="clarification-sessions/:sessionId" element={<ClarificationSession />} />
             <Route path="clarification-sessions/:sessionId/feasibility" element={<ClarificationFeasibility />} />
+            <Route path="clarification-sessions/:sessionId/cost-estimate" element={<ProjectCostEstimate />} />
+            <Route path="clarification-sessions/:sessionId/implementation-plan" element={<ClarificationImplementationPlan />} />
             <Route path="settings" element={<Settings />} />
             <Route path="help" element={<Help />} />
           </Route>

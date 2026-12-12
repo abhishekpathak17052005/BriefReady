@@ -16,6 +16,7 @@ from app.api.routes.clarification_session_routes import router as clarification_
 from app.api.routes.feasibility_routes import router as feasibility_router
 from app.api.routes.freelancer_routes import router as freelancer_router
 from app.api.routes.health_routes import router as health_router
+from app.api.routes.implementation_plan_routes import router as implementation_plan_router
 from app.api.routes.notification_routes import router as notification_router
 from app.api.routes.profile_routes import router as profile_router
 from app.api.routes.project_chat_routes import router as project_chat_router
@@ -23,6 +24,7 @@ from app.core.config import get_settings
 from app.core.request_context import request_id_var
 from app.database.mongodb import close, connect
 from app.data.knowledge_seed import seed_approved_knowledge
+from app.data.demo_seed import seed_demo_accounts
 from app.integrations.qdrant_integration import close as close_qdrant
 from app.integrations.qdrant_integration import connect as connect_qdrant
 from app.integrations.qdrant_integration import status as qdrant_status
@@ -58,6 +60,11 @@ async def lifespan(_: FastAPI):
             get_gemini_model()
         except Exception as exc:
             logger.warning("Gemini unavailable: %s", type(exc).__name__)
+    try:
+        created, updated = seed_demo_accounts()
+        logger.info("Demo accounts seed checked: %d created, %d updated", created, updated)
+    except Exception as exc:
+        logger.warning("Demo accounts initialization unavailable: %s", type(exc).__name__)
     yield
     close_qdrant()
     close()
@@ -147,6 +154,7 @@ app.include_router(clarification_sessions_router, prefix=settings.api_v1_prefix)
 app.include_router(feasibility_router, prefix=settings.api_v1_prefix)
 app.include_router(freelancer_router, prefix=settings.api_v1_prefix)
 app.include_router(health_router, prefix=settings.api_v1_prefix)
+app.include_router(implementation_plan_router, prefix=settings.api_v1_prefix)
 app.include_router(notification_router, prefix=settings.api_v1_prefix)
 app.include_router(profile_router, prefix=settings.api_v1_prefix)
 app.include_router(project_chat_router, prefix=settings.api_v1_prefix)

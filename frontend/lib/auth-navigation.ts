@@ -11,7 +11,7 @@ export function roleCanAccessDashboardPath(role: AuthRole, path: string): boolea
   if (/^\/dashboard\/clarification-sessions\/[^/]+\/assign-freelancers$/.test(path)) {
     return role === 'CLIENT' || role === 'ADMIN'
   }
-  if (/^\/dashboard\/clarification-sessions\/[^/]+(?:\/feasibility)?$/.test(path)) return true
+  if (/^\/dashboard\/clarification-sessions\/[^/]+(?:\/(?:brief|feasibility|implementation-plan|cost-estimate))?$/.test(path)) return true
   if (role === 'CLIENT') {
     return (
       /^\/dashboard\/(?:projects|new|find-freelancers|approved|clarifications|pending|profile|briefs(?:\/[^/]+)?)$/.test(path)
