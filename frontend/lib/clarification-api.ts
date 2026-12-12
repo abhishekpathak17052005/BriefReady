@@ -431,6 +431,74 @@ export interface TimelinePlan {
   payment_disclaimer: string
 }
 
+export interface ImplementationPhase {
+  id: string
+  order: number
+  name: string
+  objective: string
+  tasks: string[]
+  deliverables: string[]
+  acceptance_criteria: string[]
+  depends_on: string[]
+  related_requirement_ids: string[]
+  completed_at: string | null
+  completed_by: string | null
+}
+
+export type ImplementationPlanStatus = 'freelancer_review' | 'client_review' | 'approved'
+
+export interface ImplementationPlan {
+  plan_id: string
+  session_id: string
+  version: number
+  status: ImplementationPlanStatus
+  summary: string
+  phases: ImplementationPhase[]
+  scope_change_requests: string[]
+  requirements_contract_version: string
+  source_session_revision: number
+  source_brief_version: number | null
+  source_feasibility_report_id: string | null
+  provisional: boolean
+  provisional_reasons: string[]
+  is_stale: boolean
+  stale_reason: string | null
+  visible_to_client: boolean
+  review_message: string | null
+  revision_feedback: string | null
+  freelancer_approved_at: string | null
+  client_approved_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ImplementationPlanFeedbackPayload {
+  expected_version: number
+  feedback: string
+}
+
+export interface ImplementationPlanApprovalPayload {
+  expected_version: number
+  note?: string | null
+}
+
+export interface ProjectReview {
+  review_id: string
+  session_id: string
+  plan_id: string
+  plan_version: number
+  freelancer_id: string
+  freelancer_name: string
+  rating: number
+  comment: string | null
+  created_at: string
+}
+
+export interface ProjectReviewPayload {
+  rating: number
+  comment?: string | null
+}
+
 export type RecommendationDecisionStatus = 'pending' | 'accepted' | 'deferred' | 'ignored'
 
 export type RevisionTargetArea =
@@ -527,6 +595,66 @@ export interface FeasibilityReport {
   plan_approval?: PlanApprovalRecord
   revision_requests?: FeasibilityRevisionRequestEntry[]
   is_approved?: boolean
+}
+
+export type ProjectCostCurrency = 'INR' | 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD'
+export type ProjectCostProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded'
+
+export interface ProjectCostProposalLineItem {
+  category: CostLineItem['category'] | null
+  area: string
+  amount: number
+  description: string | null
+  is_recurring: boolean
+  necessity: 'required' | 'optional' | 'recurring'
+  effort_hours_min: number | null
+  effort_hours_max: number | null
+  calculation_basis: string | null
+}
+
+export interface ProjectCostProposal {
+  proposal_id: string
+  session_id: string
+  version: number
+  source_feasibility_report_id: string
+  currency: ProjectCostCurrency
+  items: ProjectCostProposalLineItem[]
+  total_amount: number
+  monthly_recurring_amount: number
+  title: string
+  summary: string
+  assumptions: string[]
+  exclusions: string[]
+  status: ProjectCostProposalStatus
+  freelancer_name: string
+  submitted_at: string
+  freelancer_approved_at: string | null
+  decided_at: string | null
+  decision_note: string | null
+  is_stale: boolean
+}
+
+export interface ProjectCostProposalCreatePayload {
+  source_feasibility_report_id: string
+  currency: ProjectCostCurrency
+  items: Array<{ category: CostLineItem['category']; amount: number; description?: string | null }>
+  supersedes_proposal_id?: string | null
+  title: string
+  summary: string
+  assumptions: string[]
+  exclusions: string[]
+}
+
+export interface ProjectCostProposalDraftPayload {
+  source_feasibility_report_id: string
+  currency: ProjectCostCurrency
+  items: Array<{ category: CostLineItem['category']; amount: number; description?: string | null }>
+}
+
+export interface ProjectCostProposalDraft extends Omit<ProjectCostProposalCreatePayload, 'items'> {
+  items: ProjectCostProposalLineItem[]
+  total_amount: number
+  monthly_recurring_amount: number
 }
 
 export interface FeasibilityRequestPayload {
@@ -799,6 +927,13 @@ export function getClarificationBrief(sessionId: string): Promise<ClarificationG
   )
 }
 
+export function generateBriefTechnologySuggestions(sessionId: string): Promise<ClarificationGeneratedBrief> {
+  return request<ClarificationGeneratedBrief>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/brief/technical-suggestions`,
+    { method: 'POST' },
+  )
+}
+
 export function getProjectAssignments(sessionId: string): Promise<ProjectAssignmentsResponse> {
   return request<ProjectAssignmentsResponse>(`/clarification-sessions/${encodeURIComponent(sessionId)}/assignments`)
 }
@@ -937,10 +1072,77 @@ export function explainClarificationTerm(
   )
 }
 
+export async function getImplementationPlan(sessionId: string): Promise<ImplementationPlan | null> {
+  try {
+    return await request<ImplementationPlan>(
+      `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan`,
+    )
+  } catch (cause) {
+    if (cause instanceof ApiRequestError && cause.status === 404) return null
+    throw cause
+  }
+}
+
+export function generateImplementationPlan(sessionId: string): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan`,
+    { method: 'POST', body: JSON.stringify({}) },
+  )
+}
+
+export function requestImplementationPlanAdjustment(
+  sessionId: string,
+  payload: ImplementationPlanFeedbackPayload,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/adjustments`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function approveImplementationPlan(
+  sessionId: string,
+  payload: ImplementationPlanApprovalPayload,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/approvals`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function completeImplementationPhase(
+  sessionId: string,
+  phaseId: string,
+  expectedVersion: number,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/phases/${encodeURIComponent(phaseId)}/completion`,
+    { method: 'POST', body: JSON.stringify({ expected_version: expectedVersion }) },
+  )
+}
+
+export function getImplementationPlanReview(sessionId: string): Promise<ProjectReview | null> {
+  return request<ProjectReview | null>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/review`,
+    { cache: 'no-store' },
+  )
+}
+
+export function submitImplementationPlanReview(
+  sessionId: string,
+  payload: ProjectReviewPayload,
+): Promise<ProjectReview> {
+  return request<ProjectReview>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/review`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
 export async function getSessionFeasibility(sessionId: string): Promise<FeasibilityReport | null> {
   try {
     return await request<FeasibilityReport>(
       `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`,
+      { cache: 'no-store' },
     )
   } catch (cause) {
     if (cause instanceof ApiRequestError && cause.status === 404) {
@@ -989,6 +1191,45 @@ export function reassessSessionFeasibility(
 export function getSessionFeasibilityHistory(sessionId: string): Promise<FeasibilityReport[]> {
   return request<FeasibilityReport[]>(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility/history`,
+    { cache: 'no-store' },
+  )
+}
+
+export function getSessionCostProposal(sessionId: string): Promise<ProjectCostProposal | null> {
+  return request<ProjectCostProposal | null>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/cost-proposal`,
+    { cache: 'no-store' },
+  )
+}
+
+export function generateSessionCostProposalDraft(
+  sessionId: string,
+  payload: ProjectCostProposalDraftPayload,
+): Promise<ProjectCostProposalDraft> {
+  return request<ProjectCostProposalDraft>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/cost-proposal/draft`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function submitSessionCostProposal(
+  sessionId: string,
+  payload: ProjectCostProposalCreatePayload,
+): Promise<ProjectCostProposal> {
+  return request<ProjectCostProposal>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/cost-proposal`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function decideSessionCostProposal(
+  sessionId: string,
+  proposalId: string,
+  payload: { version: number; decision: 'approved' | 'rejected'; note?: string },
+): Promise<ProjectCostProposal> {
+  return request<ProjectCostProposal>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/cost-proposal/${encodeURIComponent(proposalId)}/decision`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
   )
 }
 
@@ -1087,6 +1328,20 @@ export interface FreelancerProfile {
   preferred_budget_range: string | null
   preferred_project_duration: string | null
   weekly_capacity: string | null
+  // Rate card fields
+  preferred_currency: string
+  hourly_rate: number | null
+  ui_ux_hourly_rate: number | null
+  frontend_hourly_rate: number | null
+  backend_hourly_rate: number | null
+  database_hourly_rate: number | null
+  security_hourly_rate: number | null
+  ai_hourly_rate: number | null
+  integration_hourly_rate: number | null
+  infra_hourly_rate: number | null
+  qa_devops_hourly_rate: number | null
+  maintenance_monthly_rate: number | null
+  rate_card_configured: boolean
   profile_completed: boolean
   completion_percentage: number
   missing_required_fields: string[]
@@ -1110,6 +1365,19 @@ export interface FreelancerProfileUpdateInput {
   preferred_budget_range: string | null
   preferred_project_duration: string | null
   weekly_capacity: string | null
+  // Rate card fields
+  preferred_currency?: string
+  hourly_rate?: number | null
+  ui_ux_hourly_rate?: number | null
+  frontend_hourly_rate?: number | null
+  backend_hourly_rate?: number | null
+  database_hourly_rate?: number | null
+  security_hourly_rate?: number | null
+  ai_hourly_rate?: number | null
+  integration_hourly_rate?: number | null
+  infra_hourly_rate?: number | null
+  qa_devops_hourly_rate?: number | null
+  maintenance_monthly_rate?: number | null
 }
 
 export interface ClientProfile {
@@ -1209,6 +1477,12 @@ export type NotificationType =
   | 'PROJECT_BRIEF_APPROVED'
   | 'FEASIBILITY_REPORT_READY'
   | 'FEASIBILITY_PLAN_APPROVAL_UPDATED'
+  | 'IMPLEMENTATION_PLAN_READY_FOR_REVIEW'
+  | 'IMPLEMENTATION_PLAN_ADJUSTMENT_REQUESTED'
+  | 'IMPLEMENTATION_PLAN_READY_FOR_CLIENT'
+  | 'IMPLEMENTATION_PLAN_APPROVED'
+  | 'PROJECT_COST_PROPOSAL_SUBMITTED'
+  | 'PROJECT_COST_PROPOSAL_DECIDED'
 
 export interface AppNotification {
   id: string

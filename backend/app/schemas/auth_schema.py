@@ -66,7 +66,7 @@ class CsrfResponse(BaseModel):
 class FreelancerAssignmentsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    assigned_freelancer_ids: list[str] = Field(default_factory=list, max_length=20)
+    assigned_freelancer_ids: list[str] = Field(default_factory=list, max_length=1)
 
     @field_validator("assigned_freelancer_ids")
     def unique_freelancer_ids(cls, value: list[str]) -> list[str]:

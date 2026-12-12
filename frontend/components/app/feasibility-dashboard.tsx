@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -17,27 +17,24 @@ import {
   Loader2,
   Printer,
   RefreshCw,
-  Share2,
   ShieldAlert,
-  X,
 } from 'lucide-react'
 import { AiAnalysisLoader } from '@/components/ui/ai-loader'
 import { BriefReadyAiMark } from '@/components/ui/briefready-ai-mark'
+import { Link } from '@/components/navigation/link'
 import {
   assessSessionFeasibility,
-  getProjectAssignments,
   getSessionFeasibilityHistory,
-  listFreelancers,
   requestSessionFeasibilityRevision,
   resolveSessionFeasibilityRevision,
-  updateProjectAssignments,
   updateSessionFeasibilityApprovals,
+  getSessionCostProposal,
   type AdvisoryRecommendation,
   type ClarificationSession,
   type FeasibilityEvidenceRef,
   type FeasibilityReport,
   type FeasibilityRevisionRequestEntry,
-  type FreelancerOption,
+  type ProjectCostProposal,
   type RecommendationDecisionRecord,
   type RevisionTargetArea,
 } from '@/lib/clarification-api'
@@ -51,9 +48,7 @@ import {
   formatCurrencyRange,
   formatFeasibilityDate,
   formatBudgetOverride,
-  INTELLIGENCE_STATUS_META,
   normalizeFeasibilityReport,
-  PLAN_APPROVAL_META,
   RECOMMENDATION_CATEGORY_LABELS,
   RECOMMENDATION_TARGET_DIMENSION_LABELS,
   REVISION_STATUS_META,
@@ -72,6 +67,14 @@ const DIMENSION_ICONS = {
 } as const
 
 const SUPPORTED_BUDGET_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'CAD', 'AUD'] as const
+const FEASIBILITY_REPORT_PAGES = [
+  'Overall assessment',
+  'Feasibility dimensions',
+  'Budget and risks',
+  'Recommendations and open information',
+  'Effort and cost',
+  'Delivery plan and review',
+] as const
 
 function EvidenceList({ refs }: { refs: FeasibilityEvidenceRef[] }) {
   if (!refs.length) return null
@@ -211,6 +214,8 @@ export interface FeasibilityDashboardProps {
   onReportChange?: (report: FeasibilityReport) => void
   onRetryLoad?: () => void
   onJumpToQuestion?: (questionId: string) => void
+  onFindFreelancer?: () => void
+  onCostProposalChange?: (proposal: ProjectCostProposal | null) => void
 }
 
 export function FeasibilityDashboard({
@@ -225,12 +230,16 @@ export function FeasibilityDashboard({
   onReportChange,
   onRetryLoad,
   onJumpToQuestion,
+  onFindFreelancer,
+  onCostProposalChange,
 }: FeasibilityDashboardProps) {
   const effectiveCanApprovePlan = canApprovePlan ?? (userRole === 'CLIENT' || userRole === 'FREELANCER')
   const [selectedVersionReport, setSelectedVersionReport] = useState<FeasibilityReport | null>(null)
   const activeRawReport = selectedVersionReport ?? rawReport
   const report = useMemo(() => (activeRawReport ? normalizeFeasibilityReport(activeRawReport) : null), [activeRawReport])
   const [history, setHistory] = useState<FeasibilityReport[]>([])
+  const [reportPageIndex, setReportPageIndex] = useState(0)
+  const [printingAllPages, setPrintingAllPages] = useState(false)
   const [assessing, setAssessing] = useState(false)
   const [updatingApprovals, setUpdatingApprovals] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -251,66 +260,41 @@ export function FeasibilityDashboard({
   const [revisionError, setRevisionError] = useState('')
   const [resolvingRevisionId, setResolvingRevisionId] = useState('')
   const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({})
-  const [showShareDialog, setShowShareDialog] = useState(false)
-  const [shareLoading, setShareLoading] = useState(false)
-  const [shareSaving, setShareSaving] = useState(false)
-  const [shareError, setShareError] = useState('')
-  const [shareSuccess, setShareSuccess] = useState('')
-  const [eligibleFreelancers, setEligibleFreelancers] = useState<FreelancerOption[]>([])
-  const [selectedFreelancerIds, setSelectedFreelancerIds] = useState<string[]>([])
-  const [sharedCount, setSharedCount] = useState<number | null>(null)
+  const [costProposal, setCostProposal] = useState<ProjectCostProposal | null>(null)
   const inFlightRef = useRef(false)
   const isFreelancerView = userRole === 'FREELANCER'
   const canManageScope = !readOnly && !isFreelancerView
 
-  async function openShareDialog() {
-    setShowShareDialog(true)
-    setShareLoading(true)
-    setShareError('')
-    setShareSuccess('')
+  const loadCostProposal = useCallback(async () => {
+    if (!sessionId) return
     try {
-      const [assignments, directory] = await Promise.all([
-        getProjectAssignments(sessionId),
-        listFreelancers({ limit: 50 }),
-      ])
-      const assignedIds = assignments.assigned_freelancers.map((f) => f.id)
-      setSelectedFreelancerIds(assignedIds)
-      setSharedCount(assignedIds.length)
-      const byId = new Map<string, FreelancerOption>()
-      for (const f of assignments.assigned_freelancers) byId.set(f.id, f)
-      for (const f of directory.items) if (!byId.has(f.id)) byId.set(f.id, f)
-      setEligibleFreelancers(Array.from(byId.values()))
-    } catch (cause) {
-      setShareError(safeFeasibilityErrorMessage(cause, 'Unable to load eligible freelancers.'))
-    } finally {
-      setShareLoading(false)
+      const proposal = await getSessionCostProposal(sessionId)
+      setCostProposal(proposal)
+      onCostProposalChange?.(proposal)
+    } catch {
+      setCostProposal(null)
+      onCostProposalChange?.(null)
     }
-  }
-
-  async function confirmShareWithFreelancers() {
-    if (shareSaving) return
-    setShareSaving(true)
-    setShareError('')
-    setShareSuccess('')
-    try {
-      const res = await updateProjectAssignments(sessionId, selectedFreelancerIds)
-      setSharedCount(selectedFreelancerIds.length)
-      setShareSuccess(
-        selectedFreelancerIds.length > 0
-          ? `${res.message || 'Shared'} Report v${report?.report_version ?? 1} is now accessible to ${selectedFreelancerIds.length} freelancer${selectedFreelancerIds.length === 1 ? '' : 's'}.`
-          : 'Sharing removed; report is private to your workspace.',
-      )
-      setShowShareDialog(false)
-    } catch (cause) {
-      setShareError(safeFeasibilityErrorMessage(cause, 'Could not update freelancer sharing.'))
-    } finally {
-      setShareSaving(false)
-    }
-  }
+  }, [sessionId, onCostProposalChange])
 
   useEffect(() => {
     setSelectedVersionReport(null)
   }, [rawReport?.report_id])
+
+  useEffect(() => {
+    setReportPageIndex(0)
+  }, [report?.report_id])
+
+  useEffect(() => {
+    if (!printingAllPages) return
+    const afterPrint = () => setPrintingAllPages(false)
+    window.addEventListener('afterprint', afterPrint)
+    const frame = window.requestAnimationFrame(() => window.print())
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('afterprint', afterPrint)
+    }
+  }, [printingAllPages])
 
   useEffect(() => {
     if (!sessionId || !rawReport) {
@@ -331,6 +315,15 @@ export function FeasibilityDashboard({
       cancelled = true
     }
   }, [sessionId, rawReport?.report_id, rawReport?.updated_at])
+
+  useEffect(() => {
+    if (!sessionId) {
+      setCostProposal(null)
+      onCostProposalChange?.(null)
+      return
+    }
+    void loadCostProposal()
+  }, [sessionId, rawReport?.report_id, onCostProposalChange, loadCostProposal])
 
   async function reviewRecommendation(rec: AdvisoryRecommendation, decision: 'accepted' | 'ignored') {
     if (!report || updatingApprovals) return
@@ -517,6 +510,18 @@ export function FeasibilityDashboard({
   }
 
   const budgetMissing = !report?.budget_feasibility?.budget_provided || report?.budget_feasibility?.status === 'insufficient_information'
+  const currentUserPlanApproval = userRole === 'CLIENT'
+    ? report?.plan_approval?.client_approved
+    : userRole === 'FREELANCER'
+      ? report?.plan_approval?.freelancer_approved
+      : false
+  const showPlanApprovalAction = Boolean(
+    report
+    && effectiveCanApprovePlan
+    && (userRole === 'CLIENT' || userRole === 'FREELANCER')
+    && Boolean(report.timeline_plan)
+    && report.timeline_plan?.plan_available !== false,
+  )
 
   const constraintForm = showConstraintInputs && (
     <div className="mt-4 grid gap-3 rounded-xl border-2 border-emerald-400 bg-emerald-50/70 p-4 shadow-sm sm:grid-cols-2">
@@ -610,7 +615,7 @@ export function FeasibilityDashboard({
     <section
       id="feasibility-dashboard"
       aria-label="Feasibility validation dashboard"
-      className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 relative"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -635,15 +640,6 @@ export function FeasibilityDashboard({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => void openShareDialog()}
-              disabled={assessing}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-3.5 text-xs font-semibold leading-none whitespace-nowrap text-white shadow-xs transition hover:bg-[#094e3a] disabled:opacity-50"
-            >
-              <Share2 className="size-3.5 shrink-0" aria-hidden="true" />
-              Share with Freelancer
-            </button>
-            <button
-              type="button"
               onClick={() => setShowConstraintInputs((prev) => !prev)}
               disabled={assessing}
               className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border px-3 text-xs font-semibold leading-none whitespace-nowrap transition disabled:opacity-50 ${
@@ -657,7 +653,7 @@ export function FeasibilityDashboard({
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => setPrintingAllPages(true)}
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border border-slate-200 bg-white px-3 text-xs font-semibold leading-none whitespace-nowrap text-slate-700 hover:bg-slate-50"
             >
               <Printer className="size-3.5 shrink-0" aria-hidden="true" />
@@ -676,6 +672,23 @@ export function FeasibilityDashboard({
               )}
               {assessing ? 'Reassessing…' : 'Reassess'}
             </button>
+            {userRole === 'CLIENT' && onFindFreelancer && (
+              <button
+                type="button"
+                onClick={onFindFreelancer}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-3.5 text-xs font-semibold leading-none whitespace-nowrap text-white shadow-xs transition hover:bg-[#094e3a]"
+              >
+                Next: Find a freelancer <ArrowRight className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+            {userRole === 'CLIENT' && (
+              <Link
+                href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/cost-estimate`}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold leading-none whitespace-nowrap text-emerald-900 hover:bg-emerald-100"
+              >
+                {costProposal ? 'Review cost estimate' : 'Cost estimate'} <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            )}
           </div>
         )}
 
@@ -690,6 +703,36 @@ export function FeasibilityDashboard({
               <ShieldAlert className="size-4 text-indigo-700" aria-hidden="true" />
               {showRevisionForm ? 'Close revision form' : 'Request Feasibility Revision'}
             </button>
+          </div>
+        )}
+
+        {showPlanApprovalAction && report && (
+          <div className="flex items-center">
+            {report.is_stale ? (
+              <span className="inline-flex h-9 items-center rounded-[9px] border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-900">
+                Reassess before approval
+              </span>
+            ) : currentUserPlanApproval ? (
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900">
+                <CheckCircle2 className="size-3.5" aria-hidden="true" /> Approved by you
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={updatingApprovals || assessing}
+                onClick={() => void handlePlanApproval()}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-3.5 text-xs font-semibold leading-none whitespace-nowrap text-white shadow-xs transition hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {updatingApprovals
+                  ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  : <Check className="size-3.5" aria-hidden="true" />}
+                {updatingApprovals
+                  ? 'Saving approval…'
+                  : userRole === 'FREELANCER'
+                    ? 'Approve as freelancer'
+                    : 'Approve project plan'}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -781,121 +824,11 @@ export function FeasibilityDashboard({
         </div>
       )}
 
-      {(statusMessage || shareSuccess) && (
+      {statusMessage && (
         <p role="status" className="mt-4 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900">
           <CheckCircle2 className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
-          {shareSuccess || statusMessage}
+          {statusMessage}
         </p>
-      )}
-
-      {showShareDialog && (
-        <div
-          className="fixed inset-0 z-[var(--z-modal)] overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="share-report-dialog-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !shareSaving) setShowShareDialog(false)
-          }}
-        >
-          <div className="flex min-h-full items-center justify-center p-4">
-            <div className="br-popup-surface w-full max-w-lg rounded-[var(--radius-dialog)] p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#075B46]">
-                    Controlled report sharing
-                  </p>
-                  <h3 id="share-report-dialog-title" className="mt-1 text-lg font-bold text-foreground">
-                    Share Feasibility Report {report ? `v${report.report_version}` : ''} with Freelancer
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowShareDialog(false)}
-                  aria-label="Close share dialog"
-                  className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
-                >
-                  <X className="size-4" aria-hidden="true" />
-                </button>
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Select eligible freelancers to grant authorized access to this project&apos;s brief, requirements, and persisted feasibility report.
-              </p>
-
-              {shareLoading ? (
-                <div className="mt-4 flex items-center gap-2 rounded-xl border p-4 text-xs text-muted-foreground" role="status">
-                  <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
-                  Loading eligible freelancers…
-                </div>
-              ) : eligibleFreelancers.length === 0 ? (
-                <div className="mt-4 rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
-                  <p>No active freelancers are available in your directory yet.</p>
-                </div>
-              ) : (
-                <ul className="mt-4 max-h-60 space-y-2 overflow-y-auto">
-                  {eligibleFreelancers.map((freelancer) => {
-                    const checked = selectedFreelancerIds.includes(freelancer.id)
-                    return (
-                      <li key={freelancer.id}>
-                        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-white/80 px-3.5 py-2.5 hover:bg-emerald-50/40">
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold text-foreground">{freelancer.full_name}</span>
-                            <span className="block truncate text-xs text-muted-foreground">
-                              {freelancer.headline || freelancer.primary_domains?.slice(0, 2).join(', ') || 'Active freelancer'}
-                            </span>
-                          </span>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => {
-                              setSelectedFreelancerIds((prev) =>
-                                e.target.checked
-                                  ? [...prev, freelancer.id]
-                                  : prev.filter((id) => id !== freelancer.id),
-                              )
-                            }}
-                            className="size-4 accent-[#075B46]"
-                          />
-                        </label>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-
-              {shareError && (
-                <p role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                  {shareError}
-                </p>
-              )}
-
-              <div className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {sharedCount !== null ? `Currently shared with ${sharedCount}` : 'Private to your workspace'}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowShareDialog(false)}
-                    disabled={shareSaving}
-                    className="inline-flex h-9 items-center justify-center rounded-[9px] border px-3.5 text-xs font-semibold text-foreground hover:bg-muted"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={shareSaving || shareLoading}
-                    onClick={() => void confirmShareWithFreelancers()}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-4 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:opacity-50"
-                  >
-                    {shareSaving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Share2 className="size-3.5" aria-hidden="true" />}
-                    {shareSaving ? 'Sharing…' : 'Confirm sharing'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       )}
 
       {(loadError || actionError) && (
@@ -1004,39 +937,98 @@ export function FeasibilityDashboard({
             </div>
           )}
 
+          <div className="grid gap-4 lg:grid-cols-[190px_minmax(0,1fr)]">
+            <nav
+              aria-label="Feasibility report pages"
+              className="self-start rounded-xl border border-slate-200 bg-slate-50/70 p-3 print:hidden lg:sticky lg:top-4"
+            >
+              <p className="px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                Report pages
+              </p>
+              <div className="flex gap-1.5 overflow-x-auto lg:flex-col lg:overflow-visible">
+                {FEASIBILITY_REPORT_PAGES.map((page, index) => (
+                  <button
+                    key={page}
+                    type="button"
+                    aria-current={reportPageIndex === index ? 'page' : undefined}
+                    onClick={() => setReportPageIndex(index)}
+                    className={`flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition lg:w-full ${
+                      reportPageIndex === index
+                        ? 'bg-emerald-100 font-semibold text-emerald-900 ring-1 ring-emerald-200'
+                        : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                    }`}
+                  >
+                    <span className="font-mono text-[10px] text-slate-400">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <span>{page}</span>
+                  </button>
+                ))}
+              </div>
+            </nav>
+
+            <div className="min-w-0 space-y-6">
+              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 print:hidden">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-800">
+                      Report page {String(reportPageIndex + 1).padStart(2, '0')} / {String(FEASIBILITY_REPORT_PAGES.length).padStart(2, '0')}
+                    </p>
+                    <h3 className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {FEASIBILITY_REPORT_PAGES[reportPageIndex]}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={reportPageIndex === 0}
+                      onClick={() => setReportPageIndex((current) => Math.max(0, current - 1))}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ArrowRight className="size-3.5 rotate-180" aria-hidden="true" />
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reportPageIndex === FEASIBILITY_REPORT_PAGES.length - 1}
+                      onClick={() => setReportPageIndex((current) => Math.min(FEASIBILITY_REPORT_PAGES.length - 1, current + 1))}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#075B46] px-3 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next page
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-3 h-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                  <div
+                    className="h-full rounded-full bg-emerald-600 transition-[width] duration-300"
+                    style={{ width: `${((reportPageIndex + 1) / FEASIBILITY_REPORT_PAGES.length) * 100}%` }}
+                  />
+                </div>
+              </div>
+
+              <div aria-live="polite" aria-label={FEASIBILITY_REPORT_PAGES[reportPageIndex]}>
+            {(printingAllPages || reportPageIndex === 0) && (
+              <div className="space-y-6">
           {/* A. Overall Assessment */}
           <section
             aria-labelledby="feasibility-overall-heading"
-            className={`rounded-xl border p-5 ${VERDICT_META[report.overall_verdict].surfaceClass}`}
+            className={`rounded-2xl border p-5 shadow-sm ${VERDICT_META[report.overall_verdict].surfaceClass}`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-4">
+              <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                  A. Overall assessment
+                  Overall assessment
                 </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-flex rounded-full border px-3 py-1 text-sm font-bold ${VERDICT_META[report.overall_verdict].badgeClass}`}
                   >
                     {VERDICT_META[report.overall_verdict].label}
                   </span>
-                  {report.project_status && (
-                    <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${INTELLIGENCE_STATUS_META[report.project_status].badgeClass}`}
-                    >
-                      {INTELLIGENCE_STATUS_META[report.project_status].label}
-                    </span>
-                  )}
-                  <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                    Version {report.report_version} · {report.report_id}
+                  <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
+                    Version {report.report_version}
                   </span>
-                  {report.plan_approval && (
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PLAN_APPROVAL_META[report.plan_approval.status].badgeClass}`}
-                    >
-                      {PLAN_APPROVAL_META[report.plan_approval.status].label}
-                    </span>
-                  )}
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       report.is_stale
@@ -1048,9 +1040,9 @@ export function FeasibilityDashboard({
                   </span>
                 </div>
               </div>
-              <div className="text-left text-xs text-slate-600 sm:text-right">
-                <p><strong className="text-slate-800">Assessed:</strong> {formatFeasibilityDate(report.updated_at || report.created_at)}</p>
-                <p><strong className="text-slate-800">Session revision:</strong> {report.session_revision}</p>
+              <div className="shrink-0 rounded-lg border border-slate-200/80 bg-white/80 px-3 py-2 text-xs text-slate-600">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Assessed</p>
+                <p className="mt-0.5 font-medium text-slate-800">{formatFeasibilityDate(report.updated_at || report.created_at)}</p>
               </div>
             </div>
 
@@ -1100,7 +1092,7 @@ export function FeasibilityDashboard({
               <div className="mt-3 rounded-lg border border-slate-200 bg-white/85 px-3.5 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">
-                    Shared review &amp; mutual agreement (Version {report.report_version})
+                    Plan approval
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <span
@@ -1119,23 +1111,27 @@ export function FeasibilityDashboard({
                           : 'border-slate-200 bg-slate-50 text-slate-700'
                       }`}
                     >
-                      Assigned freelancer: {report.plan_approval.freelancer_approved ? 'Approved' : 'Pending'}
+                      Freelancer: {report.plan_approval.freelancer_approved ? 'Approved' : 'Pending'}
                     </span>
                   </div>
                 </div>
                 <p className="mt-1.5 text-slate-600">
-                  {isFreelancerView
-                    ? 'You see the exact same report version as the client. Challenge estimates or risks via Request Feasibility Revision, or approve this plan version while the client retains scope & budget control.'
-                    : 'Both client and assigned freelancer review this exact report version and must approve the same non-stale version before proceeding.'}
+                  Both parties must approve this report version before work proceeds.
                 </p>
               </div>
             )}
-            {report.disclaimer && (
-              <p className="mt-3 text-xs text-slate-600">{report.disclaimer}</p>
+            {report.recommendations.length > 0 && (
+              <p className="mt-3 text-xs text-slate-500">
+                Recommendations do not change confirmed scope.
+              </p>
             )}
           </section>
+              </div>
+            )}
 
           {/* B. Feasibility Dimensions */}
+            {(printingAllPages || reportPageIndex === 1) && (
+              <div className="space-y-6">
           <section aria-labelledby="feasibility-dimensions-heading">
             <h3 id="feasibility-dimensions-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
               B. Feasibility dimensions
@@ -1216,8 +1212,12 @@ export function FeasibilityDashboard({
               })}
             </div>
           </section>
+              </div>
+            )}
 
           {/* C. Budget and Timeline */}
+            {(printingAllPages || reportPageIndex === 2) && (
+              <div className="space-y-6">
           <section aria-labelledby="feasibility-constraints-heading">
             <h3 id="feasibility-constraints-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
               C. Budget and timeline constraints
@@ -1381,7 +1381,12 @@ export function FeasibilityDashboard({
             )}
           </section>
 
+              </div>
+            )}
+
           {/* E. Recommendations */}
+            {(printingAllPages || reportPageIndex === 3) && (
+              <div className="space-y-6">
           <section aria-labelledby="feasibility-recommendations-heading">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 id="feasibility-recommendations-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
@@ -1486,9 +1491,12 @@ export function FeasibilityDashboard({
               </p>
             )}
           </section>
+              </div>
+            )}
 
           {/* G. Cost & Effort Estimation */}
-          {report.cost_estimate && (
+            {(printingAllPages || reportPageIndex === 4) && userRole !== 'FREELANCER' && report.cost_estimate && (
+              <div className="space-y-6">
             <section aria-labelledby="feasibility-cost-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 id="feasibility-cost-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
@@ -1629,9 +1637,17 @@ export function FeasibilityDashboard({
 
               <p className="mt-2 text-xs text-slate-500">{report.cost_estimate.disclaimer}</p>
             </section>
-          )}
+              </div>
+            )}
+            {(printingAllPages || reportPageIndex === 4) && userRole !== 'FREELANCER' && !report.cost_estimate && (
+              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
+                Cost estimates are not available in this report.
+              </p>
+            )}
 
           {/* H. Dynamic Delivery Timeline & Milestones */}
+            {(printingAllPages || reportPageIndex === 5) && (
+              <div className="space-y-6">
           {report.timeline_plan && (
             <section aria-labelledby="feasibility-timeline-plan-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1652,16 +1668,6 @@ export function FeasibilityDashboard({
                       ? 'This report is stale. The project owner must reassess it before plan approval.'
                       : 'This report is stale. Reassess it before approving the plan.'}
                   </p>
-                ) : effectiveCanApprovePlan && report.timeline_plan.plan_available !== false ? (
-                  <button
-                    type="button"
-                    disabled={updatingApprovals}
-                    onClick={() => void handlePlanApproval()}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-                  >
-                    <Check className="size-3.5" aria-hidden="true" />
-                    {userRole === 'FREELANCER' ? 'Approve plan (Freelancer)' : 'Approve project plan'}
-                  </button>
                 ) : null}
               </div>
 
@@ -1833,6 +1839,42 @@ export function FeasibilityDashboard({
               )}
             </section>
           )}
+          {(printingAllPages || reportPageIndex === 5) &&
+            !report.timeline_plan &&
+            !((report.revision_requests?.length ?? 0) > 0 || isFreelancerView) && (
+              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
+                A delivery plan and collaboration review are not available in this report.
+              </p>
+            )}
+              </div>
+            )}
+
+              </div>
+              <div className="flex items-center justify-between gap-3 print:hidden">
+                <button
+                  type="button"
+                  disabled={reportPageIndex === 0}
+                  onClick={() => setReportPageIndex((current) => Math.max(0, current - 1))}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ArrowRight className="size-3.5 rotate-180" aria-hidden="true" />
+                  Previous page
+                </button>
+                <span className="text-xs text-slate-500">
+                  {String(reportPageIndex + 1).padStart(2, '0')} of {String(FEASIBILITY_REPORT_PAGES.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  disabled={reportPageIndex === FEASIBILITY_REPORT_PAGES.length - 1}
+                  onClick={() => setReportPageIndex((current) => Math.min(FEASIBILITY_REPORT_PAGES.length - 1, current + 1))}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#075B46] px-3 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next page
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </section>

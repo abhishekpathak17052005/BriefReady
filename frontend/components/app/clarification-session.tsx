@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, Loader2, MessageCircle, Quote } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, ListChecks, Loader2, MessageCircle, Quote } from 'lucide-react'
 import { RequirementExplanationPopover } from '@/components/ui/ai-explanation-popover'
 import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
 import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
@@ -32,6 +32,8 @@ import { FeasibilityDashboard } from '@/components/app/feasibility-dashboard'
 import { FreelancerAssignmentPanel } from '@/components/app/freelancer-assignment-panel'
 import { PrdBriefEditor } from '@/components/app/prd-brief-editor'
 import { ProjectAgreementPanel } from '@/components/app/project-agreement-panel'
+import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
+import { ProjectPhaseTimeline } from '@/components/app/project-phase-timeline'
 import { useAuth } from '@/components/auth/auth-provider'
 
 const STATUS_GROUPS: { status: RequirementStatus; label: string; hint: string }[] = [
@@ -89,11 +91,11 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
   const unclearCount = activeRequirements.filter((item) => item.status === 'unclear').length
   const missingCount = activeRequirements.filter((item) => item.status === 'missing').length
   return (
-    <section aria-labelledby="requirements-heading" className="glass-panel flex flex-col gap-4 rounded-2xl border p-4 md:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section aria-labelledby="requirements-heading" className="glass-panel flex flex-col gap-3 rounded-xl border p-3 md:p-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id="requirements-heading" className="text-lg font-semibold">Refined requirements</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Client answers are shown separately from quotes in the original request.</p>
+          <h2 id="requirements-heading" className="text-base font-semibold">Refined requirements</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Client answers are shown separately from quotes in the original request.</p>
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs tabular-nums" aria-label="Requirement classification summary">
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
@@ -120,7 +122,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
               key={group.status}
               aria-label={`${group.label} requirements`}
               className={cn(
-                'rounded-xl border p-3.5 sm:p-4',
+                'rounded-lg border p-2.5 sm:p-3',
                 group.status === 'confirmed' && 'border-emerald-200/80 bg-emerald-50/40',
                 group.status === 'unclear' && 'border-amber-200/80 bg-amber-50/40',
                 group.status === 'missing' && 'border-slate-200/90 bg-slate-50/60',
@@ -141,7 +143,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                   {items.length}
                 </span>
               </div>
-              <ul className="mt-2.5 flex flex-col gap-2.5">
+              <ul className="mt-2 flex flex-col gap-2">
                 {items.map((item) => {
                   const isSkipped = session.questions.some(
                     (question) =>
@@ -154,7 +156,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                     <li
                       key={item.id}
                       className={cn(
-                        'rounded-xl border bg-white/90 p-3.5 shadow-2xs',
+                        'rounded-lg border bg-white/90 p-2.5 shadow-2xs',
                         group.status === 'confirmed' && 'border-emerald-200/70',
                         group.status === 'unclear' && 'border-amber-200/70',
                         group.status === 'missing' && 'border-slate-200/80',
@@ -191,7 +193,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.reason}</p>
                       )}
                       {item.source_quote && (
-                        <blockquote className="mt-2.5 rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-3 py-2 text-xs text-foreground">
+                        <blockquote className="mt-2 rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-2.5 py-1.5 text-xs text-foreground">
                           <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#075B46]">
                             <Quote className="size-3 shrink-0" aria-hidden="true" />
                             Source evidence
@@ -200,7 +202,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                         </blockquote>
                       )}
                       {item.client_answer !== null && (
-                        <div className="mt-2.5 rounded-lg border border-brand/25 bg-white px-3 py-2">
+                        <div className="mt-2 rounded-lg border border-brand/25 bg-white px-2.5 py-1.5">
                           <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Client answer</p>
                           <p className="mt-1 whitespace-pre-wrap text-[13px] text-foreground">{item.client_answer}</p>
                         </div>
@@ -222,6 +224,7 @@ export function ClarificationSessionPage() {
   const canAnswerClarifications = user?.role === 'CLIENT' || user?.role === 'ADMIN'
   const { sessionId = '' } = useParams()
   const [session, setSession] = useState<ClarificationSession | null>(null)
+  const [continueWithUnresolved, setContinueWithUnresolved] = useState(false)
   const [selectedQuestionId, setSelectedQuestionId] = useState('')
   const [selectedOption, setSelectedOption] = useState('')
   const [selectedOptions, setSelectedOptions] = useState<string[]>([])
@@ -241,16 +244,18 @@ export function ClarificationSessionPage() {
   const [clientProfile, setClientProfile] = useState<ClientProfile | null>(null)
   const briefSectionRef = useRef<HTMLDivElement | null>(null)
 
-  async function refreshFeasibility(targetSessionId: string) {
+  async function refreshFeasibility(targetSessionId: string): Promise<FeasibilityReport | null> {
     setFeasibilityLoading(true)
     setFeasibilityError('')
     try {
       const latest = await getSessionFeasibility(targetSessionId)
       setFeasibilityReport(latest)
+      return latest
     } catch (cause) {
       setFeasibilityError(
         safeFeasibilityErrorMessage(cause, 'Saved feasibility report could not be loaded.'),
       )
+      return null
     } finally {
       setFeasibilityLoading(false)
     }
@@ -273,31 +278,17 @@ export function ClarificationSessionPage() {
         setSession(result)
         rememberClarificationSession(result)
         setSelectedQuestionId(result.current_question?.id ?? result.questions.find((item) => item.active)?.id ?? '')
-        setFeasibilityLoading(true)
-        const [briefResult, feasibilityResult, clientResult] = await Promise.allSettled([
-          result.generated_brief_id ? getClarificationBrief(result.session_id) : Promise.resolve(null),
-          getSessionFeasibility(result.session_id),
-          canAnswerClarifications
-            ? Promise.resolve(null)
-            : getSessionClientProfile(result.session_id).catch(() => null),
-        ])
-        if (!active) return
-        if (briefResult.status === 'fulfilled' && briefResult.value) {
-          setGeneratedBrief(briefResult.value)
-        } else if (briefResult.status === 'rejected') {
-          setBriefError(briefResult.reason instanceof Error ? briefResult.reason.message : 'The project brief could not be loaded.')
+        const continueKey = `briefready:clarification-quiz-continued:${result.session_id}`
+        let previouslyContinued = false
+        try {
+          previouslyContinued = window.sessionStorage.getItem(continueKey) === 'true'
+        } catch {
+          // The quiz remains usable when browser storage is unavailable.
         }
-        if (feasibilityResult.status === 'fulfilled') {
-          setFeasibilityReport(feasibilityResult.value)
-        } else {
-          setFeasibilityError(
-            safeFeasibilityErrorMessage(feasibilityResult.reason, 'Saved feasibility report could not be loaded.'),
-          )
-        }
-        if (clientResult.status === 'fulfilled' && clientResult.value) {
-          setClientProfile(clientResult.value)
-        }
-        setFeasibilityLoading(false)
+        setContinueWithUnresolved(previouslyContinued && result.progress.completion_status !== 'complete')
+        // Show the quiz as soon as its session is available. Brief, feasibility,
+        // and profile requests are deferred until the client finishes the quiz.
+        setLoading(false)
       })
       .catch((cause) => {
         if (active) setError(cause instanceof Error ? cause.message : 'This session could not be loaded.')
@@ -316,6 +307,67 @@ export function ClarificationSessionPage() {
   const selectedIndex = activeQuestions.findIndex((item) => item.id === selectedQuestionId)
   const question = selectedIndex >= 0 ? activeQuestions[selectedIndex] : null
   const questionPriority = question?.priority ?? (question?.required ? 'required' : 'optional')
+  const quizFinished = session?.progress.completion_status === 'complete' || continueWithUnresolved
+  const clientQuizOnly = user?.role === 'CLIENT'
+
+  useEffect(() => {
+    if (!session || saving || user?.role === 'CLIENT') return
+    let active = true
+    const requests = [
+      session.generated_brief_id ? getClarificationBrief(session.session_id) : Promise.resolve(null),
+      getSessionFeasibility(session.session_id),
+      user?.role === 'FREELANCER'
+        ? getSessionClientProfile(session.session_id).catch(() => null)
+        : Promise.resolve(null),
+    ] as const
+
+    setFeasibilityLoading(true)
+    void Promise.allSettled(requests).then(([briefResult, feasibilityResult, clientResult]) => {
+      if (!active) return
+      if (briefResult.status === 'fulfilled' && briefResult.value) {
+        setGeneratedBrief(briefResult.value)
+      } else if (briefResult.status === 'rejected') {
+        setBriefError(briefResult.reason instanceof Error ? briefResult.reason.message : 'The project brief could not be loaded.')
+      }
+      if (feasibilityResult.status === 'fulfilled') {
+        setFeasibilityReport(feasibilityResult.value)
+      } else {
+        setFeasibilityError(
+          safeFeasibilityErrorMessage(feasibilityResult.reason, 'Saved feasibility report could not be loaded.'),
+        )
+      }
+      if (clientResult.status === 'fulfilled' && clientResult.value) {
+        setClientProfile(clientResult.value)
+      }
+      setFeasibilityLoading(false)
+    })
+    return () => { active = false }
+  }, [session?.session_id, session?.revision, session?.generated_brief_id, saving, user?.role])
+
+  useEffect(() => {
+    if (user?.role !== 'FREELANCER' || !session?.session_id) return
+    let active = true
+    let refreshing = false
+    const refreshLatestReport = async () => {
+      if (refreshing || document.visibilityState !== 'visible') return
+      refreshing = true
+      try {
+        const latest = await getSessionFeasibility(session.session_id)
+        if (active) setFeasibilityReport(latest)
+      } catch {
+        // Keep the currently visible report; the explicit refresh action can retry.
+      } finally {
+        refreshing = false
+      }
+    }
+    window.addEventListener('focus', refreshLatestReport)
+    document.addEventListener('visibilitychange', refreshLatestReport)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshLatestReport)
+      document.removeEventListener('visibilitychange', refreshLatestReport)
+    }
+  }, [session?.session_id, user?.role])
 
   useEffect(() => {
     if (!question) {
@@ -412,7 +464,14 @@ export function ClarificationSessionPage() {
         rememberClarificationSession(updated)
         setSelectedQuestionId(updated.current_question?.id ?? targetQuestionId)
         setLastFailedSkipped(null)
-        void refreshFeasibility(updated.session_id)
+        if (updated.questions.some((item) => item.active && !session.questions.some((current) => current.id === item.id))) {
+          setContinueWithUnresolved(false)
+          try {
+            window.sessionStorage.removeItem(`briefready:clarification-quiz-continued:${updated.session_id}`)
+          } catch {
+            // The server state remains authoritative if browser storage is unavailable.
+          }
+        }
       },
       rollback: (snap, cause) => {
         setSession(snap.session)
@@ -440,6 +499,16 @@ export function ClarificationSessionPage() {
 
     if (!outcome.skipped) {
       setSaving(false)
+    }
+  }
+
+  function continueWithOpenDecisions() {
+    setContinueWithUnresolved(true)
+    if (!session) return
+    try {
+      window.sessionStorage.setItem(`briefready:clarification-quiz-continued:${session.session_id}`, 'true')
+    } catch {
+      // This is a view preference only; quiz answers remain persisted by the API.
     }
   }
 
@@ -536,9 +605,58 @@ export function ClarificationSessionPage() {
         <ArrowLeft className="size-3.5" aria-hidden="true" /> {user?.role === 'CLIENT' ? 'My projects' : 'Back to projects'}
       </Link>
 
-      {canAnswerClarifications ? (
-        <>
+      {clientQuizOnly && <>
+        <ProjectWorkflowProgress activeStep={2} />
+        {!quizFinished && (
           <motion.header
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="workflow-step-header rounded-2xl p-4 md:p-5"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 2 of 6 · Guided clarification</p>
+            <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Let’s make the project specific</h1>
+            <p className="mt-2 line-clamp-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
+          </motion.header>
+        )}
+      </>}
+
+      {!clientQuizOnly && <nav aria-label="Project planning" className="flex flex-wrap gap-2">
+        <Link
+          href={user?.role === 'FREELANCER'
+            ? `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility#delivery-project-brief-heading`
+            : `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/brief`}
+          className="inline-flex items-center gap-2 rounded-lg border bg-white/70 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-white"
+        >
+          <FileText className="size-3.5" aria-hidden="true" /> View project brief <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`}
+          className="inline-flex items-center gap-2 rounded-lg border bg-white/70 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-white"
+        >
+          <Check className="size-3.5" aria-hidden="true" /> View feasibility report <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan`}
+          className="inline-flex items-center gap-2 rounded-lg border bg-white/70 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-white"
+        >
+          <ListChecks className="size-3.5" aria-hidden="true" /> Implementation phases <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </nav>}
+
+      {canAnswerClarifications ? (
+        clientQuizOnly && quizFinished ? (
+          <section className="workflow-step-header flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-100">Step 2 complete</p>
+              <h2 className="mt-1 text-lg font-semibold text-white">Your clarification answers are saved</h2>
+              <p className="mt-1 text-sm text-emerald-50/90">Continue to a separate page to review and create the project brief.</p>
+            </div>
+            <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/brief`} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50">
+              Next: Create project brief <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </section>
+        ) : <>
+          {!clientQuizOnly && <motion.header
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE_OUT }}
@@ -547,7 +665,7 @@ export function ClarificationSessionPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 2 of 4 · AI guided clarification</p>
             <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Let’s make the project specific</h1>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
-          </motion.header>
+          </motion.header>}
 
           {question ? (
             <motion.section
@@ -726,6 +844,22 @@ export function ClarificationSessionPage() {
               </p>
             </section>
           )}
+          {clientQuizOnly && !quizFinished && canProceedWithOptionalUnresolved && (
+            <section className="glass-panel flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold text-foreground">All required questions are answered</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Continue while keeping {session.progress.remaining_questions} optional decision(s) unresolved. They will remain clearly marked as open.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={continueWithOpenDecisions}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-amber-300 bg-white px-4 text-sm font-semibold leading-none whitespace-nowrap text-amber-950 hover:bg-amber-50 disabled:pointer-events-none disabled:opacity-50"
+              >Continue with open decisions</button>
+            </section>
+          )}
         </>
       ) : (
         <>
@@ -733,82 +867,42 @@ export function ClarificationSessionPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE_OUT }}
-            className="glass-panel rounded-2xl border p-4 md:p-5"
+            className={`glass-panel rounded-2xl border ${user?.role === 'FREELANCER' ? 'p-3 md:p-4' : 'p-4 md:p-5'}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Assigned project workspace</p>
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-900">
+              <span className={`rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-900 ${user?.role === 'FREELANCER' ? 'text-[10px]' : 'text-xs'}`}>
                 {session.progress.answered_questions} of {session.progress.total_questions} client selections recorded
               </span>
             </div>
-            <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Client Scope &amp; Selected Decisions</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
+            <h1 className={`mt-1 font-bold tracking-tight ${user?.role === 'FREELANCER' ? 'text-lg md:text-xl' : 'text-xl md:text-2xl'}`}>Client Scope &amp; Selected Decisions</h1>
+            <p className={`mt-1.5 max-w-3xl leading-relaxed text-muted-foreground ${user?.role === 'FREELANCER' ? 'text-xs' : 'text-sm'}`}>{session.original_request}</p>
           </motion.header>
 
-          <section aria-labelledby="client-selections-heading" className="glass-panel rounded-2xl border p-4 md:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border/60 pb-3">
+          {user?.role === 'FREELANCER' && (
+            <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4">
               <div>
-                <h2 id="client-selections-heading" className="text-lg font-semibold">What the client selected</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Read-only summary of every clarification question and the option chosen by the client.
-                </p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Project estimate</p>
+                <h2 className="mt-1 text-base font-semibold">Prepare or review your cost proposal</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Price the feasibility workstreams and send your estimate to the client from its dedicated page.</p>
               </div>
-            </div>
-            {activeQuestions.length > 0 ? (
-              <ul className="mt-3 space-y-2.5">
-                {activeQuestions.map((item, idx) => {
-                  const chosenList = Array.isArray(item.selected_options) && item.selected_options.length > 0
-                    ? item.selected_options
-                    : item.answer
-                      ? [item.answer]
-                      : []
-                  return (
-                    <li key={item.id} className="rounded-xl border bg-white/80 p-3.5">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <p className="text-xs font-semibold text-slate-900">
-                          {idx + 1}. {item.question}
-                        </p>
-                        <span className={cn(
-                          'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                          chosenList.length > 0
-                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                            : item.skipped
-                              ? 'border border-slate-200 bg-slate-100 text-slate-700'
-                              : 'border border-amber-200 bg-amber-50 text-amber-800',
-                        )}>
-                          {chosenList.length > 0 ? 'Selected by client' : item.skipped ? 'Skipped by client' : 'Awaiting client'}
-                        </span>
-                      </div>
-                      {chosenList.length > 0 ? (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {chosenList.map((choice) => (
-                            <span
-                              key={choice}
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50/70 px-2.5 py-1 text-xs font-semibold text-emerald-950"
-                            >
-                              <Check className="size-3.5 text-emerald-700" aria-hidden="true" />
-                              {choice}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="mt-1.5 text-xs text-slate-500">
-                          {item.skipped ? 'The client chose to skip this optional decision.' : 'No selection submitted by the client yet.'}
-                        </p>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <p className="mt-3 rounded-lg border border-dashed bg-white/60 p-4 text-sm text-muted-foreground">
-                No clarification questions were recorded for this project yet.
-              </p>
-            )}
-          </section>
+              <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/cost-estimate`} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">
+                Open cost estimate <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </section>
+          )}
+
+          <ProjectPhaseTimeline
+            sessionId={session.session_id}
+            role={user?.role === 'FREELANCER' ? 'FREELANCER' : user?.role === 'ADMIN' ? 'ADMIN' : 'CLIENT'}
+            currentUserId={user?.id}
+            currentUserName={user?.full_name}
+          />
+
         </>
       )}
 
+      {!clientQuizOnly && user?.role !== 'FREELANCER' && <>
       <RequirementReview session={session} />
 
       {!generatedBrief && session.progress.completion_status !== 'complete' && (
@@ -817,7 +911,10 @@ export function ClarificationSessionPage() {
         </p>
       )}
 
-      {canAnswerClarifications && session.progress.completion_status === 'complete' && (
+      {canAnswerClarifications
+        && session.progress.completion_status === 'complete'
+        && !session.generated_brief_id
+        && !generatedBrief && (
         <section className="glass-panel flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold">Ready for your project brief?</h2>
@@ -882,8 +979,8 @@ export function ClarificationSessionPage() {
         loadError={feasibilityError}
         session={session}
         readOnly={!canAnswerClarifications}
-        userRole={user?.role === 'FREELANCER' || user?.role === 'ADMIN' ? user.role : 'CLIENT'}
-        canApprovePlan={user?.role === 'CLIENT' || user?.role === 'FREELANCER'}
+        userRole={user?.role === 'ADMIN' ? 'ADMIN' : 'CLIENT'}
+        canApprovePlan={user?.role === 'CLIENT' || user?.role === 'ADMIN'}
         onReportChange={(nextReport) => {
           setFeasibilityReport(nextReport)
           setFeasibilityError('')
@@ -923,6 +1020,7 @@ export function ClarificationSessionPage() {
           )}
         </div>
       )}
+      </>}
 
       <ProjectAgreementPanel
         sessionId={session.session_id}

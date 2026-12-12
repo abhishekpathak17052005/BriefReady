@@ -21,6 +21,7 @@ from app.schemas.clarification_brief_schema import (
     UpdateBriefSectionApprovalsRequest,
 )
 from app.services.clarification_brief_service import (
+    generate_brief_technology_suggestions,
     generate_brief_from_clarification_session,
     get_generated_clarification_brief,
     update_clarification_brief_approvals,
@@ -136,6 +137,20 @@ async def retrieve_session_brief(
     return await get_generated_clarification_brief(session_id, actor)
 
 
+@router.post("/{session_id}/brief/technical-suggestions", response_model=ClarificationBriefResponse)
+async def generate_session_brief_technology_suggestions(
+    session_id: SessionIdentifier,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
+) -> ClarificationBriefResponse:
+    try:
+        return await generate_brief_technology_suggestions(session_id, actor)
+    except IntegrationUnavailable as exc:
+        raise HTTPException(status_code=503, detail="AI technology suggestion service is unavailable") from exc
+    except SessionConflictError as exc:
+        raise HTTPException(status_code=409, detail="Brief changed while suggestions were being generated; retry") from exc
+
+
 @router.post("/{session_id}/generate-brief", response_model=ClarificationBriefResponse)
 async def generate_session_brief(
     session_id: SessionIdentifier,
@@ -195,7 +210,7 @@ async def update_assignments(
     try:
         update_session_freelancer_assignments(session_id, request.assigned_freelancer_ids, actor)
     except SessionConflictError as exc:
-        raise HTTPException(status_code=409, detail="Project assignments changed; retrieve the project and retry") from exc
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return MessageResponse(message="Project assignments updated")
 
 

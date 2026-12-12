@@ -638,3 +638,55 @@
     overflow-wrap: anywhere;
   }
 }
+
+.workflow-step-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #022c22 0%, #064e3b 52%, #115e59 100%);
+  color: #fff;
+  box-shadow: 0 12px 28px rgba(3, 50, 38, 0.16);
+}
+
+.workflow-step-header::before,
+.workflow-step-header::after {
+  position: absolute;
+  z-index: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+  content: '';
+  pointer-events: none;
+}
+
+.workflow-step-header::before {
+  top: -5.5rem;
+  right: -2rem;
+  width: 15rem;
+  height: 15rem;
+}
+
+.workflow-step-header::after {
+  top: -3rem;
+  right: 1rem;
+  width: 11rem;
+  height: 11rem;
+}
+
+.workflow-step-header > * {
+  position: relative;
+  z-index: 1;
+}
+
+.workflow-step-header .text-primary {
+  color: #d1fae5;
+}
+
+.workflow-step-header .text-muted-foreground {
+  color: rgba(236, 253, 245, 0.88);
+}
+
+.workflow-step-header .text-foreground {
+  color: #fff;
+}

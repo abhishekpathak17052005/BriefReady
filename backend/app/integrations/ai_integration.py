@@ -83,6 +83,14 @@ async def generate_clarification_project_brief(context: dict) -> Any:
     )
 
 
+async def generate_clarification_technology_suggestions(context: dict) -> Any:
+    settings = get_settings()
+    return await _invoke_configured_ai(
+        settings.clarification_technology_suggestions_ai_function,
+        context,
+    )
+
+
 async def explain_clarification_term(context: dict) -> Any:
     settings = get_settings()
     return await _invoke_configured_ai(
@@ -95,5 +103,21 @@ async def assess_project_feasibility(context: dict) -> Any:
     settings = get_settings()
     return await _invoke_configured_ai(
         settings.feasibility_ai_function,
+        context,
+    )
+
+
+async def generate_implementation_plan(context: dict) -> Any:
+    settings = get_settings()
+    return await _invoke_configured_ai(
+        settings.implementation_plan_ai_function,
+        context,
+    )
+
+
+async def generate_project_cost_proposal(context: dict) -> Any:
+    settings = get_settings()
+    return await _invoke_configured_ai(
+        settings.cost_proposal_ai_function,
         context,
     )

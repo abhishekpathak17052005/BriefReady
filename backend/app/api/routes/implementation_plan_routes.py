@@ -1,0 +1,118 @@
+"""AI implementation planning routes linked to clarification-session project roots."""
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+
+from app.api.dependencies import (
+    require_csrf,
+    require_project_owner_or_admin,
+    require_project_read_access,
+)
+from app.integrations.ai_integration import IntegrationUnavailable
+from app.schemas.auth_schema import AuthUser
+from app.schemas.implementation_plan_schema import (
+    ImplementationPhaseCompletionRequest,
+    ImplementationPlanApprovalRequest,
+    ImplementationPlanFeedbackRequest,
+    ImplementationPlanResponse,
+    ProjectReviewRequest,
+    ProjectReviewResponse,
+)
+from app.security.resource_access import SessionIdentifier
+from app.services.implementation_plan_service import (
+    approve_implementation_plan,
+    complete_implementation_phase,
+    generate_initial_implementation_plan,
+    get_project_review,
+    get_current_implementation_plan,
+    request_implementation_plan_adjustment,
+    submit_project_review,
+)
+
+router = APIRouter(prefix="/clarification-sessions", tags=["implementation plans"])
+
+
+@router.get("/{session_id}/implementation-plan", response_model=ImplementationPlanResponse | None)
+def get_implementation_plan(
+    session_id: SessionIdentifier,
+    actor: AuthUser = Depends(require_project_read_access),
+) -> ImplementationPlanResponse | None:
+    return get_current_implementation_plan(session_id, actor)
+
+
+@router.post("/{session_id}/implementation-plan", response_model=ImplementationPlanResponse)
+async def create_implementation_plan(
+    session_id: SessionIdentifier,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    try:
+        return await generate_initial_implementation_plan(session_id, actor)
+    except IntegrationUnavailable as exc:
+        raise HTTPException(status_code=503, detail="AI implementation planning is unavailable") from exc
+
+
+@router.post(
+    "/{session_id}/implementation-plan/adjustments",
+    response_model=ImplementationPlanResponse,
+)
+async def adjust_implementation_plan(
+    session_id: SessionIdentifier,
+    request: ImplementationPlanFeedbackRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    try:
+        return await request_implementation_plan_adjustment(session_id, request, actor)
+    except IntegrationUnavailable as exc:
+        raise HTTPException(status_code=503, detail="AI implementation planning is unavailable") from exc
+
+
+@router.post(
+    "/{session_id}/implementation-plan/approvals",
+    response_model=ImplementationPlanResponse,
+)
+def approve_implementation_plan_route(
+    session_id: SessionIdentifier,
+    request: ImplementationPlanApprovalRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    return approve_implementation_plan(session_id, request, actor)
+
+
+@router.post(
+    "/{session_id}/implementation-plan/phases/{phase_id}/completion",
+    response_model=ImplementationPlanResponse,
+)
+def complete_implementation_phase_route(
+    session_id: SessionIdentifier,
+    phase_id: str,
+    request: ImplementationPhaseCompletionRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    return complete_implementation_phase(session_id, phase_id, request, actor)
+
+
+@router.get(
+    "/{session_id}/implementation-plan/review",
+    response_model=ProjectReviewResponse | None,
+)
+def get_project_review_route(
+    session_id: SessionIdentifier,
+    actor: AuthUser = Depends(require_project_read_access),
+) -> ProjectReviewResponse | None:
+    return get_project_review(session_id, actor)
+
+
+@router.post(
+    "/{session_id}/implementation-plan/review",
+    response_model=ProjectReviewResponse,
+)
+def submit_project_review_route(
+    session_id: SessionIdentifier,
+    request: ProjectReviewRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ProjectReviewResponse:
+    return submit_project_review(session_id, request, actor)

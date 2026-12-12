@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowLeft,
+  ArrowRight,
   BriefcaseBusiness,
   CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleDollarSign,
   Loader2,
   Search,
   ShieldCheck,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { EASE_OUT } from '@/components/motion/primitives'
+import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import {
   ApiRequestError,
   getClarificationSession,
@@ -44,7 +47,12 @@ function requestError(cause: unknown): string {
     if (cause.status === 401) return 'Your session expired. Sign in again to manage project access.'
     if (cause.status === 403) return 'You do not have permission to manage freelancers for this project.'
     if (cause.status === 404) return 'This project is not available to your account.'
-    if (cause.status === 409) return 'The assignment list changed elsewhere. Reload the project and try again.'
+    if (cause.status === 409) {
+      if (/locked to its assigned freelancer|remove the existing project assignments/i.test(cause.message)) {
+        return cause.message
+      }
+      return 'The assignment list changed elsewhere. Reload the project and try again.'
+    }
     if (cause.status === 422) return cause.message || 'Check the selected freelancers and try again.'
   }
   return 'The freelancer directory or project assignments could not be loaded. Please try again.'
@@ -145,14 +153,26 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   )
   const changed = selectedIds.length !== assignedIds.length
     || selectedIds.some((id) => !assignedIds.includes(id))
+  const invalidSelectionCount = selectedIds.length > 1 && changed
 
   function toggleFreelancer(id: string) {
     setSaveError('')
     setSaveSuccess('')
     setConfirming(false)
-    setSelectedIds((current) => current.includes(id)
-      ? current.filter((selectedId) => selectedId !== id)
-      : current.length < 20 ? [...current, id] : current)
+    if (
+      !selectedIds.includes(id)
+      && !assignedIds.includes(id)
+      && (assignedIds.length > 0 || selectedIds.length > 0)
+    ) {
+      setSaveError('This project is locked to its current freelancer. Revoke and save that assignment before selecting another.')
+      return
+    }
+    setSelectedIds((current) => {
+      if (current.includes(id)) return current.filter((selectedId) => selectedId !== id)
+      if (assignedIds.includes(id)) return [...current, id]
+      if (assignedIds.length > 0 || current.length > 0) return current
+      return [id]
+    })
   }
 
   function applyFilters(event: FormEvent) {
@@ -169,7 +189,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   }
 
   async function saveAssignments() {
-    if (!changed || selectedIds.length > 20 || saving) return
+    if (!changed || invalidSelectionCount || saving) return
     setSaving(true)
     setSaveError('')
     setSaveSuccess('')
@@ -195,15 +215,15 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   return (
     <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 pb-28">
       <Link
-        href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`}
+        href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`}
         className="inline-flex w-fit items-center gap-2 rounded-lg px-1 py-1 text-sm font-semibold text-muted-foreground transition hover:text-primary"
       >
-        <ArrowLeft className="size-4" aria-hidden="true" /> Back to project
+        <ArrowLeft className="size-4" aria-hidden="true" /> Back to feasibility report
       </Link>
 
-      <header className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-800 px-5 py-4 text-white shadow-xl md:px-7 md:py-5">
-        <div className="pointer-events-none absolute -right-12 -top-20 size-56 rounded-full border border-white/10" />
-        <div className="pointer-events-none absolute -right-2 -top-10 size-40 rounded-full border border-white/10" />
+      <ProjectWorkflowProgress activeStep={5} />
+
+      <header className="workflow-step-header px-5 py-4 md:px-7 md:py-5">
         <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="max-w-3xl">
             <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100">
@@ -215,10 +235,14 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </p>
             {projectSummary && <p className="mt-2 line-clamp-1 max-w-2xl rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/90">{projectSummary}</p>}
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 backdrop-blur">
-            <Users className="size-4 text-emerald-200" aria-hidden="true" />
-            <div><p className="text-xl font-bold leading-none">{directory?.total ?? '—'}</p><p className="mt-0.5 text-[10px] text-emerald-50/80">active profiles</p></div>
-          </div>
+          <Link
+            href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/cost-estimate`}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white shadow-sm backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <CircleDollarSign className="size-4 shrink-0 text-emerald-200" aria-hidden="true" />
+            Check cost estimate
+            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+          </Link>
         </div>
       </header>
 
@@ -272,14 +296,14 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               </button>
             </form>
             {filterError && <p role="alert" className="mt-3 text-sm text-destructive">{filterError}</p>}
-            <p className="mt-3 text-xs text-muted-foreground">Separate multiple skills or technologies with commas. Changes to project access apply only after you save.</p>
+            <p className="mt-3 text-xs text-muted-foreground">A project can be shared with one freelancer at a time. To switch freelancers, revoke and save the current assignment first.</p>
           </section>
 
           {!!assignments?.assigned_freelancers.length && (
             <section className="glass-panel rounded-2xl border p-5 md:p-6" aria-labelledby="current-project-team">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Project team</p><h2 id="current-project-team" className="mt-1 text-lg font-semibold">Currently assigned <span className="text-muted-foreground">({selectedIds.length} selected)</span></h2></div>
-                <p className="text-xs text-muted-foreground">Inactive existing assignments are preserved unless you remove them.</p>
+                <p className="text-xs text-muted-foreground">The assigned freelancer is locked to this project while access is active. Revoke and save before choosing a replacement.</p>
               </div>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {assignments.assigned_freelancers.map((freelancer) => {
@@ -314,7 +338,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                 {directory.items.map((freelancer, index) => {
                   const selected = selectedIds.includes(freelancer.id)
                   const isAssigned = assignedIds.includes(freelancer.id)
-                  const canAdd = selected || selectedIds.length < 20
+                  const canAdd = selected || (assignedIds.length === 0 && selectedIds.length === 0)
                   const domains = [...(freelancer.primary_domains ?? []), ...(freelancer.secondary_domains ?? [])]
                   const skills = freelancer.skills ?? []
                   const technologies = freelancer.technologies_and_tools ?? []
@@ -359,7 +383,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             </span>
                           </button>
                           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${selected ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}>
-                            {selected ? isAssigned ? 'Assigned' : 'Selected' : 'Available'}
+                            {selected ? isAssigned ? 'Assigned · locked' : 'Selected' : assignedIds.length ? 'Locked to current freelancer' : selectedIds.length ? 'Select one freelancer' : 'Available'}
                           </span>
                         </div>
 
@@ -476,7 +500,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
           {saveError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
           {saveSuccess && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{saveSuccess}</p>}
           {confirming && <section role="region" aria-label="Confirm project access changes" className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-4">
-            <div><p className="font-semibold text-amber-950">Review project access changes</p><p className="mt-1 text-sm text-amber-950/80">Selected freelancers will be able to view this project's clarification, brief, and feasibility details. Removed freelancers will lose access immediately.</p></div>
+              <div><p className="font-semibold text-amber-950">Review project access changes</p><p className="mt-1 text-sm text-amber-950/80">The selected freelancer will be able to view this project's clarification, brief, and feasibility details. Removed freelancers will lose access immediately.</p></div>
             <div className="flex items-center gap-2">
               <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-950 disabled:opacity-50">Cancel</button>
               <button type="button" disabled={saving} onClick={() => void saveAssignments()} className="inline-flex items-center gap-2 rounded-lg bg-amber-900 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{saving ? 'Saving…' : 'Confirm changes'}</button>
@@ -484,8 +508,8 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
           </section>}
 
           <footer className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/90 p-4 shadow-xl backdrop-blur-xl">
-            <div><p className="text-sm font-semibold">{selectedIds.length} of 20 freelancers selected</p><p className="mt-0.5 text-xs text-muted-foreground">Project access changes apply only after you save.</p></div>
-            <button type="button" disabled={contextLoading || !assignments || saving || !changed || selectedIds.length > 20} onClick={() => { setConfirming(true); setSaveError(''); setSaveSuccess('') }} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
+            <div><p className="text-sm font-semibold">{selectedIds.length > 1 ? `${selectedIds.length} existing freelancers selected` : `${selectedIds.length} of 1 freelancer selected`}</p><p className="mt-0.5 text-xs text-muted-foreground">Project access changes apply only after you save.</p></div>
+            <button type="button" disabled={contextLoading || !assignments || saving || !changed || invalidSelectionCount} onClick={() => { setConfirming(true); setSaveError(''); setSaveSuccess('') }} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
               <Check className="size-4" aria-hidden="true" /> Review and save
             </button>
           </footer>

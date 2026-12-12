@@ -143,6 +143,20 @@ class FreelancerProfileUpdateRequest(BaseModel):
     preferred_project_duration: str | None = None
     weekly_capacity: str | None = None
 
+    # Pricing & Rate Card
+    preferred_currency: str | None = Field(default="USD", max_length=3)
+    hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    ui_ux_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    frontend_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    backend_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    database_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    security_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    ai_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    integration_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    infra_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    qa_devops_hourly_rate: float | None = Field(default=None, ge=1.0, le=10000.0)
+    maintenance_monthly_rate: float | None = Field(default=None, ge=0.0, le=100000.0)
+
     @field_validator("photo_url")
     @classmethod
     def validate_photo_url(cls, value: str | None) -> str | None:
@@ -177,6 +191,21 @@ class FreelancerProfileUpdateRequest(BaseModel):
     @classmethod
     def validate_work_preference_text(cls, value: str | None) -> str | None:
         return _clean_optional_text(value, max_length=120)
+
+    @field_validator("preferred_currency")
+    @classmethod
+    def validate_currency(cls, value: str | None) -> str | None:
+        if value is None:
+            return "USD"
+        value = value.strip().upper()
+        # Common currencies
+        valid_currencies = {
+            "USD", "EUR", "GBP", "INR", "CAD", "AUD", "JPY", "CNY", "CHF", "SGD",
+            "AED", "BRL", "MXN", "ZAR", "NZD", "SEK", "NOK", "DKK", "PLN", "RUB"
+        }
+        if value not in valid_currencies:
+            raise ValueError(f"Currency must be one of: {', '.join(sorted(valid_currencies))}")
+        return value
 
 
 class ClientProfileUpdateRequest(BaseModel):
@@ -253,6 +282,22 @@ class FreelancerProfileResponse(BaseModel):
     preferred_budget_range: str | None = None
     preferred_project_duration: str | None = None
     weekly_capacity: str | None = None
+    
+    # Pricing & Rate Card
+    preferred_currency: str = "USD"
+    hourly_rate: float | None = None
+    ui_ux_hourly_rate: float | None = None
+    frontend_hourly_rate: float | None = None
+    backend_hourly_rate: float | None = None
+    database_hourly_rate: float | None = None
+    security_hourly_rate: float | None = None
+    ai_hourly_rate: float | None = None
+    integration_hourly_rate: float | None = None
+    infra_hourly_rate: float | None = None
+    qa_devops_hourly_rate: float | None = None
+    maintenance_monthly_rate: float | None = None
+    rate_card_configured: bool = False
+    
     profile_completed: bool = False
     completion_percentage: int = 0
     missing_required_fields: list[str] = Field(default_factory=list)

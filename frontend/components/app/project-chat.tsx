@@ -162,21 +162,22 @@ export function ProjectChatPopover({
     <div
       role="dialog"
       aria-label="Project chat"
-      className="br-popup-surface absolute right-0 top-full z-[var(--z-popover)] mt-2 flex h-[min(34rem,calc(100vh-5.5rem))] w-[min(44rem,calc(100vw-1.5rem))] overflow-hidden"
+      className="br-popup-surface absolute right-0 top-full z-[var(--z-popover)] mt-2 flex h-[min(40rem,calc(100vh-5.5rem))] w-[min(58rem,calc(100vw-1.5rem))] overflow-hidden border border-emerald-100 bg-white shadow-2xl"
     >
       {/* Left: Assigned project threads */}
       <div
         className={cn(
-          'flex w-full flex-col border-r border-border/60 bg-white/40 md:w-64 md:shrink-0',
+          'flex w-full flex-col border-r border-border/60 bg-white md:w-80 md:shrink-0',
           mobileShowThread && selectedThread ? 'hidden md:flex' : 'flex',
         )}
       >
-        <div className="flex items-center justify-between border-b border-border/60 px-3.5 py-2.5">
+        <div className="flex items-center justify-between border-b border-border/60 bg-slate-50 px-4 py-3">
           <div className="flex items-center gap-2">
             <MessageSquare className="size-4 text-primary" aria-hidden="true" />
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Project Chat
-            </p>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">Project chat</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Choose a project and message its team</p>
+            </div>
           </div>
           {loadingThreads && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" />}
         </div>
@@ -202,7 +203,7 @@ export function ProjectChatPopover({
               )}
             </div>
           ) : (
-            <ul className="space-y-1">
+            <ul className="space-y-1.5">
               {threads.map((thread) => {
                 const active = thread.session_id === selectedSessionId
                 return (
@@ -214,12 +215,13 @@ export function ProjectChatPopover({
                         setMobileShowThread(true)
                       }}
                       className={cn(
-                        'flex w-full flex-col rounded-lg px-2.5 py-2 text-left transition',
-                        active ? 'bg-secondary/90 text-foreground shadow-xs' : 'hover:bg-white/75',
+                        'flex w-full flex-col rounded-xl border px-3 py-3 text-left transition',
+                        active ? 'border-emerald-200 bg-emerald-50 text-foreground shadow-sm' : 'border-transparent bg-white hover:border-slate-200 hover:bg-slate-50',
                       )}
+                      title={thread.project_title}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-semibold text-foreground">
+                        <span className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
                           {thread.project_title}
                         </span>
                         {thread.unread_count > 0 && (
@@ -228,16 +230,16 @@ export function ProjectChatPopover({
                           </span>
                         )}
                       </div>
-                      <span className="mt-0.5 truncate text-[11px] text-primary/90">
+                      <span className="mt-1 truncate text-xs font-medium text-emerald-800">
                         {counterpartSummary(thread, currentUserRole)}
                       </span>
                       {thread.last_message ? (
-                        <span className="mt-1 truncate text-[11px] text-muted-foreground">
+                        <span className="mt-1.5 truncate text-xs text-muted-foreground">
                           {thread.last_message.sender_id === currentUserId ? 'You: ' : ''}
                           {thread.last_message.content}
                         </span>
                       ) : (
-                        <span className="mt-1 text-[11px] italic text-muted-foreground">
+                        <span className="mt-1.5 text-xs italic text-muted-foreground">
                           No messages yet
                         </span>
                       )}
@@ -253,7 +255,7 @@ export function ProjectChatPopover({
       {/* Right: Active conversation */}
       <div
         className={cn(
-          'flex min-w-0 flex-1 flex-col bg-white/25',
+          'flex min-w-0 flex-1 flex-col bg-white',
           !mobileShowThread || !selectedThread ? 'hidden md:flex' : 'flex',
         )}
       >
@@ -267,7 +269,7 @@ export function ProjectChatPopover({
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5">
+            <div className="flex min-h-16 items-center justify-between gap-3 border-b border-border/60 bg-slate-50 px-5 py-3">
               <div className="flex min-w-0 items-center gap-2">
                 <button
                   type="button"
@@ -278,12 +280,15 @@ export function ProjectChatPopover({
                   <ArrowLeft className="size-4" />
                 </button>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-foreground">
+                  <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground" title={selectedThread.project_title}>
                     {selectedThread.project_title}
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="mt-1 truncate text-xs font-medium text-emerald-800">
                     {participants.length > 0
-                      ? participants.map((p) => `${p.full_name} (${formatRoleLabel(p.role)})`).join(' · ')
+                      ? participants
+                          .filter((p) => p.id !== currentUserId)
+                          .map((p) => `${p.role === 'FREELANCER' ? 'Project freelancer' : p.role === 'CLIENT' ? 'Client' : formatRoleLabel(p.role)}: ${p.full_name}`)
+                          .join(' · ')
                       : counterpartSummary(selectedThread, currentUserRole)}
                   </p>
                 </div>

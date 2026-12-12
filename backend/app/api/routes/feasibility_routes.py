@@ -23,11 +23,25 @@ from app.services.feasibility_service import (
     update_clarification_session_feasibility_approvals,
 )
 from app.api.dependencies import (
+    require_assigned_freelancer_or_admin,
     require_csrf,
     require_project_owner_or_admin,
     require_project_read_access,
 )
 from app.schemas.auth_schema import AuthUser
+from app.schemas.project_cost_proposal_schema import (
+    ProjectCostProposalCreateRequest,
+    ProjectCostProposalDecisionRequest,
+    ProjectCostProposalDraftRequest,
+    ProjectCostProposalDraftResponse,
+    ProjectCostProposalResponse,
+)
+from app.services.project_cost_proposal_service import (
+    decide_project_cost_proposal,
+    generate_project_cost_proposal_draft,
+    get_project_cost_proposal,
+    submit_project_cost_proposal,
+)
 
 router = APIRouter(prefix="/clarification-sessions", tags=["feasibility"])
 
@@ -118,3 +132,57 @@ async def resolve_session_feasibility_revision(
         )
     except FeasibilityForbiddenError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@router.get(
+    "/{session_id}/cost-proposal",
+    response_model=ProjectCostProposalResponse | None,
+)
+async def retrieve_session_cost_proposal(
+    session_id: SessionIdentifier,
+    actor: AuthUser = Depends(require_project_read_access),
+) -> ProjectCostProposalResponse | None:
+    return await get_project_cost_proposal(session_id, actor)
+
+
+@router.post(
+    "/{session_id}/cost-proposal/draft",
+    response_model=ProjectCostProposalDraftResponse,
+)
+async def generate_session_cost_proposal_draft(
+    session_id: SessionIdentifier,
+    request: ProjectCostProposalDraftRequest = Body(...),
+    actor: AuthUser = Depends(require_assigned_freelancer_or_admin),
+    _: None = Depends(require_csrf),
+) -> ProjectCostProposalDraftResponse:
+    try:
+        return await generate_project_cost_proposal_draft(session_id, request, actor)
+    except IntegrationUnavailable as exc:
+        raise HTTPException(status_code=503, detail="AI cost estimate generation is unavailable") from exc
+
+
+@router.post(
+    "/{session_id}/cost-proposal",
+    response_model=ProjectCostProposalResponse,
+)
+async def create_session_cost_proposal(
+    session_id: SessionIdentifier,
+    request: ProjectCostProposalCreateRequest = Body(...),
+    actor: AuthUser = Depends(require_assigned_freelancer_or_admin),
+    _: None = Depends(require_csrf),
+) -> ProjectCostProposalResponse:
+    return await submit_project_cost_proposal(session_id, request, actor)
+
+
+@router.patch(
+    "/{session_id}/cost-proposal/{proposal_id}/decision",
+    response_model=ProjectCostProposalResponse,
+)
+async def update_session_cost_proposal_decision(
+    session_id: SessionIdentifier,
+    proposal_id: str,
+    request: ProjectCostProposalDecisionRequest = Body(...),
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
+) -> ProjectCostProposalResponse:
+    return await decide_project_cost_proposal(session_id, proposal_id, request, actor)

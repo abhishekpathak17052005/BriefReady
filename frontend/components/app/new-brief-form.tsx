@@ -6,6 +6,7 @@ import * as ReactRouterDom from 'react-router-dom'
 import { ArrowRight, Check, Eraser, FileText, Info, Loader2 } from 'lucide-react'
 import { BriefReadyAiMark } from '@/components/ui/briefready-ai-mark'
 import { EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
+import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { SAMPLE_REQUESTS } from '@/lib/sample-data'
 import {
   createClarificationSession,
@@ -245,13 +246,16 @@ export function NewBriefForm() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: EASE_OUT }}
+        className="workflow-step-header p-5 md:p-6"
       >
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 1 of 4 · New project</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 1 of 6 · New project</p>
         <h1 className="mt-1 text-xl font-bold tracking-tight text-balance md:text-2xl">Describe your project</h1>
         <p className="mt-1 text-xs text-muted-foreground text-pretty">
           Share what you know so far. BriefReady will ask focused questions about decisions that are still open.
         </p>
       </motion.header>
+
+      <ProjectWorkflowProgress activeStep={1} />
 
       <motion.form
         onSubmit={submit}

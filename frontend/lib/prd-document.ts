@@ -31,7 +31,6 @@ export const PRD_SECTION_NAV = [
   { id: 'prd-deliverables', label: 'Deliverables' },
   { id: 'prd-acceptance-criteria', label: 'Acceptance criteria' },
   { id: 'prd-technical', label: 'Technical considerations' },
-  { id: 'prd-feasibility', label: 'Feasibility' },
   { id: 'prd-decisions', label: 'Open decisions' },
   { id: 'prd-approvals', label: 'Approval and history' },
 ] as const
@@ -49,10 +48,9 @@ export const PRD_CONTENT_SECTIONS = [
   { number: '10', id: 'prd-deliverables', title: 'Deliverables' },
   { number: '11', id: 'prd-acceptance-criteria', title: 'Acceptance criteria' },
   { number: '12', id: 'prd-technical', title: 'Technical considerations' },
-  { number: '13', id: 'prd-feasibility', title: 'Feasibility and constraints' },
-  { number: '14', id: 'prd-decisions', title: 'Open decisions' },
-  { number: '15', id: 'prd-client-answers', title: 'Client answers' },
-  { number: '16', id: 'prd-approvals', title: 'Approval and version history' },
+  { number: '13', id: 'prd-decisions', title: 'Open decisions' },
+  { number: '14', id: 'prd-client-answers', title: 'Client answers' },
+  { number: '15', id: 'prd-approvals', title: 'Approval and version history' },
 ] as const
 
 export interface PrdClientAnswerItem {
@@ -60,8 +58,10 @@ export interface PrdClientAnswerItem {
   question: string
   relatedRequirementId: string | null
   answer: string
+  selectedOptions: string[]
   required: boolean | null
   historyCount: number
+  skipped: boolean
 }
 
 export interface PrdDocumentMetrics {
@@ -213,7 +213,7 @@ export function buildPrdDocumentModel(
       .map((item) => [item.requirement_id, item]),
   )
 
-  const clientAnswersDetailed: PrdClientAnswerItem[] = answeredQuestions.map((item) => {
+  const answersFromBrief: PrdClientAnswerItem[] = answeredQuestions.map((item) => {
     const matched = sessionQuestionByText.get(item.question)
       ?? (item.related_requirement_id ? sessionQuestionByReqId.get(item.related_requirement_id) : undefined)
     return {
@@ -221,10 +221,25 @@ export function buildPrdDocumentModel(
       question: item.question,
       relatedRequirementId: item.related_requirement_id ?? null,
       answer: item.answer ?? '',
+      selectedOptions: Array.isArray(matched?.selected_options) ? matched.selected_options : [],
       required: typeof item.required === 'boolean' ? item.required : matched?.required ?? null,
       historyCount: Array.isArray(matched?.history) ? matched.history.length : 0,
+      skipped: false,
     }
   })
+  const answersFromSession: PrdClientAnswerItem[] = sessionQuestions
+    .filter((item) => item.active && (Boolean(item.answer?.trim()) || item.skipped))
+    .map((item) => ({
+      questionId: item.id,
+      question: item.question,
+      relatedRequirementId: item.requirement_id || null,
+      answer: item.answer?.trim() ?? '',
+      selectedOptions: Array.isArray(item.selected_options) ? item.selected_options : [],
+      required: item.required,
+      historyCount: Array.isArray(item.history) ? item.history.length : 0,
+      skipped: item.skipped,
+    }))
+  const clientAnswersDetailed = answersFromSession.length ? answersFromSession : answersFromBrief
 
   const rawUpdated = source.updated_at || source.created_at || ''
   const rawCreated = source.created_at || ''

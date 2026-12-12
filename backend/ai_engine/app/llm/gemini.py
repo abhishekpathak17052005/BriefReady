@@ -32,7 +32,9 @@ def structured_model(schema):
         wait_exponential_jitter=True,
     )
     settings = get_ai_settings()
-    fallback_model = "gemini-2.5-flash"
+    # Keep the fallback on a currently supported model; 2.5 access is no longer
+    # reliable for new projects and can turn primary-provider retries into a 503.
+    fallback_model = "gemini-3.8-flash"
     if settings.gemini_model != fallback_model:
         fallback = _build_gemini_model(fallback_model).with_structured_output(schema).with_retry(
             stop_after_attempt=2,

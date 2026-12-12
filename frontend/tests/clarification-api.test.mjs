@@ -124,6 +124,50 @@ test('discovers active freelancers and gets project assignments through authenti
   ])
 })
 
+test('implementation phase API uses credentialed, CSRF-protected versioned workflow calls', async () => {
+  const calls = []
+  const savedPlan = {
+    plan_id: 'plan-1', session_id: 'session-1', version: 1,
+    status: 'freelancer_review', summary: 'Build the confirmed website scope.',
+    phases: [], scope_change_requests: [], requirements_contract_version: '1.0',
+    source_session_revision: 4, source_brief_version: 2,
+    source_feasibility_report_id: 'FEAS-001', provisional: false,
+    provisional_reasons: [], is_stale: false, stale_reason: null,
+    visible_to_client: true, review_message: null, revision_feedback: null,
+    freelancer_approved_at: null, client_approved_at: null,
+    created_at: '2026-12-11T00:00:00Z', updated_at: '2026-12-11T00:00:00Z',
+  }
+  globalThis.fetch = async (url, init = {}) => {
+    const csrf = csrfMockResponse(url, init)
+    if (csrf) return csrf
+    calls.push({ url, init })
+    return new Response(JSON.stringify(savedPlan), { status: 200 })
+  }
+
+  assert.deepEqual(await api.getImplementationPlan('session-1'), savedPlan)
+  await api.generateImplementationPlan('session-1')
+  await api.requestImplementationPlanAdjustment('session-1', {
+    expected_version: 1,
+    feedback: 'Move accessibility review before client acceptance.',
+  })
+  await api.approveImplementationPlan('session-1', { expected_version: 1 })
+
+  assert.equal(calls[0].url, `${BASE_URL}/api/v1/clarification-sessions/session-1/implementation-plan`)
+  assert.equal(calls[0].init.credentials, 'include')
+  assert.equal(calls[1].init.method, 'POST')
+  assert.deepEqual(JSON.parse(calls[1].init.body), {})
+  assert.ok(calls[1].init.headers['X-CSRF-Token'])
+  assert.equal(calls[2].url, `${BASE_URL}/api/v1/clarification-sessions/session-1/implementation-plan/adjustments`)
+  assert.deepEqual(JSON.parse(calls[2].init.body), {
+    expected_version: 1,
+    feedback: 'Move accessibility review before client acceptance.',
+  })
+  assert.ok(calls[2].init.headers['X-CSRF-Token'])
+  assert.equal(calls[3].url, `${BASE_URL}/api/v1/clarification-sessions/session-1/implementation-plan/approvals`)
+  assert.deepEqual(JSON.parse(calls[3].init.body), { expected_version: 1 })
+  assert.ok(calls[3].init.headers['X-CSRF-Token'])
+})
+
 test('auth session restoration uses credentialed /me and treats 401 as unauthenticated', async () => {
   const current = { id: 'client-a', full_name: 'Client A', email: 'client-a@example.com', role: 'CLIENT', status: 'ACTIVE' }
   globalThis.fetch = async (url, init) => {
@@ -155,6 +199,9 @@ test('role login destinations respect server role and reject saved paths for ano
   assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/clarification-sessions/session-1/assign-freelancers'), true)
   assert.equal(authNavigation.roleCanAccessDashboardPath('ADMIN', '/dashboard/clarification-sessions/session-1/assign-freelancers'), true)
   assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/clarification-sessions/session-1/assign-freelancers'), false)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard/clarification-sessions/session-1/implementation-plan'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/clarification-sessions/session-1/implementation-plan'), true)
+  assert.equal(authNavigation.roleCanAccessDashboardPath('ADMIN', '/dashboard/clarification-sessions/session-1/implementation-plan'), true)
   assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/find-freelancers'), false)
   assert.equal(authNavigation.roleCanAccessDashboardPath('CLIENT', '/dashboard'), true)
   assert.equal(authNavigation.roleCanAccessDashboardPath('FREELANCER', '/dashboard/assigned'), true)
@@ -1958,7 +2005,7 @@ test('ProjectAnalysisStepper displays total steps, current step, and step titles
   const html = renderToStaticMarkup(React.createElement(newBriefForm.ProjectAnalysisStepper, {
     activeStep: 2,
   }))
-  assert.ok(html.includes('Step 3 of 5'))
+  assert.ok(html.includes('Step 3 of 6'))
   assert.ok(html.includes('3 / 5 steps (60%)'))
   assert.ok(html.includes('Checking scope &amp; design parameters'))
   assert.ok(html.includes('Preparing clarification quiz'))

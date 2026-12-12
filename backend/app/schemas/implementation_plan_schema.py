@@ -1,0 +1,125 @@
+"""Contracts for AI-proposed, freelancer-reviewed implementation plans."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from typing_extensions import Annotated
+
+
+class ImplementationPhaseDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, StringConstraints(pattern=r"^PHASE-[0-9]{2}$")]
+    order: int = Field(ge=1, le=12)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
+    objective: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=800)]
+    tasks: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=400)]] = Field(min_length=1, max_length=16)
+    deliverables: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=400)]] = Field(min_length=1, max_length=12)
+    acceptance_criteria: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=400)]] = Field(min_length=1, max_length=16)
+    depends_on: list[Annotated[str, StringConstraints(pattern=r"^PHASE-[0-9]{2}$")]] = Field(default_factory=list, max_length=12)
+    related_requirement_ids: list[Annotated[str, StringConstraints(pattern=r"^(?:REQ|DEC)-[0-9]{3,}$")]] = Field(min_length=1, max_length=30)
+
+
+class ImplementationPhase(ImplementationPhaseDraft):
+    completed_at: datetime | None = None
+    completed_by: str | None = None
+
+
+class ImplementationPlanDraft(BaseModel):
+    """Strict Gemini output; project and approval metadata are added server-side."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=1600)]
+    phases: list[ImplementationPhaseDraft] = Field(min_length=2, max_length=12)
+    scope_change_requests: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]] = Field(default_factory=list, max_length=10)
+
+    @model_validator(mode="after")
+    def validate_phase_order_and_dependencies(self):
+        ids = [phase.id for phase in self.phases]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Implementation phase IDs must be unique")
+        if ids != [f"PHASE-{index:02d}" for index in range(1, len(ids) + 1)]:
+            raise ValueError("Implementation phases must use sequential IDs and ordering")
+
+        seen: set[str] = set()
+        for phase in self.phases:
+            if phase.order != len(seen) + 1:
+                raise ValueError("Implementation phases must be ordered sequentially")
+            if len(phase.depends_on) != len(set(phase.depends_on)):
+                raise ValueError("A phase cannot list the same dependency more than once")
+            if any(dependency not in seen for dependency in phase.depends_on):
+                raise ValueError("A phase can depend only on an earlier phase")
+            if len(phase.related_requirement_ids) != len(set(phase.related_requirement_ids)):
+                raise ValueError("A phase cannot repeat a related requirement")
+            seen.add(phase.id)
+        return self
+
+
+class ImplementationPlanFeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    feedback: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
+
+
+class ImplementationPlanApprovalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+
+
+class ImplementationPhaseCompletionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+
+
+class ProjectReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rating: int = Field(ge=1, le=5)
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+
+
+class ProjectReviewResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    review_id: str
+    session_id: str
+    plan_id: str
+    plan_version: int = Field(ge=1)
+    freelancer_id: str
+    freelancer_name: str
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = None
+    created_at: datetime
+
+
+class ImplementationPlanResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plan_id: str
+    session_id: str
+    version: int = Field(ge=1)
+    status: Literal["freelancer_review", "client_review", "approved"]
+    summary: str
+    phases: list[ImplementationPhase] = Field(default_factory=list)
+    scope_change_requests: list[str] = Field(default_factory=list)
+    requirements_contract_version: str
+    source_session_revision: int = Field(ge=0)
+    source_brief_version: int | None = Field(default=None, ge=1)
+    source_feasibility_report_id: str | None = None
+    provisional: bool = False
+    provisional_reasons: list[str] = Field(default_factory=list)
+    is_stale: bool = False
+    stale_reason: str | None = None
+    visible_to_client: bool = True
+    review_message: str | None = None
+    revision_feedback: str | None = None
+    freelancer_approved_at: datetime | None = None
+    client_approved_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
