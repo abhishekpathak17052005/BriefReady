@@ -5,12 +5,11 @@ import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Check,
-  FileText,
+  CheckCircle2,
   Loader2,
   Lock,
-  Pencil,
-  Printer,
   Save,
   Sparkles,
   X,
@@ -23,25 +22,21 @@ import type {
   ClarificationSession,
   FeasibilityReport,
 } from '@/lib/clarification-api'
-import { updateBriefApprovals, updateClarificationBrief } from '@/lib/clarification-api'
+import {
+  generateBriefTechnologySuggestions,
+  updateBriefApprovals,
+  updateClarificationBrief,
+} from '@/lib/clarification-api'
 import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
 import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
-import {
-  AI_SUGGESTION_LABEL,
-  DEPENDENCY_CATEGORY_LABELS,
-  DIMENSION_STATUS_META,
-  RISK_SEVERITY_META,
-  VERDICT_META,
-} from '@/lib/feasibility'
 import {
   areBriefEditsEqual,
   buildBriefEditsPayload,
   buildPrdDocumentModel,
   PRD_NOT_SPECIFIED,
   PRD_PENDING,
-  PRD_SECTION_NAV,
+  PRD_CONTENT_SECTIONS,
 } from '@/lib/prd-document'
-import { requestBriefPrint } from '@/lib/brief-print'
 
 function statusBadgeClass(status: ClarificationRequirement['status']): string {
   if (status === 'confirmed') return 'bg-emerald-50 text-emerald-800 border border-emerald-200'
@@ -56,6 +51,15 @@ function SectionHeading({ number, title }: { number: string; title: string }) {
       <h2 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h2>
     </div>
   )
+}
+
+const PRD_APPROVAL_SECTIONS: Record<string, BriefApprovalState> = {
+  overview: 'approved',
+  scope: 'approved',
+  requirements: 'approved',
+  deliverables: 'approved',
+  acceptance_criteria: 'approved',
+  technical_spec: 'approved',
 }
 
 function ReadOnlyNote({ text }: { text: string }) {
@@ -141,6 +145,7 @@ export function PrdBriefEditor({
   readOnly = false,
   versionHistory = [],
   onSaved,
+  onWorkflowContinueStateChange,
 }: {
   sessionId: string
   initialBrief: ClarificationGeneratedBrief
@@ -149,6 +154,7 @@ export function PrdBriefEditor({
   readOnly?: boolean
   versionHistory?: string[]
   onSaved: (brief: ClarificationGeneratedBrief) => void
+  onWorkflowContinueStateChange?: (canContinue: boolean) => void
 }) {
   const [savedBrief, setSavedBrief] = useState(initialBrief)
   const [brief, setBrief] = useState(initialBrief)
@@ -165,13 +171,14 @@ export function PrdBriefEditor({
   const [dependenciesText, setDependenciesText] = useState((initialBrief.dependencies ?? []).join('\n'))
   const [assumptionsText, setAssumptionsText] = useState((initialBrief.assumptions ?? []).join('\n'))
   const [saving, setSaving] = useState(false)
-  const [approvingSection, setApprovingSection] = useState('')
+  const [approvingBrief, setApprovingBrief] = useState(false)
+  const [generatingTechnologySuggestions, setGeneratingTechnologySuggestions] = useState(false)
+  const [technologySuggestionError, setTechnologySuggestionError] = useState('')
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
   const [briefMutationStatus, setBriefMutationStatus] = useState<MutationStatus>('idle')
   const [briefMutationMessage, setBriefMutationMessage] = useState('')
-  const [failedApproval, setFailedApproval] = useState<{ sectionKey: string; nextState: BriefApprovalState } | null>(null)
-  const [activeNavId, setActiveNavId] = useState<string>(PRD_SECTION_NAV[0].id)
+  const [pageIndex, setPageIndex] = useState(0)
 
   useEffect(() => {
     setSavedBrief(initialBrief)
@@ -244,6 +251,10 @@ export function PrdBriefEditor({
     [baselineEdits, currentEdits],
   )
 
+  useEffect(() => {
+    onWorkflowContinueStateChange?.(!saving && !hasUnsavedChanges)
+  }, [hasUnsavedChanges, onWorkflowContinueStateChange, saving])
+
   const model = useMemo(
     () => buildPrdDocumentModel(brief, session, feasibilityReport),
     [brief, session, feasibilityReport],
@@ -254,21 +265,7 @@ export function PrdBriefEditor({
   )
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-        if (visible[0]?.target.id) setActiveNavId(visible[0].target.id)
-      },
-      { rootMargin: '-20% 0px -65% 0px', threshold: 0 },
-    )
-    for (const item of PRD_SECTION_NAV) {
-      const el = document.getElementById(item.id)
-      if (el) observer.observe(el)
-    }
-    return () => observer.disconnect()
+    setPageIndex(0)
   }, [brief.brief_id])
 
   const fieldClass = 'mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm leading-6 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600'
@@ -282,7 +279,6 @@ export function PrdBriefEditor({
     if (saving || !hasUnsavedChanges) return
     setSaving(true)
     setError('')
-    setFailedApproval(null)
     const editsSnapshot = currentEdits
 
     const outcome = await sharedMutationCoordinator.run({
@@ -353,6 +349,42 @@ export function PrdBriefEditor({
     }
   }
 
+  async function generateTechnologySuggestions() {
+    if (readOnly || saving || hasUnsavedChanges || generatingTechnologySuggestions) return
+    setGeneratingTechnologySuggestions(true)
+    setTechnologySuggestionError('')
+    try {
+      const updated = await generateBriefTechnologySuggestions(sessionId)
+      setSavedBrief(updated)
+      setBrief(updated)
+      onSaved(updated)
+    } catch (cause) {
+      setTechnologySuggestionError(
+        cause instanceof Error
+          ? cause.message
+          : 'Technology suggestions could not be generated. Please try again.',
+      )
+    } finally {
+      setGeneratingTechnologySuggestions(false)
+    }
+  }
+
+  async function approveBrief() {
+    if (readOnly || saving || hasUnsavedChanges || approvingBrief || savedBrief.draft_status === 'approved') return
+    setApprovingBrief(true)
+    setError('')
+    try {
+      const updated = await updateBriefApprovals(sessionId, PRD_APPROVAL_SECTIONS)
+      setSavedBrief(updated)
+      setBrief(updated)
+      onSaved(updated)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The project brief could not be approved. Please try again.')
+    } finally {
+      setApprovingBrief(false)
+    }
+  }
+
   function cancelEdits() {
     setBrief(savedBrief)
     setDeliverablesText((savedBrief.deliverables ?? []).join('\n'))
@@ -371,81 +403,20 @@ export function PrdBriefEditor({
     setError('')
   }
 
-  async function toggleSectionApproval(sectionKey: string, nextState: BriefApprovalState) {
-    if (readOnly || approvingSection || saving) return
-    setApprovingSection(sectionKey)
-    setError('')
-    setFailedApproval(null)
-
-    const outcome = await sharedMutationCoordinator.run({
-      dedupeKey: `brief-approval:${sessionId}:${sectionKey}`,
-      channel: `brief-approval:${sessionId}:${sectionKey}`,
-      getSnapshot: () => ({ savedBrief, brief }),
-      applyOptimistic: (snap) => {
-        const existingApproval = snap.brief.section_approvals?.[sectionKey]
-        const nextApprovals = {
-          ...(snap.brief.section_approvals ?? {}),
-          [sectionKey]: {
-            status: nextState,
-            updated_at: existingApproval?.updated_at ?? new Date().toISOString(),
-            updated_by_id: existingApproval?.updated_by_id ?? null,
-            updated_by_name: existingApproval?.updated_by_name ?? null,
-            updated_by_role: existingApproval?.updated_by_role ?? null,
-            note: existingApproval?.note ?? null,
-          },
-        }
-        setBrief({ ...snap.brief, section_approvals: nextApprovals })
-      },
-      mutationFn: () => updateBriefApprovals(sessionId, { [sectionKey]: nextState }),
-      reconcile: (updated) => {
-        setSavedBrief(updated)
-        setBrief(updated)
-        onSaved(updated)
-        setFailedApproval(null)
-      },
-      rollback: (snap, cause) => {
-        setSavedBrief(snap.savedBrief)
-        setBrief(snap.brief)
-        setFailedApproval({ sectionKey, nextState })
-        setError(cause instanceof Error ? cause.message : 'Section approval could not be updated.')
-      },
-      onStatusChange: (status, message) => {
-        setBriefMutationStatus(status)
-        setBriefMutationMessage(message ?? '')
-      },
-      messages: {
-        pending: 'Updating section decision…',
-        saved: 'Section decision saved',
-        failed: (cause) =>
-          cause instanceof Error ? cause.message : 'Section approval could not be updated.',
-      },
-    })
-
-    if (!outcome.skipped) {
-      setApprovingSection('')
-    }
-  }
-
-  function printBrief() {
-    if (saving || hasUnsavedChanges) {
-      setError('Save or discard your edits before printing the saved PRD.')
-      return
-    }
-    setError('')
-    try {
-      if (!document.querySelector('.brief-export-document')) throw new Error('Print document is not ready.')
-      requestBriefPrint()
-    } catch {
-      setError('The print dialog could not be opened. Check browser print permissions and try again.')
-    }
-  }
-
   function navigateToSection(id: string) {
-    setActiveNavId(id)
-    const target = document.getElementById(id)
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
+    const nextPage = PRD_CONTENT_SECTIONS.findIndex((item) => item.id === id)
+    if (nextPage < 0) return
+    setPageIndex(nextPage)
+    window.requestAnimationFrame(() => {
+      document.querySelector('.prd-screen-document')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
+  const activePage = PRD_CONTENT_SECTIONS[pageIndex]
+
+  function goToPage(nextPage: number) {
+    if (nextPage < 0 || nextPage >= PRD_CONTENT_SECTIONS.length) return
+    navigateToSection(PRD_CONTENT_SECTIONS[nextPage].id)
   }
 
   const textarea = (
@@ -506,30 +477,27 @@ export function PrdBriefEditor({
               </span>
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Document status summary">
-            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-1 font-medium text-emerald-900">
-              Confirmed <strong className="tabular-nums">{model.metrics.confirmedCount}</strong>
+          {savedBrief.draft_status === 'approved' ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800" role="status">
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+              PRD approved
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50/70 px-2 py-1 font-medium text-amber-900">
-              Unclear <strong className="tabular-nums">{model.metrics.unclearCount}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-medium text-slate-700">
-              Missing <strong className="tabular-nums">{model.metrics.missingCount}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-orange-200 bg-orange-50/70 px-2 py-1 font-medium text-orange-900">
-              Unresolved <strong className="tabular-nums">{model.metrics.unresolvedCount}</strong>
-            </span>
-            <span
-              className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-white px-2 py-1 font-medium text-slate-700"
-              title={model.metrics.completenessLabel}
+          ) : !readOnly ? (
+            <button
+              type="button"
+              onClick={() => void approveBrief()}
+              disabled={saving || hasUnsavedChanges || approvingBrief}
+              title={hasUnsavedChanges ? 'Save your changes before approving the PRD.' : undefined}
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Completeness{' '}
-              <strong className="tabular-nums text-emerald-800">
-                {model.metrics.completenessPercent !== null ? `${model.metrics.completenessPercent}%` : 'N/A'}
-              </strong>
-            </span>
-          </div>
+              {approvingBrief ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+              )}
+              {approvingBrief ? 'Approving…' : 'Approve PRD'}
+            </button>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
@@ -566,13 +534,7 @@ export function PrdBriefEditor({
                 status={briefMutationStatus}
                 message={briefMutationMessage}
                 compact
-                onRetry={
-                  failedApproval
-                    ? () => void toggleSectionApproval(failedApproval.sectionKey, failedApproval.nextState)
-                    : hasUnsavedChanges
-                      ? () => void save()
-                      : undefined
-                }
+                onRetry={hasUnsavedChanges ? () => void save() : undefined}
               />
             )}
             {model.metrics.clarificationTotal !== null && model.metrics.clarificationAnswered !== null && (
@@ -582,41 +544,13 @@ export function PrdBriefEditor({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={printBrief}
-              disabled={hasUnsavedChanges || saving}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <Printer className="size-3.5" aria-hidden="true" />
-              Print
-            </button>
-            <button
-              type="button"
-              onClick={printBrief}
-              disabled={hasUnsavedChanges || saving}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <FileText className="size-3.5" aria-hidden="true" />
-              Download PDF
-            </button>
-
+          {(readOnly || editing) && <div className="flex flex-wrap items-center gap-2">
             {readOnly ? (
               <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600">
                 <Lock className="size-3.5" aria-hidden="true" />
                 Read-only
               </span>
-            ) : !editing ? (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                <Pencil className="size-3.5" aria-hidden="true" />
-                Edit PRD
-              </button>
-            ) : (
+            ) : editing ? (
               <>
                 <button
                   type="button"
@@ -637,8 +571,8 @@ export function PrdBriefEditor({
                   Cancel
                 </button>
               </>
-            )}
-          </div>
+            ) : null}
+          </div>}
         </div>
       </header>
 
@@ -647,7 +581,7 @@ export function PrdBriefEditor({
           className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950"
           role="status"
         >
-          <span>You have unsaved narrative edits. Save changes before printing or exporting PDF (exports always reflect the last saved version).</span>
+          <span>You have unsaved narrative edits. Save or discard changes before continuing.</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -679,9 +613,9 @@ export function PrdBriefEditor({
         {/* Left Navigation Sidebar */}
         <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Document navigation">
           <details className="rounded-xl border border-slate-200 bg-white p-3 lg:hidden">
-            <summary className="cursor-pointer text-sm font-semibold text-slate-800">Navigate PRD sections ({PRD_SECTION_NAV.length})</summary>
-            <nav className="mt-2 grid gap-1" aria-label="Mobile PRD sections">
-              {PRD_SECTION_NAV.map((item, index) => (
+            <summary className="cursor-pointer text-sm font-semibold text-slate-800">Navigate PRD pages ({PRD_CONTENT_SECTIONS.length})</summary>
+            <nav className="mt-2 grid gap-1" aria-label="Mobile PRD pages">
+              {PRD_CONTENT_SECTIONS.map((item, index) => (
                 <a
                   key={item.id}
                   href={`#${item.id}`}
@@ -690,27 +624,27 @@ export function PrdBriefEditor({
                     navigateToSection(item.id)
                   }}
                   className={`rounded-md px-2 py-1.5 text-xs ${
-                    activeNavId === item.id ? 'bg-emerald-50 font-semibold text-emerald-900' : 'text-slate-600 hover:bg-slate-100'
+                    pageIndex === index ? 'bg-emerald-50 font-semibold text-emerald-900' : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  {String(index + 1).padStart(2, '0')} · {item.label}
+                  {String(index + 1).padStart(2, '0')} · {item.title}
                 </a>
               ))}
             </nav>
           </details>
 
-          <nav className="hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm lg:block" aria-label="PRD sections">
+          <nav className="hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm lg:block" aria-label="PRD pages">
             <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-              Document sections
+              Document pages
             </p>
             <div className="grid gap-0.5">
-              {PRD_SECTION_NAV.map((item, index) => {
-                const active = activeNavId === item.id
+              {PRD_CONTENT_SECTIONS.map((item, index) => {
+                const active = pageIndex === index
                 return (
                   <a
                     key={item.id}
                     href={`#${item.id}`}
-                    aria-current={active ? 'location' : undefined}
+                    aria-current={active ? 'page' : undefined}
                     onClick={(event) => {
                       event.preventDefault()
                       navigateToSection(item.id)
@@ -721,8 +655,8 @@ export function PrdBriefEditor({
                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
                     }`}
                   >
-                    <span className="mr-1.5 font-mono text-[10px] text-slate-400">{String(index + 1).padStart(2, '0')}</span>
-                    {item.label}
+                    <span className="mr-1.5 font-mono text-[10px] text-slate-400">{item.number}</span>
+                    {item.title}
                   </a>
                 )
               })}
@@ -736,7 +670,38 @@ export function PrdBriefEditor({
             className="prd-screen-document min-w-0 rounded-md border border-slate-200/90 bg-white px-5 py-7 shadow-sm sm:px-10 sm:py-11"
             aria-label="Product Requirements Document"
           >
-            <header className="mb-10 border-b-2 border-slate-900 pb-6">
+            <nav
+              className="sticky top-16 z-20 -mx-5 -mt-7 mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-5 py-3 shadow-sm backdrop-blur sm:-mx-10 sm:-mt-11 sm:px-10"
+              aria-label="PRD page navigation"
+            >
+              <div aria-live="polite" className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-800">Document page</p>
+                <p className="truncate text-sm font-semibold text-slate-900">
+                  {activePage?.number ?? '01'} <span className="text-slate-400">/ {PRD_CONTENT_SECTIONS.length}</span>
+                  <span className="ml-2 font-normal text-slate-600">{activePage?.title}</span>
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => goToPage(pageIndex - 1)}
+                  disabled={pageIndex === 0}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ArrowLeft className="size-3.5" aria-hidden="true" /> Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToPage(pageIndex + 1)}
+                  disabled={pageIndex === PRD_CONTENT_SECTIONS.length - 1}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-800 px-3 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next page <ArrowRight className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </nav>
+
+            <header hidden={pageIndex !== 0} className="mb-10 border-b-2 border-slate-900 pb-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800">
                   BriefReady · Product Requirements Document (PRD)
@@ -772,7 +737,7 @@ export function PrdBriefEditor({
             </header>
 
             {/* 01. Document information */}
-            <section id="prd-document-info" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-document-info" hidden={pageIndex !== 0} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="01" title="Document information" />
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full border-collapse text-left text-sm">
@@ -798,7 +763,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 02. Project overview */}
-            <section id="prd-overview" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-overview" hidden={pageIndex !== 1} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="02" title="Project overview" />
               {textarea('Executive summary', 'prd-overview-summary', brief.brief.overview, (value) => updateNarrative('overview', value), 4)}
               <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50/80 p-4">
@@ -817,7 +782,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 03. Problem statement and objectives */}
-            <section id="prd-problem-statement" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-problem-statement" hidden={pageIndex !== 2} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="03" title="Problem statement and objectives" />
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 p-4">
@@ -850,7 +815,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 04. Target users */}
-            <section id="prd-target-users" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-target-users" hidden={pageIndex !== 3} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="04" title="Target users" />
               {editing ? (
                 textarea('Target users · one persona or group per line', 'prd-target-users-input', targetUsersText, setTargetUsersText, 3, true)
@@ -864,7 +829,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 05. Scope and exclusions */}
-            <section id="prd-scope" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-scope" hidden={pageIndex !== 4} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="05" title="Scope and exclusions" />
               {textarea('In-scope narrative', 'prd-scope-narrative', brief.brief.scope, (value) => updateNarrative('scope', value), 5)}
               <div className="mt-5">
@@ -887,7 +852,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 06. Functional requirements */}
-            <section id="prd-requirements" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-requirements" hidden={pageIndex !== 5} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="06" title="Functional requirements" />
               <p className="mb-4 text-sm text-slate-600">
                 Tracked requirements are grouped by client verification status rather than inferred functional categories. Verified original client quotes and client answers are shown separately and cannot be edited here.
@@ -959,7 +924,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 07. Non-functional requirements */}
-            <section id="prd-non-functional" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-non-functional" hidden={pageIndex !== 6} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="07" title="Non-functional requirements" />
               {editing ? (
                 textarea('Non-functional requirements · one item per line', 'prd-nfr-input', nfrText, setNfrText, 3, true)
@@ -973,7 +938,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 08. User workflows */}
-            <section id="prd-workflows" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-workflows" hidden={pageIndex !== 7} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="08" title="User workflows & roles" />
               {editing ? (
                 textarea('User roles & permissions · one entry per line', 'prd-roles-input', userRolesText, setUserRolesText, 3, true)
@@ -990,7 +955,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 09. Feature specifications */}
-            <section id="prd-features" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-features" hidden={pageIndex !== 8} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="09" title="Feature specifications & modules" />
               {editing ? (
                 textarea('Features & modules · one module per line', 'prd-features-input', featuresText, setFeaturesText, 4, true)
@@ -1007,7 +972,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 10. Deliverables */}
-            <section id="prd-deliverables" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-deliverables" hidden={pageIndex !== 9} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="10" title="Deliverables" />
               {editing ? (
                 textarea('Deliverables checklist · one item per line', 'prd-deliverables', deliverablesText, setDeliverablesText, 4, true)
@@ -1036,7 +1001,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 11. Acceptance criteria */}
-            <section id="prd-acceptance-criteria" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-acceptance-criteria" hidden={pageIndex !== 10} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="11" title="Acceptance criteria" />
               {editing ? (
                 textarea('Acceptance criteria · one criterion per line', 'prd-criteria', criteriaText, setCriteriaText, 4, true)
@@ -1065,7 +1030,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 12. Technical considerations */}
-            <section id="prd-technical" className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-technical" hidden={pageIndex !== 11} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="12" title="Technical specification & assumptions" />
               {editing ? (
                 <div className="space-y-4">
@@ -1115,233 +1080,47 @@ export function PrdBriefEditor({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-950">
                     <Sparkles className="size-4 text-violet-700" aria-hidden="true" />
-                    AI recommendations · advisory only
+                    Technology options for the freelancer · advisory only
                   </h3>
                   <span className="rounded-full border border-violet-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-violet-800">
                     Not confirmed scope
                   </span>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => void generateTechnologySuggestions()}
+                      disabled={generatingTechnologySuggestions || saving || hasUnsavedChanges}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-violet-300 bg-white px-2.5 text-xs font-semibold text-violet-900 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {generatingTechnologySuggestions ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+                      {generatingTechnologySuggestions ? 'Generating options…' : model.technicalSuggestions.length ? 'Refresh options' : 'Suggest technologies'}
+                    </button>
+                  )}
                 </div>
+                <p className="mt-2 text-xs leading-relaxed text-violet-900">These candidates are never added to confirmed requirements automatically. The freelancer should check suitability and discuss any scope or cost impact with the client.</p>
+                {technologySuggestionError && <p role="alert" className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{technologySuggestionError}</p>}
                 {model.technicalSuggestions.length ? (
                   <ul className="mt-3 space-y-2 text-sm text-violet-950">
                     {model.technicalSuggestions.map((item, index) => (
                       <li key={`${index}-${item}`} className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-violet-200/80 bg-white/80 px-3 py-2">
                         <span>{item}</span>
                         <span className="shrink-0 rounded bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-900">
-                          Suggested — awaiting approval
+                          Optional candidate; validate fit with the client
                         </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p className="mt-2 text-sm text-violet-900">
-                    No AI recommendations are stored. No architecture or technology choice is implied or approved here.
+                    No project-specific technology options have been generated. The AI leaves this empty when it cannot identify a useful, relevant candidate.
                   </p>
                 )}
               </div>
             </section>
 
-            {/* 13. Feasibility and constraints */}
-            <section id="prd-feasibility" className="prd-section mb-10 scroll-mt-24">
-              <SectionHeading number="13" title="Feasibility and constraints" />
-              {model.feasibility ? (
-                <div className="space-y-5">
-                  {model.feasibility.isStale && (
-                    <div
-                      role="status"
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950"
-                    >
-                      <span>
-                        <strong>Stale feasibility report:</strong>{' '}
-                        {model.feasibility.staleReason || 'Session answers or brief scope changed after assessment.'}
-                      </span>
-                      <a href="#feasibility-dashboard" className="font-semibold underline underline-offset-2">
-                        Reassess in Feasibility Dashboard
-                      </a>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${VERDICT_META[model.feasibility.verdict].badgeClass}`}
-                      >
-                        {model.feasibility.verdictLabel}
-                      </span>
-                      <span className="font-mono text-xs text-slate-600">
-                        v{model.feasibility.reportVersion} · {model.feasibility.reportId}
-                      </span>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                          model.feasibility.isStale
-                            ? 'border-amber-300 bg-amber-100 text-amber-900'
-                            : 'border-emerald-200 bg-white text-emerald-800'
-                        }`}
-                      >
-                        {model.feasibility.isStale ? 'Stale' : 'Current'}
-                      </span>
-                    </div>
-                    <span className="text-xs text-slate-500">Assessed {model.feasibility.assessedAt}</span>
-                  </div>
-
-                  <p className="text-sm leading-6 text-slate-800">{model.feasibility.verdictSummary}</p>
-
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
-                    <table className="w-full border-collapse text-left text-sm">
-                      <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                        <tr>
-                          <th className="w-48 px-3 py-2 font-semibold">Dimension</th>
-                          <th className="w-44 px-3 py-2 font-semibold">Status</th>
-                          <th className="px-3 py-2 font-semibold">Assessment details</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        <tr>
-                          <th className="bg-slate-50/70 px-3 py-2.5 font-medium text-slate-800">Technical feasibility</th>
-                          <td className="px-3 py-2.5">
-                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${DIMENSION_STATUS_META[model.feasibility.technicalStatus].badgeClass}`}>
-                              {DIMENSION_STATUS_META[model.feasibility.technicalStatus].label}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-700">{model.feasibility.technicalSummary || PRD_NOT_SPECIFIED}</td>
-                        </tr>
-                        <tr>
-                          <th className="bg-slate-50/70 px-3 py-2.5 font-medium text-slate-800">Budget feasibility</th>
-                          <td className="px-3 py-2.5">
-                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${DIMENSION_STATUS_META[model.feasibility.budgetStatus].badgeClass}`}>
-                              {DIMENSION_STATUS_META[model.feasibility.budgetStatus].label}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-700">
-                            <p>{model.feasibility.budgetSummary || PRD_NOT_SPECIFIED}</p>
-                            {model.feasibility.budgetProvided && model.feasibility.statedBudget ? (
-                              <p className="mt-1 text-xs font-medium text-slate-900">
-                                Measurable budget: {model.feasibility.statedBudget}
-                              </p>
-                            ) : model.feasibility.budgetPreferenceOnly ? (
-                              <p className="mt-1 text-xs text-amber-900">
-                                Qualitative preference only (not numeric): “{model.feasibility.budgetPreferenceOnly}”
-                              </p>
-                            ) : null}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th className="bg-slate-50/70 px-3 py-2.5 font-medium text-slate-800">Timeline feasibility</th>
-                          <td className="px-3 py-2.5">
-                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${DIMENSION_STATUS_META[model.feasibility.timelineStatus].badgeClass}`}>
-                              {DIMENSION_STATUS_META[model.feasibility.timelineStatus].label}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-700">
-                            <p>{model.feasibility.timelineSummary || PRD_NOT_SPECIFIED}</p>
-                            {model.feasibility.deadlineProvided && model.feasibility.statedDeadline ? (
-                              <p className="mt-1 text-xs font-medium text-slate-900">
-                                Measurable deadline: {model.feasibility.statedDeadline}
-                              </p>
-                            ) : model.feasibility.deadlinePreferenceOnly ? (
-                              <p className="mt-1 text-xs text-amber-900">
-                                Qualitative preference only (not numeric): “{model.feasibility.deadlinePreferenceOnly}”
-                              </p>
-                            ) : null}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th className="bg-slate-50/70 px-3 py-2.5 font-medium text-slate-800">Dependencies</th>
-                          <td className="px-3 py-2.5">
-                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${DIMENSION_STATUS_META[model.feasibility.dependencyStatus].badgeClass}`}>
-                              {DIMENSION_STATUS_META[model.feasibility.dependencyStatus].label}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-700">
-                            {model.feasibility.dependencies.length ? (
-                              <ul className="list-disc space-y-1 pl-4 text-xs">
-                                {model.feasibility.dependencies.map((dep, idx) => (
-                                  <li key={`${dep.name}-${idx}`}>
-                                    <strong>{dep.name}</strong> ({DEPENDENCY_CATEGORY_LABELS[dep.category] ?? dep.category}): {dep.reason}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              'No external dependencies identified.'
-                            )}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th className="bg-slate-50/70 px-3 py-2.5 font-medium text-slate-800">Major risks &amp; conflicts</th>
-                          <td className="px-3 py-2.5">
-                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${DIMENSION_STATUS_META[model.feasibility.conflictStatus].badgeClass}`}>
-                              {DIMENSION_STATUS_META[model.feasibility.conflictStatus].label}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-700">
-                            {model.feasibility.majorRisks.length ? (
-                              <ul className="space-y-1.5 text-xs">
-                                {model.feasibility.majorRisks.map((risk) => (
-                                  <li key={risk.id} className="flex flex-wrap items-baseline gap-2">
-                                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${RISK_SEVERITY_META[risk.severity].badgeClass}`}>
-                                      {RISK_SEVERITY_META[risk.severity].label}
-                                    </span>
-                                    <span><strong>{risk.title}:</strong> {risk.description}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              'No major risks or requirement conflicts recorded.'
-                            )}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {model.feasibility.recommendations.length > 0 && (
-                    <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-wide text-violet-950">
-                          Important feasibility recommendations
-                        </h3>
-                        <span className="rounded-full border border-violet-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-violet-900">
-                          {AI_SUGGESTION_LABEL}
-                        </span>
-                      </div>
-                      <ul className="mt-2.5 space-y-2 text-xs text-slate-800">
-                        {model.feasibility.recommendations.map((rec) => (
-                          <li key={rec.id} className="rounded border border-violet-200 bg-white/85 px-3 py-2">
-                            <p className="font-semibold text-slate-900">{rec.title}</p>
-                            <p className="mt-0.5 text-slate-700">{rec.recommendation}</p>
-                            {rec.source_references.length > 0 && (
-                              <p className="mt-1 text-[11px] text-slate-500">
-                                Sources: {rec.source_references.map((src) => `${src.title} (${src.doc_id})`).join('; ')}
-                              </p>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">Not assessed yet</p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Run the Feasibility Dashboard above to evaluate technical complexity, measurable budget/deadline constraints, dependencies, and open risks.
-                      </p>
-                    </div>
-                    <a
-                      href="#feasibility-dashboard"
-                      className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                    >
-                      Open Feasibility Dashboard
-                    </a>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* 14. Open decisions */}
-            <section id="prd-decisions" className="prd-section mb-10 scroll-mt-24">
-              <SectionHeading number="14" title="Open decisions" />
+            {/* 13. Open decisions */}
+            <section id="prd-decisions" hidden={pageIndex !== 12} className="prd-section mb-10 scroll-mt-24">
+              <SectionHeading number="13" title="Open decisions" />
               {model.unresolved.length ? (
                 <div className="overflow-x-auto rounded-lg border border-amber-200">
                   <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
@@ -1378,9 +1157,9 @@ export function PrdBriefEditor({
               )}
             </section>
 
-            {/* 15. Client answers */}
-            <section id="prd-client-answers" className="prd-section mb-10 scroll-mt-24">
-              <SectionHeading number="15" title="Client answers" />
+            {/* 14. Client answers */}
+            <section id="prd-client-answers" hidden={pageIndex !== 13} className="prd-section mb-10 scroll-mt-24">
+              <SectionHeading number="14" title="Client answers" />
               <p className="mb-3 text-xs text-slate-500">
                 Explicit client responses collected during clarification, presented separately from original request quotes.
               </p>
@@ -1408,7 +1187,17 @@ export function PrdBriefEditor({
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 whitespace-pre-wrap font-medium text-sky-950">{item.answer}</td>
+                          <td className="px-3 py-2.5 whitespace-pre-wrap font-medium text-sky-950">
+                            {item.skipped ? (
+                              <span className="text-slate-500">Skipped by client</span>
+                            ) : item.selectedOptions.length ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {item.selectedOptions.map((option) => (
+                                  <span key={option} className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900">{option}</span>
+                                ))}
+                              </div>
+                            ) : item.answer}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1419,15 +1208,15 @@ export function PrdBriefEditor({
               )}
             </section>
 
-            {/* 16. Approval and version history */}
-            <section id="prd-approvals" className="prd-section scroll-mt-24">
-              <SectionHeading number="16" title="Approval and version history" />
+            {/* 15. Approval and version history */}
+            <section id="prd-approvals" hidden={pageIndex !== 14} className="prd-section scroll-mt-24">
+              <SectionHeading number="15" title="Approval and version history" />
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full border-collapse text-left text-sm">
                   <tbody className="divide-y divide-slate-100">
                     {[
                       ['Client review status', model.status],
-                      ['AI recommendations approval', model.technicalSuggestions.length ? 'Unapproved · advisory only' : 'None recorded'],
+                      ['Technology suggestion status', model.technicalSuggestions.length ? 'Advisory only · not confirmed scope' : 'None generated'],
                       ['Current PRD version', model.version === null ? 'Not available' : `Version ${model.version} (${model.briefId})`],
                       ['Clarification session revision', model.sessionRevision !== null ? `Revision ${model.sessionRevision}` : 'Not available'],
                       ['Last saved timestamp', savedModel.lastSavedLabel],
@@ -1439,71 +1228,6 @@ export function PrdBriefEditor({
                     ))}
                   </tbody>
                 </table>
-              </div>
-
-              <div className="mt-5">
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Section approval status
-                </h3>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {(
-                    [
-                      ['overview', 'Project overview'],
-                      ['scope', 'Scope & exclusions'],
-                      ['requirements', 'Requirements'],
-                      ['deliverables', 'Deliverables'],
-                      ['acceptance_criteria', 'Acceptance criteria'],
-                      ['technical_spec', 'Technical specification'],
-                    ] as const
-                  ).map(([sectionKey, label]) => {
-                    const entry = model.sectionApprovals[sectionKey]
-                    const status = entry?.status ?? 'draft'
-                    return (
-                      <div key={sectionKey} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-900">{label}</span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
-                              status === 'approved'
-                                ? 'bg-emerald-100 text-emerald-900'
-                                : status === 'needs_revision'
-                                  ? 'bg-amber-100 text-amber-900'
-                                  : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            {status.replace('_', ' ')}
-                          </span>
-                        </div>
-                        {entry?.updated_by_name && (
-                          <p className="mt-1 text-[11px] text-slate-500">
-                            By {entry.updated_by_name}
-                            {entry.updated_at ? ` · ${new Date(entry.updated_at).toLocaleDateString()}` : ''}
-                          </p>
-                        )}
-                        {!readOnly && (
-                          <div className="mt-2 flex gap-1.5">
-                            <button
-                              type="button"
-                              disabled={approvingSection === sectionKey || status === 'approved'}
-                              onClick={() => void toggleSectionApproval(sectionKey, 'approved')}
-                              className="rounded border border-emerald-300 bg-white px-2 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-40"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              disabled={approvingSection === sectionKey || status === 'needs_revision'}
-                              onClick={() => void toggleSectionApproval(sectionKey, 'needs_revision')}
-                              className="rounded border border-amber-300 bg-white px-2 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-40"
-                            >
-                              Needs revision
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
               </div>
 
               <div className="mt-5">
@@ -1543,7 +1267,7 @@ export function PrdBriefEditor({
               </div>
             </section>
 
-            <footer className="mt-10 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
+            <footer hidden={pageIndex !== PRD_CONTENT_SECTIONS.length - 1} className="mt-10 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
               Source client requests, verified evidence quotes, requirement statuses, and client answers are presented exactly as stored. Neither AI recommendations nor unresolved decisions constitute approved project scope.
             </footer>
           </article>
@@ -1598,14 +1322,6 @@ export function PrdPrintMarkup({
             <tr>
               <th>Requirement confirmation</th>
               <td>{model.metrics.completenessPercent !== null ? `${model.metrics.completenessPercent}% (${model.metrics.completenessLabel})` : 'No requirements recorded'}</td>
-            </tr>
-            <tr>
-              <th>Feasibility assessment</th>
-              <td>
-                {model.feasibility
-                  ? `${model.feasibility.verdictLabel} (v${model.feasibility.reportVersion}${model.feasibility.isStale ? ' — Historical assessment / stale' : ''})`
-                  : 'Not assessed'}
-              </td>
             </tr>
           </tbody>
         </table>
@@ -1804,113 +1520,20 @@ export function PrdPrintMarkup({
             <strong>Assumptions (not confirmed scope):</strong> {model.assumptions.join(' | ')}
           </p>
         )}
-        <h3>AI technical recommendations · advisory only</h3>
+        <h3>Technology options for the freelancer · advisory only</h3>
         <div className="brief-print-advisory">
           <ul>
             {model.technicalSuggestions.length
               ? model.technicalSuggestions.map((item, index) => (
-                <li key={`${index}-${item}`}>{item} — Suggested — awaiting approval</li>
+                <li key={`${index}-${item}`}>{item} — Optional candidate; not confirmed scope</li>
               ))
-              : <li>No AI recommendations stored.</li>}
+              : <li>No project-specific technology options were generated.</li>}
           </ul>
         </div>
       </section>
 
       <section>
-        <h2>13 · Feasibility and constraints</h2>
-        {model.feasibility ? (
-          <>
-            {model.feasibility.isStale && (
-              <p className="brief-print-stale">
-                <strong>Historical assessment — stale:</strong>{' '}
-                {model.feasibility.staleReason || 'Project answers or brief scope changed after this feasibility report was generated.'}
-              </p>
-            )}
-            <p>
-              <strong>Verdict:</strong> {model.feasibility.verdictLabel} · <strong>Version {model.feasibility.reportVersion}</strong> ({model.feasibility.reportId}) · <strong>Assessed:</strong> {model.feasibility.assessedAt}
-            </p>
-            <p>{model.feasibility.verdictSummary}</p>
-            <table className="brief-print-table">
-              <thead>
-                <tr><th>Dimension</th><th>Status</th><th>Details</th></tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Technical feasibility</td>
-                  <td>{DIMENSION_STATUS_META[model.feasibility.technicalStatus].label}</td>
-                  <td>{model.feasibility.technicalSummary || PRD_NOT_SPECIFIED}</td>
-                </tr>
-                <tr>
-                  <td>Budget feasibility</td>
-                  <td>{DIMENSION_STATUS_META[model.feasibility.budgetStatus].label}</td>
-                  <td>
-                    {model.feasibility.budgetSummary || PRD_NOT_SPECIFIED}
-                    {model.feasibility.budgetProvided && model.feasibility.statedBudget
-                      ? ` Measurable budget: ${model.feasibility.statedBudget}.`
-                      : model.feasibility.budgetPreferenceOnly
-                        ? ` Qualitative preference noted: "${model.feasibility.budgetPreferenceOnly}" (not a numeric budget).`
-                        : ''}
-                  </td>
-                </tr>
-                <tr>
-                  <td>Timeline feasibility</td>
-                  <td>{DIMENSION_STATUS_META[model.feasibility.timelineStatus].label}</td>
-                  <td>
-                    {model.feasibility.timelineSummary || PRD_NOT_SPECIFIED}
-                    {model.feasibility.deadlineProvided && model.feasibility.statedDeadline
-                      ? ` Measurable deadline: ${model.feasibility.statedDeadline}.`
-                      : model.feasibility.deadlinePreferenceOnly
-                        ? ` Qualitative preference noted: "${model.feasibility.deadlinePreferenceOnly}" (not a measurable deadline).`
-                        : ''}
-                  </td>
-                </tr>
-                <tr>
-                  <td>Dependencies</td>
-                  <td>{DIMENSION_STATUS_META[model.feasibility.dependencyStatus].label}</td>
-                  <td>
-                    {model.feasibility.dependencies.length
-                      ? model.feasibility.dependencies.map((dep) => `${dep.name}: ${dep.reason}`).join(' | ')
-                      : 'No external dependencies identified.'}
-                  </td>
-                </tr>
-                <tr>
-                  <td>Risks &amp; conflicts</td>
-                  <td>{DIMENSION_STATUS_META[model.feasibility.conflictStatus].label}</td>
-                  <td>
-                    {model.feasibility.majorRisks.length
-                      ? model.feasibility.majorRisks.map((risk) => `[${RISK_SEVERITY_META[risk.severity].label}] ${risk.title}: ${risk.description}`).join(' | ')
-                      : 'No major risks recorded.'}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            {model.feasibility.recommendations.length > 0 && (
-              <>
-                <h3>Feasibility recommendations · advisory only</h3>
-                <div className="brief-print-advisory">
-                  <ul>
-                    {model.feasibility.recommendations.map((rec) => (
-                      <li key={rec.id}>
-                        <strong>{rec.title}</strong> ({AI_SUGGESTION_LABEL}): {rec.recommendation}
-                        {rec.source_references.length > 0 && (
-                          <span>
-                            {' '}— Sources: {rec.source_references.map((src) => `${src.title} [${src.source}, ${src.doc_id}]`).join('; ')}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </>
-            )}
-          </>
-        ) : (
-          <p><strong>Not assessed:</strong> No saved feasibility report is attached to this clarification session.</p>
-        )}
-      </section>
-
-      <section>
-        <h2>14 · Open decisions</h2>
+        <h2>13 · Open decisions</h2>
         {model.unresolved.length ? (
           <table className="brief-print-table">
             <thead>
@@ -1933,7 +1556,7 @@ export function PrdPrintMarkup({
       </section>
 
       <section>
-        <h2>15 · Client answers</h2>
+        <h2>14 · Client answers</h2>
         {model.clientAnswersDetailed.length ? (
           <table className="brief-print-table">
             <thead>
@@ -1944,7 +1567,7 @@ export function PrdPrintMarkup({
                 <tr key={`${item.questionId ?? item.relatedRequirementId ?? 'ans'}-${index}`}>
                   <td>{item.questionId || item.relatedRequirementId || `Q-${index + 1}`}</td>
                   <td>{item.question}</td>
-                  <td><p className="brief-print-answer brief-print-preserve">{item.answer}</p></td>
+                  <td><p className="brief-print-answer brief-print-preserve">{item.skipped ? 'Skipped by client' : item.selectedOptions.length ? item.selectedOptions.join(', ') : item.answer}</p></td>
                 </tr>
               ))}
             </tbody>
@@ -1955,11 +1578,11 @@ export function PrdPrintMarkup({
       </section>
 
       <section>
-        <h2>16 · Approval and version history</h2>
+        <h2>15 · Approval and version history</h2>
         <table className="brief-print-table">
           <tbody>
             <tr><th>Client review status</th><td>{model.status}</td></tr>
-            <tr><th>AI recommendations approval</th><td>{model.technicalSuggestions.length ? 'Unapproved · advisory only' : 'None recorded'}</td></tr>
+            <tr><th>Technology suggestion status</th><td>{model.technicalSuggestions.length ? 'Advisory only · not confirmed scope' : 'None generated'}</td></tr>
             <tr><th>Current version</th><td>{model.version === null ? 'Not available' : `Version ${model.version}`}</td></tr>
             <tr><th>Last saved</th><td>{model.lastSavedLabel}</td></tr>
           </tbody>
