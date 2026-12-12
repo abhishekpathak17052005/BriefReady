@@ -71,6 +71,14 @@ def _build_freelancer_response(user_doc: dict, profile_doc: dict | None) -> Free
         if isinstance(item, dict)
     ]
     percentage, missing = _freelancer_completion(full_name, doc)
+
+    # Check if rate card is configured
+    rate_card_configured = bool(
+        doc.get("hourly_rate") or
+        doc.get("frontend_hourly_rate") or
+        doc.get("backend_hourly_rate")
+    )
+
     return FreelancerProfileResponse(
         user_id=str(user_doc["_id"]),
         full_name=full_name,
@@ -90,6 +98,20 @@ def _build_freelancer_response(user_doc: dict, profile_doc: dict | None) -> Free
         preferred_budget_range=doc.get("preferred_budget_range"),
         preferred_project_duration=doc.get("preferred_project_duration"),
         weekly_capacity=doc.get("weekly_capacity"),
+        # Pricing & Rate Card
+        preferred_currency=doc.get("preferred_currency", "USD"),
+        hourly_rate=doc.get("hourly_rate"),
+        ui_ux_hourly_rate=doc.get("ui_ux_hourly_rate"),
+        frontend_hourly_rate=doc.get("frontend_hourly_rate"),
+        backend_hourly_rate=doc.get("backend_hourly_rate"),
+        database_hourly_rate=doc.get("database_hourly_rate"),
+        security_hourly_rate=doc.get("security_hourly_rate"),
+        ai_hourly_rate=doc.get("ai_hourly_rate"),
+        integration_hourly_rate=doc.get("integration_hourly_rate"),
+        infra_hourly_rate=doc.get("infra_hourly_rate"),
+        qa_devops_hourly_rate=doc.get("qa_devops_hourly_rate"),
+        maintenance_monthly_rate=doc.get("maintenance_monthly_rate"),
+        rate_card_configured=rate_card_configured,
         profile_completed=len(missing) == 0,
         completion_percentage=percentage,
         missing_required_fields=missing,
