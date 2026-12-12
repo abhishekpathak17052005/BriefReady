@@ -68,6 +68,8 @@ from app.utils.exceptions import (
 logger = logging.getLogger("briefready")
 MAX_ACTIVE_CLARIFICATION_QUESTIONS = 5
 MAX_INITIAL_CLARIFICATION_QUESTIONS = MAX_ACTIVE_CLARIFICATION_QUESTIONS
+CLARIFICATION_FOLLOWUP_TIMEOUT_SECONDS = 8.0
+INITIAL_CLARIFICATION_RETRIEVAL_TIMEOUT_SECONDS = 1.5
 
 
 def _retrieve_reference_context(query: str) -> list[dict[str, Any]]:
@@ -301,7 +303,10 @@ async def create_clarification_session(project_description: str, actor: AuthUser
         try:
             reference_knowledge = await asyncio.wait_for(
                 asyncio.to_thread(_retrieve_reference_context, project_description),
-                timeout=get_settings().knowledge_retrieval_timeout_seconds,
+                timeout=min(
+                    INITIAL_CLARIFICATION_RETRIEVAL_TIMEOUT_SECONDS,
+                    get_settings().knowledge_retrieval_timeout_seconds,
+                ),
             )
         except asyncio.TimeoutError:
             logger.warning("Optional reference retrieval timed out; continuing without context",
@@ -597,16 +602,19 @@ async def submit_clarification_answer(
                 },
                 "answer": answer,
             }
-            followup_reference = _retrieve_reference_context(f"{question['question']} {answer}")
-            if followup_reference:
-                context["reference_knowledge"] = followup_reference
             prior_confirmed_snapshot = {
                 item["id"]: deepcopy(item)
                 for item in document["requirements"]
                 if item.get("active", True) and item.get("status") == "confirmed"
             }
             try:
-                raw_proposals = await generate_clarification_followups(context)
+                # A clarification answer is already useful on its own. Keep optional
+                # follow-up discovery from holding the save request for Gemini retries.
+                async with trace_stage("clarification_followup_ai"):
+                    raw_proposals = await asyncio.wait_for(
+                        generate_clarification_followups(context),
+                        timeout=CLARIFICATION_FOLLOWUP_TIMEOUT_SECONDS,
+                    )
                 if raw_proposals is None:
                     raw_proposals = []
                 elif isinstance(raw_proposals, dict) and isinstance(raw_proposals.get("decisions"), list):
@@ -644,7 +652,7 @@ async def submit_clarification_answer(
             except Exception as exc:
                 # Follow-up AI failed or returned invalid output: preserve the client's answer anyway.
                 logger.warning(
-                    "Clarification follow-up generation failed; saved answer preserved",
+                    "Clarification follow-up generation failed or timed out; saved answer preserved",
                     extra={
                         "request_id": current_request_id(),
                         "session_id": str(session_id),
@@ -884,6 +892,17 @@ def update_session_freelancer_assignments(
     authorization_revision = int(project.get("authorization_revision", 0))
     previous_ids = list(project.get("assigned_freelancer_ids", []))
     normalized_ids = list(dict.fromkeys(item.strip() for item in freelancer_ids))
+
+    if len(normalized_ids) > 1:
+        raise InvalidInputError("A project can be assigned to one freelancer at a time")
+    if len(previous_ids) == 1 and normalized_ids and normalized_ids != previous_ids:
+        raise SessionConflictError(
+            "This project is locked to its assigned freelancer. Revoke and save that assignment before selecting another."
+        )
+    if len(previous_ids) > 1 and normalized_ids and not set(normalized_ids).issubset(previous_ids):
+        raise SessionConflictError(
+            "Remove the existing project assignments before selecting a freelancer."
+        )
 
     def validate_active_freelancers(*, session=None) -> None:
         if not normalized_ids:
