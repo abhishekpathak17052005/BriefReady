@@ -10,6 +10,7 @@ from app.database.mongodb import (
     users_collection,
 )
 from app.schemas.auth_schema import AuthUser
+from app.schemas.notification_schema import NotificationType
 from app.schemas.project_chat_schema import (
     ProjectChatParticipant,
     ProjectChatThreadListResponse,
@@ -220,6 +221,11 @@ def send_project_message(
     session_id: SessionIdentifier,
     content: str,
     actor: AuthUser,
+    *,
+    idempotency_key: str | None = None,
+    notification_type: NotificationType = "PROJECT_MESSAGE_RECEIVED",
+    notification_title: str | None = None,
+    notification_link: str | None = None,
 ) -> ProjectMessageResponse:
     messages = project_messages_collection()
     if messages is None:
@@ -235,6 +241,14 @@ def send_project_message(
         raise InvalidInputError("Message content cannot be empty")
 
     canonical_id = _canonical_session_id(session_doc)
+    if idempotency_key:
+        try:
+            existing = messages.find_one({"session_id": canonical_id, "idempotency_key": idempotency_key})
+        except Exception as exc:
+            raise DatabaseError("Project message could not be checked") from exc
+        if existing:
+            return _to_message_response(existing, actor.id)
+
     now = datetime.now(timezone.utc)
     document = {
         "_id": str(uuid4()),
@@ -246,9 +260,15 @@ def send_project_message(
         "read_by_user_ids": [actor.id],
         "created_at": now,
     }
+    if idempotency_key:
+        document["idempotency_key"] = idempotency_key
     try:
         messages.insert_one(document)
     except Exception as exc:
+        if idempotency_key and type(exc).__name__ == "DuplicateKeyError":
+            existing = messages.find_one({"session_id": canonical_id, "idempotency_key": idempotency_key})
+            if existing:
+                return _to_message_response(existing, actor.id)
         raise DatabaseError("Project message could not be saved") from exc
 
     project_title, _ = _extract_project_context(session_doc)
@@ -256,11 +276,11 @@ def send_project_message(
     notify_project_participants(
         session_doc,
         actor_id=actor.id,
-        notification_type="PROJECT_MESSAGE_RECEIVED",
-        title=f"New message: {project_title}",
+        notification_type=notification_type,
+        title=notification_title or f"New message: {project_title}",
         message=f"{actor.full_name}: {preview}",
         related_session_id=canonical_id,
-        link=f"/dashboard/clarification-sessions/{canonical_id}",
+        link=notification_link or f"/dashboard/clarification-sessions/{canonical_id}",
     )
     return _to_message_response(document, actor.id)
 

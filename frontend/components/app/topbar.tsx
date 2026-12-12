@@ -149,11 +149,13 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
     ? briefs.find((b) => b.id === decodeURIComponent(briefMatch[1]))?.title ?? 'Brief'
     : pathname.endsWith('/feasibility')
         ? 'Feasibility & Risks'
-        : pathname.endsWith('/assign-freelancers')
-          ? 'Assign Freelancers'
-          : pathname.startsWith('/dashboard/clarification-sessions/')
-            ? 'Project Workspace'
-            : PAGE_TITLES[pathname] ?? 'Overview'
+        : pathname.endsWith('/cost-estimate')
+          ? 'Cost Estimate'
+          : pathname.endsWith('/assign-freelancers')
+            ? 'Assign Freelancers'
+            : pathname.startsWith('/dashboard/clarification-sessions/')
+              ? 'Project Workspace'
+              : PAGE_TITLES[pathname] ?? 'Overview'
 
   return (
     <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-3 border-b border-white/75 px-5 shadow-[0_2px_16px_rgba(11,93,69,0.04)] md:px-7">
@@ -183,6 +185,18 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
       </nav>
 
       <div ref={ref} className="flex items-center gap-2 md:gap-3">
+        {pathname.endsWith('/cost-estimate') && (
+          <button
+            type="button"
+            onClick={() => {
+              window.dispatchEvent(new Event('briefready:open-project-chat'))
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
+          >
+            <MessageSquare className="size-4" aria-hidden="true" />
+            Chat
+          </button>
+        )}
         <div className={cn('relative hidden md:block', role !== 'CLIENT' && 'hidden')}>
           <button
             type="button"
@@ -235,6 +249,10 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
           <button
             type="button"
             onClick={() => {
+              if (pathname.endsWith('/cost-estimate')) {
+                window.dispatchEvent(new Event('briefready:open-project-chat'))
+                return
+              }
               const next = menu === 'chat' ? null : 'chat'
               setMenu(next)
               if (next === 'chat') refreshChatThreads()
