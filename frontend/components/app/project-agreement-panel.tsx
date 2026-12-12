@@ -213,11 +213,29 @@ export function ProjectAgreementPanel({
               className="inline-flex items-center gap-1 rounded-lg border border-primary/25 bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-secondary"
             >
               {editing ? <X className="size-3.5" aria-hidden="true" /> : <Edit3 className="size-3.5" aria-hidden="true" />}
-              {editing ? 'Cancel editing' : 'Edit Quotation & Schedules'}
+              {editing
+                ? 'Cancel editing'
+                : agreement.status === 'FULLY_EXECUTED'
+                  ? 'Request Formal Amendment'
+                  : 'Edit Quotation & Schedules'}
             </button>
           )}
         </div>
       </div>
+
+      {agreement?.status === 'FULLY_EXECUTED' && (
+        <div role="status" className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50/90 p-3.5 text-xs text-emerald-950">
+          <p className="font-bold">Project Agreement Executed</p>
+          <p className="mt-0.5">
+            Both parties have agreed to the project terms. The project is now confirmed for execution.
+          </p>
+          {agreement.document_hash ? (
+            <p className="mt-1 font-mono text-[10px] text-emerald-900/80">
+              Integrity SHA-256: {agreement.document_hash.slice(0, 24)}… · Locked {agreement.locked_at ? new Date(agreement.locked_at).toLocaleString() : 'upon execution'}
+            </p>
+          ) : null}
+        </div>
+      )}
 
       {mutationStatus !== 'idle' && (
         <div className="mt-3">

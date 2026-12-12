@@ -3,6 +3,7 @@ import {
   ClipboardCheck,
   FolderKanban,
   HelpCircle,
+  Inbox,
   LayoutGrid,
   MessageSquareText,
   PlusSquare,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react'
 import type { AuthRole } from '@/lib/auth-api'
 
-export type CountKey = 'all' | 'pending' | 'clarifications' | 'approved'
+export type CountKey = 'all' | 'pending' | 'clarifications' | 'approved' | 'pendingRequests'
 
 export interface NavItem {
   href: string
@@ -49,6 +50,7 @@ export const ROLE_NAV: Record<AuthRole, NavItem[]> = {
   ],
   FREELANCER: [
     { href: '/dashboard', label: 'Overview', icon: LayoutGrid },
+    { href: '/dashboard/project-requests', label: 'Project Requests', icon: Inbox, count: 'pendingRequests' },
     { href: '/dashboard/assigned', label: 'Assigned Projects', icon: FolderKanban },
     { href: '/dashboard/profile', label: 'My Profile', icon: UserCircle2 },
     { href: '/dashboard/availability', label: 'Availability', icon: ToggleRight },
@@ -70,6 +72,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/dashboard/settings': 'Settings',
   '/dashboard/help': 'Help & Support',
   '/dashboard/projects': 'My Projects',
+  '/dashboard/project-requests': 'Project Requests',
   '/dashboard/assigned': 'Assigned Projects',
   '/dashboard/profile': 'My Profile',
   '/dashboard/availability': 'Availability',

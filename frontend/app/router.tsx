@@ -23,6 +23,10 @@ import type { AuthRole } from '@/lib/auth-api'
 import { AccessDeniedPage, ClientProjectsPage, ProjectLookupPage, WorkspaceOverview } from '@/components/app/access-pages'
 import { FreelancerDiscoveryPage } from '@/components/app/freelancer-discovery'
 import { FreelancerAssignmentPage } from '@/components/app/freelancer-assignment-page'
+import { ClientProposalWorkspace } from '@/components/app/client-proposal-workspace'
+import { AgreementWorkspacePage } from '@/components/app/agreement-workspace'
+import { ProjectRequestsPage } from '@/components/app/project-requests-page'
+import { ProjectRequestDetailPage } from '@/components/app/project-request-detail'
 import { FreelancerAvailabilityPage, MyProfilePage, PublicProfileRoutePage } from '@/components/app/profile-pages'
 import { Link, HASH_SCROLL_EVENT } from '@/components/navigation/link'
 import { roleCanAccessDashboardPath } from '@/lib/auth-navigation'
@@ -49,6 +53,21 @@ function DashboardHome() {
 function FreelancerAssignmentRoute() {
   const { sessionId = '' } = useParams()
   return <FreelancerAssignmentPage sessionId={sessionId} />
+}
+
+function ProjectRequestDetailRoute() {
+  const { requestId = '' } = useParams()
+  return <ProjectRequestDetailPage requestId={requestId} />
+}
+
+function AgreementByIdRoute() {
+  const { agreementId = '' } = useParams()
+  return <AgreementWorkspacePage agreementId={agreementId} />
+}
+
+function RequestAgreementRoute() {
+  const { requestId = '' } = useParams()
+  return <AgreementWorkspacePage requestId={requestId} />
 }
 
 function RouteScrollManager() {
@@ -210,8 +229,14 @@ export default function AppRouter() {
           <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER']} />}>
             <Route path="profile" element={<MyProfilePage />} />
           </Route>
+          <Route element={<RoleGate allowed={['FREELANCER', 'ADMIN']} />}>
+            <Route path="project-requests" element={<ProjectRequestsPage />} />
+            <Route path="project-requests/:requestId" element={<ProjectRequestDetailRoute />} />
+            <Route path="project-requests/:requestId/chat" element={<ProjectRequestDetailRoute />} />
+          </Route>
           <Route element={<RoleGate allowed={['FREELANCER']} />}>
             <Route path="assigned" element={<ProjectLookupPage role="FREELANCER" />} />
+            <Route path="assigned/:sessionId" element={<ClarificationSession />} />
             <Route path="availability" element={<FreelancerAvailabilityPage />} />
           </Route>
           <Route element={<RoleGate allowed={['ADMIN']} />}>
@@ -219,6 +244,7 @@ export default function AppRouter() {
           </Route>
           <Route element={<RoleGate allowed={['CLIENT', 'ADMIN']} />}>
             <Route path="clarification-sessions/:sessionId/assign-freelancers" element={<FreelancerAssignmentRoute />} />
+            <Route path="clarification-sessions/:sessionId/proposal/:proposalId" element={<ClientProposalWorkspace />} />
             <Route path="clarification-sessions/:sessionId/brief" element={<ClarificationBrief />} />
           </Route>
           <Route element={<RoleGate allowed={['CLIENT', 'ADMIN']} />}>
@@ -228,6 +254,10 @@ export default function AppRouter() {
             <Route path="clients/:clientId" element={<PublicProfileRoutePage targetRole="CLIENT" />} />
           </Route>
           <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER', 'ADMIN']} />}>
+            <Route path="project-requests/:requestId/agreement" element={<RequestAgreementRoute />} />
+            <Route path="agreements/:agreementId" element={<AgreementByIdRoute />} />
+            <Route path="agreements/:agreementId/review" element={<AgreementByIdRoute />} />
+            <Route path="agreements/:agreementId/sign" element={<AgreementByIdRoute />} />
             <Route path="clarification-sessions/:sessionId" element={<ClarificationSession />} />
             <Route path="clarification-sessions/:sessionId/feasibility" element={<ClarificationFeasibility />} />
             <Route path="clarification-sessions/:sessionId/cost-estimate" element={<ProjectCostEstimate />} />

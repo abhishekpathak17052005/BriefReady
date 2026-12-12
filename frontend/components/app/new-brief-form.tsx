@@ -3,17 +3,20 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import * as ReactRouterDom from 'react-router-dom'
-import { ArrowRight, Check, Eraser, FileText, Info, Loader2 } from 'lucide-react'
+import { ArrowRight, Check, Eraser, FileText, FileUp, Globe, ImagePlus, Info, Loader2, Mic, Square, Trash2 } from 'lucide-react'
 import { BriefReadyAiMark } from '@/components/ui/briefready-ai-mark'
 import { EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { SAMPLE_REQUESTS } from '@/lib/sample-data'
 import {
+  analyzeWebsiteReference,
   createClarificationSession,
-  getRecentClarificationSessions,
   rememberClarificationSession,
+  uploadProjectInputFile,
   ApiRequestError,
-  type RecentClarificationSession,
+  type ProjectInputFileResponse,
+  type StructuredProjectInputs,
+  type WebsiteReferenceSummary,
 } from '@/lib/clarification-api'
 import { cn } from '@/lib/utils'
 
@@ -202,10 +205,24 @@ export function NewBriefForm() {
   const [busy, setBusy] = useState(false)
   const [analysisStep, setAnalysisStep] = useState(0)
   const [error, setError] = useState('')
-  const [recentSessions, setRecentSessions] = useState<RecentClarificationSession[]>([])
+  const [inputTab, setInputTab] = useState<'none' | 'structured' | 'voice' | 'website' | 'images' | 'documents'>('none')
+  const [structured, setStructured] = useState<StructuredProjectInputs>({
+    objectives: '',
+    expected_functionalities: '',
+    target_audience: '',
+    business_requirements: '',
+    additional_instructions: '',
+  })
+  const [voiceTranscript, setVoiceTranscript] = useState('')
+  const [recording, setRecording] = useState(false)
+  const [mediaRecorderRef, setMediaRecorderRef] = useState<MediaRecorder | null>(null)
+  const [refUrlInput, setRefUrlInput] = useState('')
+  const [analyzingUrl, setAnalyzingUrl] = useState(false)
+  const [websiteRefs, setWebsiteRefs] = useState<WebsiteReferenceSummary[]>([])
+  const [uploadedFiles, setUploadedFiles] = useState<ProjectInputFileResponse[]>([])
+  const [uploadingFile, setUploadingFile] = useState(false)
+  const [multimodalError, setMultimodalError] = useState('')
   const tooShort = text.trim().length < MIN_LENGTH
-
-  useEffect(() => setRecentSessions(getRecentClarificationSessions()), [])
 
   useEffect(() => {
     if (!busy) {
@@ -219,14 +236,107 @@ export function NewBriefForm() {
     return () => window.clearInterval(timer)
   }, [busy])
 
+  function readFileAsBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result || ''))
+      reader.onerror = () => reject(new Error('Unable to read file'))
+      reader.readAsDataURL(file)
+    })
+  }
+
+  async function handleFileUpload(files: FileList | null, category: 'document' | 'image' | 'audio') {
+    if (!files || files.length === 0 || uploadingFile) return
+    setMultimodalError('')
+    setUploadingFile(true)
+    try {
+      for (const file of Array.from(files).slice(0, 4)) {
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error(`${file.name} exceeds the 5 MB per-file limit.`)
+        }
+        const data_base64 = await readFileAsBase64(file)
+        const uploaded = await uploadProjectInputFile({
+          filename: file.name,
+          content_type: file.type || (category === 'audio' ? 'audio/webm' : 'application/octet-stream'),
+          category,
+          data_base64,
+        })
+        setUploadedFiles((prev) => [...prev, uploaded])
+        if (category === 'audio' && uploaded.extracted_text) {
+          setVoiceTranscript((prev) => (prev ? `${prev}\n${uploaded.extracted_text}` : uploaded.extracted_text || ''))
+        }
+      }
+    } catch (cause) {
+      setMultimodalError(cause instanceof Error ? cause.message : 'File upload failed.')
+    } finally {
+      setUploadingFile(false)
+    }
+  }
+
+  async function handleToggleVoiceRecording() {
+    setMultimodalError('')
+    if (recording && mediaRecorderRef) {
+      mediaRecorderRef.stop()
+      setRecording(false)
+      setMediaRecorderRef(null)
+      return
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setMultimodalError('Browser microphone recording is unavailable here. You can upload an audio file or type your transcript below.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      const chunks: BlobPart[] = []
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data)
+      }
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop())
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
+        const file = new File([blob], `voice-note-${Date.now()}.webm`, { type: blob.type || 'audio/webm' })
+        const dt = new DataTransfer()
+        dt.items.add(file)
+        await handleFileUpload(dt.files, 'audio')
+      }
+      recorder.start()
+      setMediaRecorderRef(recorder)
+      setRecording(true)
+    } catch {
+      setMultimodalError('Microphone permission denied or unavailable.')
+    }
+  }
+
+  async function handleAnalyzeUrl() {
+    const trimmed = refUrlInput.trim()
+    if (!trimmed || analyzingUrl) return
+    setAnalyzingUrl(true)
+    setMultimodalError('')
+    try {
+      const summary = await analyzeWebsiteReference(trimmed)
+      setWebsiteRefs((prev) => [...prev, summary])
+      setRefUrlInput('')
+    } catch (cause) {
+      setMultimodalError(cause instanceof Error ? cause.message : 'Could not analyze reference URL.')
+    } finally {
+      setAnalyzingUrl(false)
+    }
+  }
+
   async function runSubmission() {
     if (tooShort || busy) return
     setBusy(true)
     setError('')
     try {
-      const session = await createClarificationSession(text)
+      const hasStructured = Object.values(structured).some((v) => typeof v === 'string' && v.trim().length > 0)
+      const session = await createClarificationSession(text, {
+        structured_inputs: hasStructured ? structured : null,
+        voice_transcript: voiceTranscript.trim() || null,
+        website_references: websiteRefs,
+        attachment_file_ids: uploadedFiles.map((f) => f.file_id),
+      })
       rememberClarificationSession(session)
-      setRecentSessions(getRecentClarificationSessions())
       navigate(`/dashboard/clarification-sessions/${session.session_id}`)
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'The clarification session could not be created. Please try again.'
@@ -330,6 +440,214 @@ export function NewBriefForm() {
                 You do not need to have every detail figured out. Your answers will refine the project requirements.
               </p>
 
+              {/* Multi-Modal Project Input Bar */}
+              <div className="rounded-xl border border-border/80 bg-white/75 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-foreground">Optional Multi-Modal Context</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { id: 'structured', label: 'Goals & Audience', icon: FileText },
+                      { id: 'voice', label: 'Voice Input', icon: Mic },
+                      { id: 'website', label: 'Reference URLs', icon: Globe },
+                      { id: 'images', label: 'Images / Wireframes', icon: ImagePlus },
+                      { id: 'documents', label: 'Documents', icon: FileUp },
+                    ].map((tab) => {
+                      const TabIcon = tab.icon
+                      const active = inputTab === tab.id
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setInputTab(active ? 'none' : (tab.id as typeof inputTab))}
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition',
+                            active ? 'border-brand bg-brand text-brand-foreground' : 'bg-white text-foreground hover:bg-secondary',
+                          )}
+                        >
+                          <TabIcon className="size-3" aria-hidden="true" />
+                          {tab.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {multimodalError ? (
+                  <p role="alert" className="mt-2 text-xs text-destructive">{multimodalError}</p>
+                ) : null}
+
+                {inputTab === 'structured' && (
+                  <div className="mt-3 grid gap-2.5 md:grid-cols-2">
+                    <textarea
+                      rows={2}
+                      value={structured.objectives ?? ''}
+                      onChange={(e) => setStructured((p) => ({ ...p, objectives: e.target.value }))}
+                      placeholder="Project objectives..."
+                      className="rounded-lg border bg-white p-2 text-xs"
+                    />
+                    <textarea
+                      rows={2}
+                      value={structured.expected_functionalities ?? ''}
+                      onChange={(e) => setStructured((p) => ({ ...p, expected_functionalities: e.target.value }))}
+                      placeholder="Expected functionalities..."
+                      className="rounded-lg border bg-white p-2 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={structured.target_audience ?? ''}
+                      onChange={(e) => setStructured((p) => ({ ...p, target_audience: e.target.value }))}
+                      placeholder="Target audience..."
+                      className="h-9 rounded-lg border bg-white px-2.5 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={structured.business_requirements ?? ''}
+                      onChange={(e) => setStructured((p) => ({ ...p, business_requirements: e.target.value }))}
+                      placeholder="Business requirements or constraints..."
+                      className="h-9 rounded-lg border bg-white px-2.5 text-xs"
+                    />
+                  </div>
+                )}
+
+                {inputTab === 'voice' && (
+                  <div className="mt-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleVoiceRecording()}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white',
+                          recording ? 'bg-rose-600' : 'bg-brand',
+                        )}
+                      >
+                        {recording ? <Square className="size-3" aria-hidden="true" /> : <Mic className="size-3.5" aria-hidden="true" />}
+                        {recording ? 'Stop Recording' : 'Record Voice Note'}
+                      </button>
+                      <label className="cursor-pointer rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
+                        Upload Audio (.mp3/.wav/.webm)
+                        <input
+                          type="file"
+                          accept="audio/mpeg,audio/mp3,audio/wav,audio/webm,audio/mp4,.mp3,.wav,.webm,.m4a"
+                          className="sr-only"
+                          onChange={(e) => void handleFileUpload(e.target.files, 'audio')}
+                        />
+                      </label>
+                      {uploadingFile && <span className="text-xs text-muted-foreground">Processing audio…</span>}
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={voiceTranscript}
+                      onChange={(e) => setVoiceTranscript(e.target.value)}
+                      placeholder="Editable voice transcript appears here (or paste/edit spoken notes)..."
+                      className="w-full rounded-lg border bg-white p-2.5 text-xs"
+                    />
+                  </div>
+                )}
+
+                {inputTab === 'website' && (
+                  <div className="mt-3 space-y-2.5">
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={refUrlInput}
+                        onChange={(e) => setRefUrlInput(e.target.value)}
+                        placeholder="https://example.com"
+                        className="h-9 flex-1 rounded-lg border bg-white px-3 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={analyzingUrl || !refUrlInput.trim()}
+                        onClick={() => void handleAnalyzeUrl()}
+                        className="rounded-lg bg-brand px-3 text-xs font-semibold text-brand-foreground disabled:opacity-50"
+                      >
+                        {analyzingUrl ? 'Analyzing…' : 'Analyze URL'}
+                      </button>
+                    </div>
+                    {websiteRefs.map((ref, idx) => (
+                      <div key={`${ref.url}-${idx}`} className="flex items-start justify-between gap-2 rounded-lg border bg-white p-2.5 text-[11px]">
+                        <div>
+                          <p className="font-semibold text-foreground">{ref.title || ref.url}</p>
+                          <p className="text-muted-foreground">{ref.visual_direction}</p>
+                          {ref.color_palette.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {ref.color_palette.map((c) => (
+                                <span key={c} className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5">
+                                  <span className="size-2.5 rounded-full border" style={{ backgroundColor: c }} />
+                                  {c}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Remove website reference"
+                          onClick={() => setWebsiteRefs((p) => p.filter((_, i) => i !== idx))}
+                          className="text-rose-600"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {inputTab === 'images' && (
+                  <div className="mt-3 space-y-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
+                      <ImagePlus className="size-3.5 text-brand" aria-hidden="true" />
+                      Upload Wireframes / Screenshots (PNG, JPG, WEBP · max 5 MB)
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                        className="sr-only"
+                        onChange={(e) => void handleFileUpload(e.target.files, 'image')}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {inputTab === 'documents' && (
+                  <div className="mt-3 space-y-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
+                      <FileUp className="size-3.5 text-brand" aria-hidden="true" />
+                      Upload Specification Documents (PDF, DOCX, TXT, CSV · max 5 MB)
+                      <input
+                        type="file"
+                        multiple
+                        accept=".pdf,.docx,.txt,.csv,application/pdf,text/plain,text/csv"
+                        className="sr-only"
+                        onChange={(e) => void handleFileUpload(e.target.files, 'document')}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {uploadedFiles.length > 0 && (
+                  <div className="mt-3 space-y-1.5 border-t pt-2.5">
+                    <p className="text-[11px] font-semibold text-muted-foreground">
+                      Attached files ({uploadedFiles.length})
+                    </p>
+                    {uploadedFiles.map((f) => (
+                      <div key={f.file_id} className="flex items-center justify-between gap-2 rounded-lg border bg-white px-2.5 py-1.5 text-[11px]">
+                        <span className="truncate font-medium text-foreground">
+                          [{f.category}] {f.filename} · {f.extraction_status}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${f.filename}`}
+                          onClick={() => setUploadedFiles((p) => p.filter((x) => x.file_id !== f.file_id))}
+                          className="text-rose-600"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {error && (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
                   <p className="min-w-0 flex-1">{error}</p>
@@ -366,25 +684,6 @@ export function NewBriefForm() {
               </div>
               {tooShort && text.length > 0 && (
                 <p className="-mt-1 text-right text-xs text-muted-foreground">Add at least 20 characters to continue.</p>
-              )}
-
-              {recentSessions.length > 0 && (
-                <section aria-labelledby="recent-sessions-heading" className="border-t pt-3">
-                  <h2 id="recent-sessions-heading" className="text-xs font-semibold">Continue a saved AI session</h2>
-                  <ul className="mt-2 flex flex-col gap-1.5">
-                    {recentSessions.map((session) => (
-                      <li key={session.sessionId}>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/dashboard/clarification-sessions/${session.sessionId}`)}
-                          className="w-full truncate rounded-lg px-2 py-2 text-left text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        >
-                          {session.projectDescription}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
               )}
             </motion.div>
           )}

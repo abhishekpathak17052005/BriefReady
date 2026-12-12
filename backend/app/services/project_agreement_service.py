@@ -1,10 +1,16 @@
 """Service for per-project Client-Freelancer Project Services Agreements & electronic acceptance."""
 
 from datetime import datetime, timezone
+import hashlib
+import json
 from uuid import uuid4
 
+from pymongo import ReturnDocument
+
 from app.database.mongodb import (
+    clarification_sessions_collection,
     project_agreements_collection,
+    project_assignment_requests_collection,
     users_collection,
 )
 from app.schemas.auth_schema import AuthUser
@@ -21,7 +27,51 @@ from app.schemas.project_agreement_schema import (
 from app.security.resource_access import SessionIdentifier, require_project_document
 from app.services.project_chat_service import _extract_project_context
 from app.services.notification_service import notify_project_participants
-from app.utils.exceptions import DatabaseError, ForbiddenError, InvalidInputError
+from app.utils.exceptions import ConflictError, DatabaseError, ForbiddenError, InvalidInputError
+
+
+def _compute_document_hash(doc: dict) -> str:
+    canonical = {
+        "session_id": str(doc.get("session_id") or ""),
+        "version": int(doc.get("version") or 1),
+        "project_type": doc.get("project_type") or "SOFTWARE",
+        "city_state": str(doc.get("city_state") or ""),
+        "quotation": doc.get("quotation") or {},
+        "schedule_a": doc.get("schedule_a") or {},
+        "milestones": doc.get("milestones") or [],
+        "schedule_c": doc.get("schedule_c") or {},
+    }
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _lock_project_for_execution(session_doc: dict, agreement_doc: dict, now: datetime) -> None:
+    canonical_id = _canonical_session_id(session_doc)
+    sessions = clarification_sessions_collection()
+    if sessions is not None:
+        sessions.update_one(
+            {"_id": session_doc["_id"]},
+            {
+                "$set": {
+                    "execution_locked": True,
+                    "locked_agreement_id": str(agreement_doc["_id"]),
+                    "locked_agreement_version": int(agreement_doc.get("version") or 1),
+                    "locked_at": now,
+                }
+            },
+        )
+    requests = project_assignment_requests_collection()
+    if requests is not None:
+        requests.update_many(
+            {"session_id": canonical_id, "status": {"$in": ["PENDING", "NEGOTIATING"]}},
+            {
+                "$set": {
+                    "status": "WITHDRAWN",
+                    "decision_reason": "Superseded by executed Project Services Agreement",
+                    "updated_at": now,
+                }
+            },
+        )
 
 
 def _canonical_session_id(session_doc: dict) -> str:
@@ -87,8 +137,27 @@ def _to_response(doc: dict, session_doc: dict) -> ProjectAgreementResponse:
     return ProjectAgreementResponse(
         agreement_id=str(doc["_id"]),
         session_id=str(doc["session_id"]),
+        request_id=doc.get("request_id"),
+        agreed_offer_id=doc.get("agreed_offer_id"),
         version=int(doc.get("version") or 1),
         status=_compute_status(client_acc, freelancer_acc),
+        workflow_state=doc.get("workflow_state") or (
+            "EXECUTED"
+            if (client_acc and freelancer_acc)
+            else "PARTIALLY_SIGNED"
+            if (client_acc or freelancer_acc)
+            else "DRAFT"
+        ),
+        template_id=str(doc.get("template_id") or "briefready-psa-v1"),
+        template_version=str(doc.get("template_version") or "1.0"),
+        document_hash=doc.get("document_hash") or _compute_document_hash(doc),
+        frozen_at=doc.get("frozen_at"),
+        locked_at=doc.get("locked_at"),
+        execution_locked=bool(session_doc.get("execution_locked", False) or (client_acc and freelancer_acc)),
+        client_reviewed_at=doc.get("client_reviewed_at"),
+        freelancer_reviewed_at=doc.get("freelancer_reviewed_at"),
+        revision_requests=list(doc.get("revision_requests") or []),
+        amendment_history=list(doc.get("amendment_history") or []),
         project_type=doc.get("project_type") or "SOFTWARE",
         city_state=str(doc.get("city_state") or ""),
         client_name=client_name,
@@ -147,6 +216,8 @@ def update_project_agreement(
     session_id: SessionIdentifier,
     payload: ProjectAgreementUpdateRequest,
     actor: AuthUser,
+    *,
+    amendment_reason: str | None = None,
 ) -> ProjectAgreementResponse:
     agreements = project_agreements_collection()
     if agreements is None:
@@ -159,6 +230,17 @@ def update_project_agreement(
     now = datetime.now(timezone.utc)
     next_version = int(existing.get("version") or 1) + 1 if existing is not None else 1
     agreement_id = str(existing["_id"]) if existing is not None else f"AGR-{str(uuid4())[:8].upper()}"
+    amendment_history = list((existing or {}).get("amendment_history") or [])
+    if existing is not None and _compute_status(existing.get("client_acceptance"), existing.get("freelancer_acceptance")) == "FULLY_EXECUTED":
+        amendment_history.append(
+            {
+                "version": next_version,
+                "amended_by_id": actor.id,
+                "amended_by_name": actor.full_name,
+                "reason": amendment_reason or "Scope or commercial terms updated after execution",
+                "amended_at": now,
+            }
+        )
 
     milestones = payload.milestones if payload.milestones else _default_milestones()
     document = {
@@ -174,8 +256,11 @@ def update_project_agreement(
         # Any commercial/scope amendment requires fresh acceptance by both parties (Section 20.4).
         "client_acceptance": None,
         "freelancer_acceptance": None,
+        "locked_at": None,
+        "amendment_history": amendment_history,
         "updated_at": now,
     }
+    document["document_hash"] = _compute_document_hash(document)
     agreements.update_one({"session_id": canonical_id}, {"$set": document}, upsert=True)
 
     project_title, _ = _extract_project_context(session_doc)
@@ -234,6 +319,7 @@ def accept_project_agreement(
             "updated_at": now,
         }
 
+    expected_version = int(existing.get("version") or 1)
     acceptance_record = ProjectAgreementAcceptanceRecord(
         party_role=party_role,  # type: ignore[arg-type]
         user_id=actor.id,
@@ -242,26 +328,61 @@ def accept_project_agreement(
         accepted_at=now,
     ).model_dump()
 
-    updated_doc = {
-        **existing,
-        acceptance_field: acceptance_record,
-        "updated_at": now,
-    }
-    agreements.update_one({"session_id": canonical_id}, {"$set": updated_doc}, upsert=True)
+    doc_hash = existing.get("document_hash") or _compute_document_hash(existing)
+    if agreements.find_one({"session_id": canonical_id}) is None:
+        base_insert = {
+            **existing,
+            acceptance_field: acceptance_record,
+            "document_hash": doc_hash,
+            "updated_at": now,
+        }
+        agreements.update_one({"session_id": canonical_id}, {"$set": base_insert}, upsert=True)
+        updated_doc = agreements.find_one({"session_id": canonical_id}) or base_insert
+    else:
+        update_filter = {"session_id": canonical_id, "version": expected_version}
+        update_doc = {
+            "$set": {
+                acceptance_field: acceptance_record,
+                "document_hash": doc_hash,
+                "updated_at": now,
+            }
+        }
+        if hasattr(agreements, "find_one_and_update"):
+            updated_doc = agreements.find_one_and_update(
+                update_filter,
+                update_doc,
+                return_document=ReturnDocument.AFTER,
+            )
+            if updated_doc is None:
+                raise ConflictError("Agreement version changed while signing; reload and review the latest version.")
+        else:
+            res = agreements.update_one(update_filter, update_doc)
+            if getattr(res, "matched_count", 0) == 0:
+                raise ConflictError("Agreement version changed while signing; reload and review the latest version.")
+            updated_doc = agreements.find_one({"session_id": canonical_id}) or {**existing, **update_doc["$set"]}
+
+    new_status = _compute_status(updated_doc.get("client_acceptance"), updated_doc.get("freelancer_acceptance"))
+    if new_status == "FULLY_EXECUTED":
+        agreements.update_one(
+            {"session_id": canonical_id, "version": expected_version},
+            {"$set": {"locked_at": now}},
+        )
+        updated_doc["locked_at"] = now
+        _lock_project_for_execution(session_doc, updated_doc, now)
+        session_doc["execution_locked"] = True
 
     project_title, _ = _extract_project_context(session_doc)
-    new_status = _compute_status(updated_doc.get("client_acceptance"), updated_doc.get("freelancer_acceptance"))
     notify_project_participants(
         session_doc,
         actor_id=actor.id,
         notification_type="PROJECT_BRIEF_APPROVED" if new_status == "FULLY_EXECUTED" else "PROJECT_BRIEF_UPDATED",
         title=(
-            f"Agreement fully executed: {project_title}"
+            f"Project Agreement Executed: {project_title}"
             if new_status == "FULLY_EXECUTED"
             else f"Agreement accepted by {actor.full_name}: {project_title}"
         ),
         message=(
-            f"Both parties have accepted Agreement v{updated_doc['version']} for \"{project_title}\"."
+            f"Both parties have signed Agreement v{updated_doc['version']} for \"{project_title}\". The project is now locked for execution."
             if new_status == "FULLY_EXECUTED"
             else f"{actor.full_name} accepted Agreement v{updated_doc['version']} for \"{project_title}\"."
         ),

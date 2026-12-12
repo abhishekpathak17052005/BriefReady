@@ -41,6 +41,8 @@ from ai_engine.app.schemas import (
     ClarificationQuestion,
     ClarificationDecisionDraft,
     ClarificationDecisionResult,
+    GeminiClarificationDecisionDraft,
+    GeminiClarificationDecisionResult,
     ExtractedRequirement,
 )
 
@@ -177,6 +179,8 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
             skipped_questions=0,
             remaining_questions=1,
             completion_status="in_progress",
+            required_total=1,
+            required_remaining=1,
         ))
         self.assertEqual(first.requirements[1].id, second.requirements[1].id)
         self.assertEqual(first.questions[0].id, second.questions[0].id)
@@ -303,7 +307,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
                 f"Which option should decision {index} use?",
                 required=False,
             )
-            for index in range(1, 6)
+            for index in range(1, 13)
         ]
         session = await self._create(proposals)
         generate_followups = AsyncMock(return_value=[decision("Extra", "Should there be an extra option?", required=False)])
@@ -318,7 +322,7 @@ class TestClarificationSessionService(unittest.IsolatedAsyncioTestCase):
                 SubmitClarificationAnswerRequest(answer="Option one"),
             )
 
-        self.assertEqual(len(result.questions), 5)
+        self.assertEqual(len(result.questions), 12)
         generate_followups.assert_not_awaited()
 
     async def test_required_question_cannot_be_skipped(self) -> None:
@@ -578,9 +582,15 @@ class TestClarificationDecisionGeneration(unittest.IsolatedAsyncioTestCase):
             )
 
     async def test_initial_ai_stage_returns_separate_proposals_without_ids_or_status(self) -> None:
-        proposal = ClarificationDecisionDraft(**decision())
-        result = ClarificationDecisionResult(decisions=[proposal])
-        model = SimpleNamespace(ainvoke=AsyncMock(return_value=result))
+        d = decision()
+        gemini_result = GeminiClarificationDecisionResult(
+            decisions=[GeminiClarificationDecisionDraft(
+                decision=d["decision"], reason=d["reason"], question=d["question"],
+                why_needed=d["why_needed"], suggested_options=d["suggested_options"],
+                priority="required", related_requirement_id=d["related_requirement_id"],
+            )]
+        )
+        model = SimpleNamespace(ainvoke=AsyncMock(return_value=gemini_result))
         state = {
             "project_description": PROJECT_DESCRIPTION,
             "requirements": [self.requirement],
@@ -588,11 +598,11 @@ class TestClarificationDecisionGeneration(unittest.IsolatedAsyncioTestCase):
         with patch("ai_engine.app.nodes.analysis.structured_model", return_value=model) as factory:
             output = await identify_unresolved_decisions(state)
 
-        factory.assert_called_once_with(ClarificationDecisionResult)
+        factory.assert_called_once_with(GeminiClarificationDecisionResult)
         model.ainvoke.assert_awaited_once()
         prompt = model.ainvoke.await_args.args[0]
         self.assertIn("Prioritize", prompt)
-        self.assertIn("five is a ceiling, never a target", prompt)
+        self.assertIn("Adaptive Question Quantity", prompt)
         self.assertIn("Do not ask about database", prompt)
         self.assertIn("Do not include IDs or status values", prompt)
         self.assertIn("online store", prompt)
@@ -601,15 +611,16 @@ class TestClarificationDecisionGeneration(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("status", output["clarification_decisions"][0])
 
     async def test_followup_prompt_uses_exact_answer_and_returns_only_new_decisions(self) -> None:
-        proposal = ClarificationDecisionDraft(
-            **decision(
-                "Size and colour choices",
-                "Will customers choose sizes and colours?",
-                related_requirement_id="DEC-001",
-            )
+        d = decision("Size and colour choices", "Will customers choose sizes and colours?",
+                     related_requirement_id="DEC-001")
+        gemini_result = GeminiClarificationDecisionResult(
+            decisions=[GeminiClarificationDecisionDraft(
+                decision=d["decision"], reason=d["reason"], question=d["question"],
+                why_needed=d["why_needed"], suggested_options=d["suggested_options"],
+                priority="required", related_requirement_id=d["related_requirement_id"],
+            )]
         )
-        result = ClarificationDecisionResult(decisions=[proposal])
-        model = SimpleNamespace(ainvoke=AsyncMock(return_value=result))
+        model = SimpleNamespace(ainvoke=AsyncMock(return_value=gemini_result))
         context = {
             "original_request": PROJECT_DESCRIPTION,
             "requirements": [],
@@ -622,7 +633,7 @@ class TestClarificationDecisionGeneration(unittest.IsolatedAsyncioTestCase):
         with patch("ai_engine.app.nodes.analysis.structured_model", return_value=model) as factory:
             followups = await generate_clarification_followups(context)
 
-        factory.assert_called_once_with(ClarificationDecisionResult)
+        factory.assert_called_once_with(GeminiClarificationDecisionResult)
         model.ainvoke.assert_awaited_once()
         prompt = model.ainvoke.await_args.args[0]
         self.assertIn('"Clothing"', prompt)
