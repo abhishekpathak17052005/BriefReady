@@ -20,12 +20,16 @@ import {
 import {
   ApiRequestError,
   listClarificationSessions,
+  listClientProposals,
+  PROJECT_REQUESTS_UPDATED_EVENT,
   type AdminUserItem,
+  type ClientProposalSummaryItem,
   type ProjectListItem,
   type ProjectListResponse,
 } from '@/lib/clarification-api'
 import type { AuthRole } from '@/lib/auth-api'
 import { projectEmptyState } from '@/lib/project-empty-state'
+import { formatWorkflowStatusBadge, getClientProposalResumeTarget } from '@/lib/proposal-resume'
 
 const PAGE_SIZE = 20
 
@@ -194,6 +198,8 @@ export function ClientProjectsPage() { return <ProjectList role="CLIENT" /> }
 export function WorkspaceOverview({ role }: { role: AuthRole }) {
   const { user, refreshSession } = useAuth()
   const [result, setResult] = useState<ProjectListResponse | null>(null)
+  const [clientProposals, setClientProposals] = useState<ClientProposalSummaryItem[]>([])
+  const [proposalsLoading, setProposalsLoading] = useState(false)
   const [reloadTick, setReloadTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -221,6 +227,30 @@ export function WorkspaceOverview({ role }: { role: AuthRole }) {
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [identity, reloadTick, refreshSession])
+
+  useEffect(() => {
+    if (role !== 'CLIENT' && role !== 'ADMIN') return
+    let active = true
+    setProposalsLoading(true)
+    const loadProposals = () => {
+      listClientProposals()
+        .then((res) => {
+          if (active) setClientProposals(res.items)
+        })
+        .catch(() => {
+          if (active) setClientProposals([])
+        })
+        .finally(() => {
+          if (active) setProposalsLoading(false)
+        })
+    }
+    loadProposals()
+    window.addEventListener(PROJECT_REQUESTS_UPDATED_EVENT, loadProposals)
+    return () => {
+      active = false
+      window.removeEventListener(PROJECT_REQUESTS_UPDATED_EVENT, loadProposals)
+    }
+  }, [role, reloadTick])
 
   const page = loadedIdentity === identity ? result : null
   const projects = page?.items ?? []
@@ -343,6 +373,93 @@ export function WorkspaceOverview({ role }: { role: AuthRole }) {
           </motion.section>
         )}
       </AnimatePresence>
+
+      {(role === 'CLIENT' || role === 'ADMIN') && (proposalsLoading || clientProposals.length > 0) && (
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.08, ease: EASE_OUT }}
+          className="glass-panel rounded-2xl border p-5 md:p-6"
+          aria-label="Proposals and Negotiations"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">Proposals &amp; Negotiations</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Resume any active proposal, counter-offer review, or agreement directly where you left off.
+              </p>
+            </div>
+          </div>
+          {proposalsLoading && clientProposals.length === 0 ? (
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 2 }, (_, idx) => (
+                <SkeletonGlassCard key={`proposal-skeleton-${idx}`} className="min-h-[150px]" />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {clientProposals.map((item) => {
+                const badge = formatWorkflowStatusBadge(item.workflow_status)
+                const resume = getClientProposalResumeTarget(item)
+                return (
+                  <article
+                    key={item.request_id}
+                    className={`rounded-xl border p-4 transition ${
+                      item.needs_client_action
+                        ? 'border-emerald-300 bg-emerald-50/40'
+                        : 'border-border bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          badge.tone === 'emerald'
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : badge.tone === 'amber'
+                              ? 'bg-amber-100 text-amber-900'
+                              : badge.tone === 'rose'
+                                ? 'bg-rose-100 text-rose-900'
+                                : 'bg-secondary text-secondary-foreground'
+                        }`}
+                      >
+                        {badge.label}
+                      </span>
+                      {item.unread_messages_count > 0 && (
+                        <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-neutral-950">
+                          {item.unread_messages_count} unread
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-2.5 line-clamp-1 text-sm font-semibold text-foreground">
+                      {item.project_title}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Freelancer: <span className="font-medium text-foreground">{item.freelancer_name || 'Freelancer'}</span>
+                    </p>
+                    <p className="mt-2 text-xs text-foreground">
+                      {item.latest_budget != null
+                        ? `${item.latest_currency || 'INR'} ${item.latest_budget.toLocaleString()}`
+                        : 'Budget not set yet'}
+                      {item.latest_duration != null
+                        ? ` · ${item.latest_duration} ${item.latest_duration_unit || 'days'}`
+                        : ''}
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Next: {item.next_action} · Updated {new Date(item.last_activity_at).toLocaleDateString()}
+                    </p>
+                    <Link
+                      href={resume.path}
+                      className="mt-3 inline-flex items-center rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-95"
+                    >
+                      {resume.label} →
+                    </Link>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </motion.section>
+      )}
 
       <motion.section
         initial={{ opacity: 0, y: 12 }}
