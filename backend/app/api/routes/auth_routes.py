@@ -110,7 +110,7 @@ def _new_session(user: dict, response: Response) -> str:
         token,
         httponly=True,
         secure=_cookie_secure(),
-        samesite="lax",
+        samesite=settings.auth_session_samesite,
         domain=_cookie_domain(),
         path="/",
         max_age=int(settings.auth_session_ttl_hours * 3600),
@@ -336,7 +336,12 @@ def logout(request: Request, response: Response) -> MessageResponse:
             {"$set": {"revoked_at": datetime.now(timezone.utc)}},
         )
     response.delete_cookie(
-        SESSION_COOKIE, path="/", domain=_cookie_domain(), secure=_cookie_secure(), httponly=True, samesite="lax"
+        SESSION_COOKIE,
+        path="/",
+        domain=_cookie_domain(),
+        secure=_cookie_secure(),
+        httponly=True,
+        samesite=get_settings().auth_session_samesite,
     )
     response.delete_cookie(
         CSRF_COOKIE,
