@@ -68,7 +68,7 @@ BriefReady pairs a calm **emerald & mint frosted-glass design system** (`#0b5d45
 | Screen | Route | What's Inside |
 | --- | --- | --- |
 | **Landing Page** | `/` | Sticky glass navbar, 3D parallax hero with floating `+64% Scope clarity`, `"pay online with a card" · Confirmed`, and `3 Questions found` cards, Feature grid, 3-step How-it-Works, Results chart, Pricing tiers, and expandable FAQ. |
-| **Sign In & Sign Up** | `/sign-in`, `/sign-up` | Split frosted-glass authentication shell with animated Sign In / Sign Up mode pill, **Client vs Freelancer** role cards on signup, password visibility toggle, inline validation, and 1-click demo login (`abhishek@briefready.ai` / `demo1234`). |
+| **Sign In & Sign Up** | `/sign-in`, `/sign-up` | Split frosted-glass authentication shell with animated Sign In / Sign Up mode pill, **Client vs Freelancer** role cards on signup, password visibility toggle, and inline validation. |
 | **Workspace Overview** | `/dashboard` | Personalized greeting banner with live Refresh animation, 6 shimmer-revealed KPI cards, period filter (`This month`, `Last 30 days`, `All time`), and 4 Recharts cards (**Clarity Chart**, **Requirement Mix**, **Deliverable Progress**, **Scope Timeline**). |
 | **New Project Brief** | `/dashboard/new` | Guided brief creator with 3 one-click sample requests (*E-Commerce Storefront*, *SaaS Booking Portal*, *Portfolio & Agency Site*), live character count, and a multi-step AI analysis progress overlay. |
 | **Briefs Directory** | `/dashboard/briefs`, `/dashboard/pending`, `/dashboard/approved` | Searchable, filterable brief table with animated status filter tabs (`All`, `Draft`, `Approved`), per-brief clarity score indicators, and quick actions. |
@@ -170,9 +170,9 @@ uvicorn app.main:app --reload
 
 Interactive Swagger docs are served at `http://localhost:8000/docs`.
 
-### 2. Seed Demo Accounts (Optional but Recommended)
+### 2. Optional Development Accounts
 
-Create demo login accounts for quick testing:
+There are no demo sign-in buttons or default demo credentials. Development accounts are disabled by default. To opt in to local demo account seeding, configure `APP_ENV=development`, `ENABLE_DEMO_ACCOUNTS=true`, `DEMO_CLIENT_PASSWORD`, and `DEMO_FREELANCER_PASSWORD` in the backend environment, then run:
 
 ```powershell
 cd backend
@@ -180,11 +180,7 @@ cd backend
 python scripts/seed_demo_accounts.py
 ```
 
-**Demo Credentials:**
-- **Client Account:** `client@demo.briefready.ai` / `demo1234`
-- **Freelancer Account:** `freelancer@demo.briefready.ai` / `demo1234`
-
-The sign-in page includes quick demo login buttons for one-click access.
+The seeder creates only missing accounts and leaves existing accounts unchanged. Sign in through the standard email and password form using the credentials configured for your development environment.
 
 ### 3. Start the Frontend (`http://localhost:5173`)
 
@@ -196,7 +192,7 @@ pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:5173` in your browser and use the demo login buttons or create a new account.
+Open `http://localhost:5173` in your browser and sign in with your account or create a new account.
 
 | Script | Description |
 | --- | --- |

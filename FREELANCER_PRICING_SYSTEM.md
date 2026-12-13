@@ -229,10 +229,8 @@ When calculating project costs:
 - [ ] Rate card section appears only for freelancers
 - [ ] Form submits without errors
 
-### Test Accounts
-- **Demo Freelancer**: `freelancer@demo.briefready.ai` / `demo1234`
-  - Has pre-configured rate card
-  - Can test editing and saving rates
+### Development Testing
+Use a development freelancer account configured for your environment to test editing and saving rates. The sign-in page does not provide demo credentials or shortcuts.
 
 ## API Endpoints
 
