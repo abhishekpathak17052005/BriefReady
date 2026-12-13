@@ -80,6 +80,8 @@ _LOGIN_IP_LIMITER = SlidingWindowLimiter(max_attempts=30, window_seconds=60)
 _LOGIN_FAILURE_LIMITER = SlidingWindowLimiter(max_attempts=5, window_seconds=300)
 _AI_USER_LIMITER = SlidingWindowLimiter(max_attempts=30, window_seconds=60)
 _MESSAGING_USER_LIMITER = SlidingWindowLimiter(max_attempts=60, window_seconds=60)
+_PASSWORD_RESET_IP_LIMITER = SlidingWindowLimiter(max_attempts=10, window_seconds=3600)
+_PASSWORD_RESET_EMAIL_LIMITER = SlidingWindowLimiter(max_attempts=3, window_seconds=3600)
 
 
 def client_identifier(request: Request) -> str:
@@ -154,9 +156,30 @@ def enforce_messaging_rate_limit(request: Request, actor_id: str) -> None:
         )
 
 
+def enforce_password_reset_rate_limit(request: Request, email: str) -> None:
+    ip = client_identifier(request)
+    limited_ip, retry_ip = _PASSWORD_RESET_IP_LIMITER.record(f"password-reset-ip:{ip}")
+    if limited_ip:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many password reset requests. Please try again later.",
+            headers={"Retry-After": str(retry_ip)},
+        )
+    email_digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+    limited_email, retry_email = _PASSWORD_RESET_EMAIL_LIMITER.record(f"password-reset-email:{email_digest}")
+    if limited_email:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many password reset requests. Please try again later.",
+            headers={"Retry-After": str(retry_email)},
+        )
+
+
 def reset_rate_limiters() -> None:
     _REGISTER_IP_LIMITER.clear_all()
     _LOGIN_IP_LIMITER.clear_all()
     _LOGIN_FAILURE_LIMITER.clear_all()
     _AI_USER_LIMITER.clear_all()
     _MESSAGING_USER_LIMITER.clear_all()
+    _PASSWORD_RESET_IP_LIMITER.clear_all()
+    _PASSWORD_RESET_EMAIL_LIMITER.clear_all()
