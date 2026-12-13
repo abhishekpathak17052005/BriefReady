@@ -4,6 +4,7 @@ import { AuthShell } from '@/components/auth/auth-shell'
 import { useAuth } from '@/components/auth/auth-provider'
 import { Link } from '@/components/navigation/link'
 import { authenticatedDashboardPath } from '@/lib/auth-navigation'
+import { Briefcase, User } from 'lucide-react'
 
 export default function SignInPage() {
   const auth = useAuth(); const navigate = useNavigate(); const location = useLocation()
@@ -26,8 +27,32 @@ export default function SignInPage() {
     event.preventDefault()
     await handleSignIn(email, password)
   }
+
+  async function handleDemoSignIn(role: 'client' | 'freelancer') {
+    if (busy) return
+    setBusy(true); setError('')
+    try {
+      const user = await auth.signInDemo(role)
+      const requestedPath = (location.state as { from?: string } | null)?.from
+      navigate(authenticatedDashboardPath(user.role, requestedPath), { replace: true })
+    }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Demo sign-in is unavailable. Please try again.') }
+    finally { setBusy(false) }
+  }
   
   return <AuthShell mode="sign-in" title="Welcome back" subtitle="Sign in to your BriefReady workspace to manage project briefs and clarifications.">
+    {import.meta.env.DEV && <div className="mb-4 rounded-xl border border-brand/20 bg-secondary/50 p-3">
+      <p className="mb-2 text-xs font-semibold text-primary">Quick demo access</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => void handleDemoSignIn('client')} disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
+          <User className="size-3.5" aria-hidden="true" /> Demo client
+        </button>
+        <button type="button" onClick={() => void handleDemoSignIn('freelancer')} disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
+          <Briefcase className="size-3.5" aria-hidden="true" /> Demo freelancer
+        </button>
+      </div>
+      <p className="mt-2 text-[10px] text-muted-foreground">Available only in local development when demo accounts are enabled on the backend.</p>
+    </div>}
     <form onSubmit={submit} className="flex flex-col gap-4">
       {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 

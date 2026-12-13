@@ -29,7 +29,7 @@ python scripts/seed_demo_accounts.py
 ```
 
 Existing accounts are left unchanged, including inactive accounts and their passwords.
-Demo credentials are not included in the frontend sign-in page.
+Quick demo sign-in buttons are available only in the Vite development app and only when this backend setting is enabled. Demo passwords stay on the backend; the sign-in endpoint is disabled outside local development.
 
 ## Environment
 

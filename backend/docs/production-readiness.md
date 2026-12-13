@@ -12,7 +12,8 @@ Configure these in your backend deployment environment (never commit real `.env`
 | `DEBUG` | `false` | Disables debug behaviors and verbose internals. |
 | `AUTH_CSRF_SECRET` | High-entropy random string (`>= 32` chars) | Dedicated CSRF token signing/validation secret (`openssl rand -hex 32`). |
 | `AUTH_COOKIE_SECURE` | `true` | Forces `Secure` flag on session (`HttpOnly`) and CSRF cookies over HTTPS. |
-| `AUTH_CSRF_SAMESITE` | `strict` or `lax` (or `none` with `AUTH_COOKIE_SECURE=true`) | Use `strict` for same-origin deployments; `lax`/`none` only when cross-subdomain/cross-site rules require it. |
+| `AUTH_SESSION_SAMESITE` | `strict`, `lax`, or `none` (`none` requires `AUTH_COOKIE_SECURE=true`) | Session cookie policy. Use `none` only when the browser app and API are on different sites. |
+| `AUTH_CSRF_SAMESITE` | `strict`, `lax`, or `none` (`none` requires `AUTH_COOKIE_SECURE=true`) | CSRF cookie policy. Use the same value as the session cookie for cross-site deployments. |
 | `AUTH_COOKIE_DOMAIN` | Optional bare hostname (e.g. `.briefready.example.com`) | Never include `https://`, port numbers, or `/`. Leave unset for exact host cookies. |
 | `AUTH_SESSION_TTL_HOURS` | `1` to `168` recommended (default `12`) | Controls server-side session expiry in MongoDB. |
 | `FRONTEND_ORIGINS` / `CORS_ORIGINS` | Explicit HTTPS origin(s), never `*` or `localhost` | Example: `https://app.briefready.example.com`. Wildcards are unsafe with `allow_credentials=True`. |
@@ -29,7 +30,7 @@ Frontend production build environment (`frontend/.env.production` or CI build en
 
 For a separately hosted frontend, set `CORS_ORIGINS` on the backend to the frontend's exact HTTPS origin, for example `https://app.example.com`. Do not add a trailing path, use `*`, or include preview domains used by untrusted users. The frontend build must set `VITE_API_BASE_URL` to the backend's HTTPS origin; Vite embeds this value in the static files at build time.
 
-The session cookie currently uses `SameSite=Lax`. The frontend and API can use different origins while remaining same-site when they are custom subdomains of the same registered domain (for example, `app.example.com` and `api.example.com`). Render's default `*.onrender.com` hostnames are cross-site because `onrender.com` is a public suffix, so a Lax session cookie will not accompany frontend `fetch` requests between those default hostnames. Use custom subdomains under a domain you control, or deploy both layers together with the repository's root `Dockerfile` so the browser and API share one origin. Keep the session cookie host-only; do not set `AUTH_COOKIE_DOMAIN=.onrender.com`.
+The frontend and API can use different origins while remaining same-site when they are custom subdomains of the same registered domain (for example, `app.example.com` and `api.example.com`). Render's default `*.onrender.com` hostnames are cross-site because `onrender.com` is a public suffix. For those hosts, set both `AUTH_SESSION_SAMESITE=none` and `AUTH_CSRF_SAMESITE=none` with `AUTH_COOKIE_SECURE=true`; browser third-party-cookie restrictions may still block this arrangement. The reliable options are custom subdomains under a domain you control or the repository's root `Dockerfile`, which serves both layers from one origin. Keep cookies host-only; do not set `AUTH_COOKIE_DOMAIN=.onrender.com`.
 
 ## 2. Preflight Validation Before Deployment
 

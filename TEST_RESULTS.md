@@ -9,15 +9,8 @@
 
 ## Implementation Status
 
-### 1. Demo Login System
-**Status**: ✅ IMPLEMENTED
-- Files created:
-  - `backend/app/data/demo_seed.py` - Seeding logic with 2 demo accounts
-  - Updated `backend/app/main.py` - Import and call demo seed on startup
-- Demo accounts:
-  - Client: `client@demo.briefready.ai` / `demo1234`
-  - Freelancer: `freelancer@demo.briefready.ai` / `demo1234`
-- **Action Required**: Manual browser test to verify demo login buttons appear and work
+### 1. Development account seeding
+Demo account seeding is optional, disabled by default, limited to development, and requires locally configured passwords. Quick sign-in buttons are available only in the Vite development app; the backend keeps passwords out of the frontend bundle.
 
 ### 2. Freelancer Rate Card System
 **Status**: ✅ IMPLEMENTED
@@ -36,7 +29,7 @@
 - Frontend integration (`frontend/components/app/profile-pages.tsx`):
   - Rate Card section in Freelancer Edit Profile
   - Proper state management and API calls
-- **Action Required**: Manual test - Login as demo freelancer → My Profile → Edit Profile → verify rate card section
+- **Action Required**: Manual test - Sign in with a configured development freelancer account → My Profile → Edit Profile → verify rate card section
 
 ### 3. Modal Positioning Fixes
 **Status**: ✅ FIXED
@@ -72,18 +65,8 @@
 
 ## Test Steps Required
 
-### Test 1: Demo Login
-1. Open http://localhost:5173 in browser
-2. Navigate to sign-in page
-3. Verify two demo login buttons are visible:
-   - "Demo Client Login"
-   - "Demo Freelancer Login"
-4. Click "Demo Client Login" - should auto-login
-5. Sign out
-6. Click "Demo Freelancer Login" - should auto-login
-
-### Test 2: Rate Card Save Functionality
-1. Login as demo freelancer (freelancer@demo.briefready.ai / demo1234)
+### Test 1: Rate Card Save Functionality
+1. Sign in with a configured development freelancer account
 2. Navigate to "My Profile"
 3. Click "Edit Profile"
 4. Scroll to "Rate Card & Pricing" section
@@ -105,8 +88,8 @@
 8. Click "Save Freelancer Profile" - should persist to database
 9. Refresh page - verify rate change persisted
 
-### Test 3: AI Workflow Generation (CRITICAL TEST)
-1. Login as demo client
+### Test 2: AI Workflow Generation (CRITICAL TEST)
+1. Sign in with a configured development client account
 2. Create a new project brief with minimal requirements. Example:
    - Project Title: "E-Commerce Store with Payments"
    - Description: "An online store where users can browse products, add to cart, checkout with secure payments, and subscribe to monthly maintenance plans"

@@ -10,23 +10,20 @@ All requested features have been implemented and both servers are running. The s
 ## 🚀 Server Status
 - ✅ **Frontend**: Running on http://localhost:5173
 - ✅ **Backend**: Running on http://127.0.0.1:8000 (with auto-reload enabled)
-- ✅ **Demo Accounts**: Seeded in MongoDB
-  - Client: `client@demo.briefready.ai` / `demo1234`
-  - Freelancer: `freelancer@demo.briefready.ai` / `demo1234`
+- Development demo accounts are optional, disabled by default, and use locally configured passwords.
 
 ---
 
 ## 📋 Implemented Features
 
-### 1. ✅ Demo One-Click Login System
-**What**: Two demo accounts with one-click login buttons on sign-in page
+### 1. Optional Development Accounts
+**What**: Demo accounts can be seeded explicitly in development; quick sign-in buttons appear only in the Vite development app and use a backend endpoint without exposing passwords to the browser.
 
 **Files**:
-- `backend/app/data/demo_seed.py` - Seeding logic (creates/updates accounts)
-- `backend/app/main.py` - Calls seed on startup
-- `frontend/app/sign-in/page.tsx` - Demo login buttons (assumed implemented earlier)
+- `backend/app/data/demo_seed.py` - Opt-in seeding for missing accounts only
+- `backend/app/main.py` - Runs the seeder only when development settings explicitly enable it
 
-**Test**: Go to sign-in page → Click "Demo Client Login" or "Demo Freelancer Login"
+Existing accounts, including inactive accounts, are never reset or reactivated by the seeder.
 
 ---
 
@@ -68,7 +65,7 @@ All requested features have been implemented and both servers are running. The s
 - Monthly maintenance: $1200/month
 
 **Test**: 
-1. Login as `freelancer@demo.briefready.ai`
+1. Sign in with a development freelancer account configured for your environment
 2. Go to "My Profile" → "Edit Profile"
 3. Scroll to "Rate Card & Pricing" section
 4. Verify pre-filled rates
@@ -153,8 +150,8 @@ generates monthly invoices automatically 7) User receives maintenance reports
 ## 📂 Files Modified (Complete List)
 
 ### Backend
-1. `backend/app/main.py` - Added demo seed import and startup call
-2. `backend/app/data/demo_seed.py` - Created demo account seeding
+1. `backend/app/main.py` - Added guarded, development-only demo seeding
+2. `backend/app/data/demo_seed.py` - Added opt-in creation of missing development accounts
 3. `backend/app/schemas/profile_schema.py` - Added 12 rate fields
 4. `backend/app/services/profile_service.py` - Added rate fields to API response
 5. `backend/ai_engine/app/nodes/analysis.py` - Enhanced AI prompt for workflows
@@ -168,17 +165,8 @@ generates monthly invoices automatically 7) User receives maintenance reports
 
 ## 🧪 Testing Checklist
 
-### Test 1: Demo Login ⬜
-- [ ] Go to http://localhost:5173
-- [ ] Navigate to sign-in page
-- [ ] Verify "Demo Client Login" button exists
-- [ ] Verify "Demo Freelancer Login" button exists
-- [ ] Click "Demo Client Login" → Should auto-login
-- [ ] Sign out
-- [ ] Click "Demo Freelancer Login" → Should auto-login
-
-### Test 2: Rate Card Save ⬜
-- [ ] Login as `freelancer@demo.briefready.ai` / `demo1234`
+### Test 1: Rate Card Save ⬜
+- [ ] Sign in with a development freelancer account configured for your environment
 - [ ] Go to "My Profile"
 - [ ] Click "Edit Profile"
 - [ ] Scroll to "Rate Card & Pricing" section
@@ -203,8 +191,8 @@ generates monthly invoices automatically 7) User receives maintenance reports
 - [ ] Refresh page
 - [ ] Verify $80.00 persisted
 
-### Test 3: AI Workflow Generation ⬜ (CRITICAL)
-- [ ] Login as demo client
+### Test 2: AI Workflow Generation ⬜ (CRITICAL)
+- [ ] Sign in with a development client account configured for your environment
 - [ ] Create new project: 
   - Title: "Restaurant Reservation System"
   - Description: "Web platform for restaurant reservations with deposits and payment processing"
@@ -251,7 +239,7 @@ generates monthly invoices automatically 7) User receives maintenance reports
 ### Database
 - MongoDB Atlas: Connected and seeded
 - Collections: `users`, `freelancer_profiles`
-- Demo accounts exist and have rate cards
+- A configured development freelancer account has a rate card
 
 ### API Endpoints
 - Base URL: http://127.0.0.1:8000/api/v1
@@ -271,21 +259,19 @@ generates monthly invoices automatically 7) User receives maintenance reports
 
 All features are considered successfully implemented when:
 
-1. ✅ Demo login buttons work and authenticate users
-2. ✅ Rate card form displays, updates, and persists to database
-3. ✅ **AI generates detailed workflows with 5-15 numbered steps (NOT just role names)**
-4. ✅ Modals open centered with scroll lock
-5. ✅ No console errors in browser
-6. ✅ No backend errors in logs
+1. ✅ Rate card form displays, updates, and persists to database
+2. ✅ **AI generates detailed workflows with 5-15 numbered steps (NOT just role names)**
+3. ✅ Modals open centered with scroll lock
+4. ✅ No console errors in browser
+5. ✅ No backend errors in logs
 
 ---
 
 ## 🚨 If Tests Fail
 
-### Demo Login Not Working
-- Check: `backend/app/data/demo_seed.py` was called on startup
-- Verify: Run `python verify_demo_accounts.py` from workspace root
-- Fix: Restart backend to trigger seed
+### Development account not available
+- Confirm demo seeding is enabled only for development and separate client and freelancer passwords are configured in the backend environment.
+- Restart the backend after configuring it. Existing accounts are not reset or reactivated by the seeder.
 
 ### Rate Card Not Saving
 - Check: Browser console for API errors

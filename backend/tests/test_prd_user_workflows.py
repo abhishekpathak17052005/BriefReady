@@ -8,7 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.schemas.clarification_brief_schema import BriefUserRole
-from app.services.prd_workflow_service import normalize_generated_user_roles, reconcile_client_user_roles
+from app.services.prd_workflow_service import _supports_statement, normalize_generated_user_roles, reconcile_client_user_roles
 from ai_engine.app.schemas import ClarificationUserRolesDraft
 
 
@@ -76,6 +76,26 @@ def society_roles():
 
 
 class TestPrdUserWorkflowGrounding(unittest.TestCase):
+    def test_negation_and_permission_polarity_changes_are_not_supported(self):
+        self.assertFalse(_supports_statement("Residents must delete requests.", "Residents must not delete requests."))
+        self.assertFalse(_supports_statement("Residents can approve requests.", "Residents cannot approve requests."))
+
+    def test_permission_cannot_be_transferred_between_roles(self):
+        evidence = "Administrators can delete requests. Residents can view requests."
+        self.assertFalse(_supports_statement("Residents can delete requests.", evidence))
+
+    def test_compound_statement_requires_each_action(self):
+        self.assertFalse(_supports_statement("Residents can view and delete requests.", "Residents can view requests."))
+
+    def test_changed_numeric_limit_is_not_supported(self):
+        self.assertFalse(_supports_statement("Upload files up to 10 MB.", "Upload files up to 5 MB."))
+
+    def test_unconditional_statement_cannot_drop_condition(self):
+        self.assertFalse(_supports_statement("Residents can pay fees.", "Residents can pay fees only after approval."))
+
+    def test_exact_meaning_preserving_statement_remains_supported(self):
+        self.assertTrue(_supports_statement("Residents can view requests.", "Residents can view requests."))
+
     def test_ai_prd_schema_keeps_nested_workflow_arrays_unbounded_for_gemini(self):
         schema = ClarificationUserRolesDraft.model_json_schema()
         definitions = schema["$defs"]

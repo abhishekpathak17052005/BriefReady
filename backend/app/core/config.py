@@ -49,8 +49,13 @@ class Settings(BaseSettings):
     auth_session_ttl_hours: int = Field(default=12, ge=1, le=720)
     auth_cookie_secure: bool | None = None
     auth_cookie_domain: str | None = None
+    auth_session_samesite: Literal["strict", "lax", "none"] = "lax"
     auth_csrf_samesite: Literal["strict", "lax", "none"] = "strict"
     auth_csrf_secret: SecretStr | None = None
+    auth_encryption_key: SecretStr | None = None
+    auth_login_max_attempts: int = Field(default=5, ge=3, le=20)
+    auth_login_lockout_minutes: int = Field(default=15, ge=1, le=1440)
+    auth_mfa_otp_ttl_seconds: int = Field(default=600, ge=60, le=1800)
     log_level: str = "INFO"
 
     model_config = SettingsConfigDict(
@@ -118,6 +123,11 @@ def evaluate_production_readiness(settings: Settings | None = None) -> dict[str,
         csrf_secret_val = cfg.auth_csrf_secret.get_secret_value().strip()
     csrf_secret_ok = len(csrf_secret_val) >= 32
 
+    encryption_key_val = ""
+    if cfg.auth_encryption_key is not None:
+        encryption_key_val = cfg.auth_encryption_key.get_secret_value().strip()
+    encryption_key_ok = len(encryption_key_val) >= 32
+
     origins = list(cfg.frontend_origins or [])
     mongodb_ok = _has_nonempty_secret(getattr(cfg, "mongodb_uri", None))
     gemini_ok = _has_nonempty_secret(getattr(cfg, "gemini_api_key", None))
@@ -125,9 +135,11 @@ def evaluate_production_readiness(settings: Settings | None = None) -> dict[str,
     common_issues: list[str] = []
     warnings: list[str] = []
 
-    if cfg.auth_csrf_samesite == "none" and not cookie_secure_effective:
+    if (
+        cfg.auth_session_samesite == "none" or cfg.auth_csrf_samesite == "none"
+    ) and not cookie_secure_effective:
         common_issues.append(
-            "AUTH_CSRF_SAMESITE='none' requires AUTH_COOKIE_SECURE=true."
+            "AUTH_SESSION_SAMESITE='none' and AUTH_CSRF_SAMESITE='none' require AUTH_COOKIE_SECURE=true."
         )
     if any("*" in origin for origin in origins):
         common_issues.append(
@@ -190,6 +202,10 @@ def evaluate_production_readiness(settings: Settings | None = None) -> dict[str,
         warnings.append(
             "AUTH_COOKIE_SECURE is unset; explicitly set AUTH_COOKIE_SECURE=true in production."
         )
+    if not encryption_key_ok:
+        warnings.append(
+            "AUTH_ENCRYPTION_KEY is unset; set a dedicated 32+ character key instead of deriving from AUTH_CSRF_SECRET."
+        )
 
     active_issues = production_issues if is_production else common_issues
 
@@ -205,8 +221,10 @@ def evaluate_production_readiness(settings: Settings | None = None) -> dict[str,
             "debug": bool(cfg.debug),
             "cookie_secure_effective": bool(cookie_secure_effective),
             "cookie_domain_configured": bool(cfg.auth_cookie_domain),
+            "session_samesite": cfg.auth_session_samesite,
             "csrf_samesite": cfg.auth_csrf_samesite,
             "csrf_secret_configured": csrf_secret_ok,
+            "encryption_key_configured": encryption_key_ok,
             "session_ttl_hours": cfg.auth_session_ttl_hours,
             "origins_count": len(origins),
             "mongodb_configured": mongodb_ok,

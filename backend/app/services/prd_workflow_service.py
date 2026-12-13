@@ -44,9 +44,78 @@ _GENERIC_WORDS = {
 
 
 def _supports_statement(text: str, excerpt: str) -> bool:
-    statement_words = _words(text) - _GENERIC_WORDS
-    evidence_words = _words(excerpt) - _GENERIC_WORDS
-    return bool(statement_words) and statement_words.issubset(evidence_words)
+    """Conservative claim check; uncertain semantic changes stay suggestions."""
+    statement = text.casefold()
+    evidence = excerpt.casefold()
+    statement_words = _words(statement) - _GENERIC_WORDS
+    evidence_words = _words(evidence) - _GENERIC_WORDS
+    if not statement_words or not statement_words.issubset(evidence_words):
+        return False
+
+    # Preserve polarity and obligation. These checks intentionally prefer false
+    # negatives over accepting an unsupported permission or requirement.
+    negation = re.compile(r"\b(?:not|never|cannot|can't|mustn't|shouldn't|won't|without|prohibit\w*)\b")
+    if bool(negation.search(statement)) != bool(negation.search(evidence)):
+        return False
+    modality = re.compile(r"\b(?:must|required|require|shall|need(?:s|ed)?|may|might|optional|optionally)\b")
+    if set(modality.findall(statement)) != set(modality.findall(evidence)):
+        return False
+
+    # Numeric/date/duration constraints must be explicitly covered by evidence.
+    values = re.compile(r"\b(?:\d+(?:[.,:]\d+)*%?|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d+\s+(?:days?|weeks?|months?|years?|hours?|minutes?))\b")
+    if set(values.findall(statement)) - set(values.findall(evidence)):
+        return False
+
+    # Conditions and exceptions are material scope. Require matching condition
+    # markers and their content instead of allowing an unconditional rewrite.
+    condition_markers = re.compile(r"\b(?:if|unless|only|after|before|when|until|except|provided)\b")
+    if set(condition_markers.findall(statement)) != set(condition_markers.findall(evidence)):
+        return False
+
+    # A statement containing multiple permission/action verbs is supported only
+    # when every such verb is present in the cited evidence.
+    action_patterns = {
+        "view": r"\b(?:view|see|read|access)\w*\b",
+        "create": r"\b(?:create|add|submit|report|request|book)\w*\b",
+        "edit": r"\b(?:edit|update|change|modify)\w*\b",
+        "delete": r"\b(?:delete|remove|cancel)\w*\b",
+        "approve": r"\b(?:approve|reject|accept|decline)\w*\b",
+        "assign": r"\b(?:assign|allocate)\w*\b",
+        "manage": r"\bmanage\w*\b",
+        "pay": r"\b(?:pay|purchase|checkout)\w*\b",
+    }
+    statement_actions = {action for action, pattern in action_patterns.items() if re.search(pattern, statement)}
+    evidence_actions = {action for action, pattern in action_patterns.items() if re.search(pattern, evidence)}
+    if not statement_actions.issubset(evidence_actions):
+        return False
+
+    # Guard common role ownership swaps. If evidence explicitly associates an
+    # action with a different actor, do not transfer it to the generated actor.
+    actor_patterns = {
+        "administrator": r"\b(?:admin(?:istrator)?s?)\b",
+        "resident": r"\b(?:resident|tenant)s?\b",
+        "committee": r"\b(?:society\s+)?committees?\b",
+        "manager": r"\bmanagers?\b",
+        "client": r"\bclients?\b",
+        "freelancer": r"\bfreelancers?\b",
+        "user": r"\busers?\b",
+    }
+    for action in statement_actions:
+        pattern = action_patterns[action]
+        # Compare actor/action pairs within clauses, not role/action presence in
+        # unrelated parts of a compound quote.
+        def actors_for_action(source: str) -> set[str]:
+            found: set[str] = set()
+            for clause in re.split(r"[.;!?]|\b(?:and|but)\b", source):
+                if re.search(pattern, clause):
+                    found.update(name for name, actor_pattern in actor_patterns.items() if re.search(actor_pattern, clause))
+            return found
+        statement_actors = actors_for_action(statement)
+        evidence_actors = actors_for_action(evidence)
+        if statement_actors and evidence_actors and not statement_actors.issubset(evidence_actors):
+            return False
+
+    return True
 
 
 def _confirmed_source(

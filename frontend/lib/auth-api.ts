@@ -12,6 +12,19 @@ let cachedUser: AuthUser | null | undefined = undefined
 let userCacheFetchedAt = 0
 const USER_CACHE_TTL = 30000 // 30 seconds
 
+async function request(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init)
+  } catch (cause) {
+    if (cause instanceof TypeError) {
+      throw new Error(
+        `Cannot reach the BriefReady API at ${API_BASE || window.location.origin}. Check the deployed VITE_API_BASE_URL and backend CORS_ORIGINS settings, then redeploy the frontend.`,
+      )
+    }
+    throw cause
+  }
+}
+
 function readCsrfCookie(): string | null {
   if (typeof document === 'undefined' || typeof document.cookie !== 'string') return null
   for (const part of document.cookie.split(';')) {
@@ -45,7 +58,7 @@ async function csrf(forceRefresh = false): Promise<string | null> {
   }
   if (csrfInFlight && !forceRefresh) return csrfInFlight
   csrfInFlight = (async () => {
-    const response = await fetch(`${API_BASE}/api/v1/auth/csrf`, { credentials: 'include' })
+    const response = await request(`${API_BASE}/api/v1/auth/csrf`, { credentials: 'include' })
     const body = await decode(response)
     csrfToken = body.csrf_token ?? null
     csrfFetchedAt = Date.now()
@@ -73,7 +86,7 @@ export async function refreshCsrfHeaders(): Promise<Record<string, string>> {
 async function mutate(path: string, body?: unknown) {
   const attempt = async (forceRefresh: boolean) => {
     const headers = forceRefresh ? await refreshCsrfHeaders() : await csrfHeaders()
-    return fetch(`${API_BASE}/api/v1/auth/${path}`, {
+    return request(`${API_BASE}/api/v1/auth/${path}`, {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -104,6 +117,13 @@ export async function login(input: { email: string; password: string }): Promise
   clearUserCache()
   return result
 }
+export async function demoLogin(role: 'client' | 'freelancer'): Promise<AuthResult> {
+  const result = await mutate(`demo-login/${role}`)
+  csrfToken = null
+  csrfFetchedAt = 0
+  clearUserCache()
+  return result
+}
 export function requestPasswordReset(email: string): Promise<{ message: string }> {
   return mutate('password-reset/request', { email })
 }
@@ -126,7 +146,7 @@ export async function currentUser(): Promise<AuthUser | null> {
     return cachedUser
   }
   
-  const response = await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: 'include' })
+  const response = await request(`${API_BASE}/api/v1/auth/me`, { credentials: 'include' })
   if (response.status === 401) {
     cachedUser = null
     userCacheFetchedAt = now
