@@ -7,11 +7,13 @@ export function dashboardLandingPath(): string {
 }
 
 export function roleCanAccessDashboardPath(role: AuthRole, path: string): boolean {
-  if (path === '/dashboard' || path === '/dashboard/settings' || path === '/dashboard/help') return true
-  if (/^\/dashboard\/agreements\/[^/]+(?:\/(?:review|sign))?$/.test(path)) return true
-  if (/^\/dashboard\/project-requests\/[^/]+\/agreement$/.test(path)) return true
-  if (/^\/dashboard\/assigned\/[^/]+$/.test(path)) return role === 'FREELANCER' || role === 'ADMIN'
-  if (/^\/dashboard\/clarification-sessions\/[^/]+\/(?:assign-freelancers|proposal\/[^/]+)$/.test(path)) {
+  if (
+    path === '/dashboard'
+    || path === '/dashboard/settings'
+    || path === '/dashboard/help'
+    || path === '/dashboard/book-session'
+  ) return true
+  if (/^\/dashboard\/clarification-sessions\/[^/]+\/assign-freelancers$/.test(path)) {
     return role === 'CLIENT' || role === 'ADMIN'
   }
   if (/^\/dashboard\/clarification-sessions\/[^/]+(?:\/(?:brief|feasibility|implementation-plan|cost-estimate))?$/.test(path)) return true
@@ -24,8 +26,6 @@ export function roleCanAccessDashboardPath(role: AuthRole, path: string): boolea
   if (role === 'FREELANCER') {
     return (
       path === '/dashboard/assigned'
-      || path === '/dashboard/project-requests'
-      || /^\/dashboard\/project-requests\/[^/]+$/.test(path)
       || path === '/dashboard/profile'
       || path === '/dashboard/availability'
       || /^\/dashboard\/clients\/[^/]+$/.test(path)
@@ -35,8 +35,6 @@ export function roleCanAccessDashboardPath(role: AuthRole, path: string): boolea
     role === 'ADMIN'
     && (
       path === '/dashboard/admin'
-      || path === '/dashboard/project-requests'
-      || /^\/dashboard\/project-requests\/[^/]+$/.test(path)
       || /^\/dashboard\/(?:freelancers|clients)\/[^/]+$/.test(path)
     )
   )
