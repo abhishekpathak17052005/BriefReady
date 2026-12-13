@@ -10,7 +10,7 @@
 ## Implementation Status
 
 ### 1. Development account seeding
-Demo account seeding is optional, disabled by default, limited to development, and requires locally configured passwords. The sign-in page does not provide demo login buttons or default credentials.
+Demo account seeding is optional, disabled by default, limited to development, and requires locally configured passwords. Quick sign-in buttons are available only in the Vite development app; the backend keeps passwords out of the frontend bundle.
 
 ### 2. Freelancer Rate Card System
 **Status**: ✅ IMPLEMENTED

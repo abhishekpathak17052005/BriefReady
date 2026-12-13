@@ -230,7 +230,7 @@ When calculating project costs:
 - [ ] Form submits without errors
 
 ### Development Testing
-Use a development freelancer account configured for your environment to test editing and saving rates. The sign-in page does not provide demo credentials or shortcuts.
+Use the development demo freelancer button or a development freelancer account configured for your environment to test editing and saving rates. The button is unavailable in production builds.
 
 ## API Endpoints
 

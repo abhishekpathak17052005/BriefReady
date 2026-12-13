@@ -172,7 +172,7 @@ Interactive Swagger docs are served at `http://localhost:8000/docs`.
 
 ### 2. Optional Development Accounts
 
-There are no demo sign-in buttons or default demo credentials. Development accounts are disabled by default. To opt in to local demo account seeding, configure `APP_ENV=development`, `ENABLE_DEMO_ACCOUNTS=true`, `DEMO_CLIENT_PASSWORD`, and `DEMO_FREELANCER_PASSWORD` in the backend environment, then run:
+Demo sign-in buttons appear only in the Vite development app. They are disabled by default and work only with a local development backend. To enable them, configure `APP_ENV=development`, `ENABLE_DEMO_ACCOUNTS=true`, `DEMO_CLIENT_PASSWORD`, and `DEMO_FREELANCER_PASSWORD` in the backend environment, then run:
 
 ```powershell
 cd backend
@@ -180,7 +180,7 @@ cd backend
 python scripts/seed_demo_accounts.py
 ```
 
-The seeder creates only missing accounts and leaves existing accounts unchanged. Sign in through the standard email and password form using the credentials configured for your development environment.
+The seeder creates only missing accounts and leaves existing accounts unchanged. Demo passwords stay on the backend and are never bundled into the frontend. Demo sign-in is unavailable in production builds and to non-local backend requests.
 
 ### 3. Start the Frontend (`http://localhost:5173`)
 

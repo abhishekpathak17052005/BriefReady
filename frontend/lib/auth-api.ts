@@ -104,6 +104,13 @@ export async function login(input: { email: string; password: string }): Promise
   clearUserCache()
   return result
 }
+export async function demoLogin(role: 'client' | 'freelancer'): Promise<AuthResult> {
+  const result = await mutate(`demo-login/${role}`)
+  csrfToken = null
+  csrfFetchedAt = 0
+  clearUserCache()
+  return result
+}
 export function requestPasswordReset(email: string): Promise<{ message: string }> {
   return mutate('password-reset/request', { email })
 }

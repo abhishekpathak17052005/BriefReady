@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import secrets
+from typing import Literal
 from uuid import uuid4
 from urllib.parse import quote
 
@@ -166,6 +167,59 @@ def login(payload: LoginRequest, request: Request, response: Response) -> AuthUs
         record_failed_login(request, normalized_email)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     clear_failed_login(request, normalized_email)
+    session_token = _new_session(user, response)
+    _issue_csrf_cookie(response, session_token=session_token)
+    return AuthUserResponse(user=_public_user(user))
+
+
+@router.post("/demo-login/{demo_role}", response_model=AuthUserResponse)
+def demo_login(
+    demo_role: Literal["client", "freelancer"],
+    request: Request,
+    response: Response,
+) -> AuthUserResponse:
+    """Issue a normal session for a configured demo account on local development only."""
+    settings = get_settings()
+    if settings.app_env != "development":
+        raise HTTPException(status_code=404, detail="Not found")
+    if not settings.enable_demo_accounts:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    client_host = request.client.host.lower() if request.client and request.client.host else ""
+    if client_host not in {"127.0.0.1", "::1", "localhost", "testclient"}:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    require_csrf(request)
+    demo_email, demo_password, expected_role = (
+        (
+            "client@demo.briefready.ai",
+            settings.demo_client_password,
+            "CLIENT",
+        )
+        if demo_role == "client"
+        else (
+            "freelancer@demo.briefready.ai",
+            settings.demo_freelancer_password,
+            "FREELANCER",
+        )
+    )
+    if demo_password is None or not demo_password.get_secret_value().strip():
+        raise HTTPException(
+            status_code=503,
+            detail="Demo sign-in is not configured for this development server",
+        )
+
+    enforce_login_rate_limit(request, demo_email)
+    users, _ = _collections()
+    user = users.find_one({"email": demo_email, "status": "ACTIVE"})
+    if not user or user.get("role") != expected_role:
+        record_failed_login(request, demo_email)
+        raise HTTPException(
+            status_code=503,
+            detail="The development demo account is unavailable; restart the backend after configuring it",
+        )
+
+    clear_failed_login(request, demo_email)
     session_token = _new_session(user, response)
     _issue_csrf_cookie(response, session_token=session_token)
     return AuthUserResponse(user=_public_user(user))

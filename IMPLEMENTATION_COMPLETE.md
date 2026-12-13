@@ -17,7 +17,7 @@ All requested features have been implemented and both servers are running. The s
 ## 📋 Implemented Features
 
 ### 1. Optional Development Accounts
-**What**: Demo accounts can be seeded explicitly in development; the sign-in page has no demo shortcut or default credentials.
+**What**: Demo accounts can be seeded explicitly in development; quick sign-in buttons appear only in the Vite development app and use a backend endpoint without exposing passwords to the browser.
 
 **Files**:
 - `backend/app/data/demo_seed.py` - Opt-in seeding for missing accounts only
@@ -270,8 +270,8 @@ All features are considered successfully implemented when:
 ## 🚨 If Tests Fail
 
 ### Development account not available
-- Confirm demo seeding is enabled only for development and the local environment has separate client and freelancer passwords configured.
-- Existing accounts are not reset or reactivated by the seeder.
+- Confirm demo seeding is enabled only for development and separate client and freelancer passwords are configured in the backend environment.
+- Restart the backend after configuring it. Existing accounts are not reset or reactivated by the seeder.
 
 ### Rate Card Not Saving
 - Check: Browser console for API errors
