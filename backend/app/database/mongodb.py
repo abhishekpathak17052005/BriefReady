@@ -48,6 +48,10 @@ def _create_indexes() -> None:
     # Auth sessions - critical for login speed
     database["auth_sessions"].create_index("expires_at", expireAfterSeconds=0, background=True)
     database["auth_sessions"].create_index("user_id", background=True)
+
+    # Password reset tokens expire automatically and are consumed once.
+    database["password_reset_tokens"].create_index("expires_at", expireAfterSeconds=0, background=True)
+    database["password_reset_tokens"].create_index("user_id", background=True)
     
     # Clarification sessions
     database["clarification_sessions"].create_index("owner_id", background=True)
@@ -171,6 +175,12 @@ def auth_sessions_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["auth_sessions"]
+
+
+def password_reset_tokens_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["password_reset_tokens"]
 
 
 def assignment_audit_logs_collection() -> Collection | None:

@@ -43,6 +43,28 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=32, max_length=256)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_strength(cls, value: str) -> str:
+        if not value.strip() or len(value.strip()) < 8:
+            raise ValueError("Password must contain at least 8 non-whitespace characters")
+        if len(set(value)) < 3:
+            raise ValueError("Password is too weak")
+        return value
+
+
 class AuthUser(BaseModel):
     id: str
     full_name: str
