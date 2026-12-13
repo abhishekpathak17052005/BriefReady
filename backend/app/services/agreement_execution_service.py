@@ -608,7 +608,10 @@ def list_agreement_signatures(agreement_id: str, actor: AuthUser) -> list[Agreem
             signature_provider=str(r["signature_provider"]),
             provider_transaction_id=str(r["provider_transaction_id"]),
             document_hash=str(r["document_hash"]),
-            verification_status=str(r["verification_status"]),
+            verification_status={
+                "verified_authenticated_session": "authenticated_session_only",
+                "verified_external_provider": "external_provider_unverified",
+            }.get(str(r["verification_status"]), str(r["verification_status"])),
             evidence_ref=str(r["evidence_ref"]),
             signed_at=r["signed_at"],
         )

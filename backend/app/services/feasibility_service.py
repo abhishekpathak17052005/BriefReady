@@ -732,19 +732,35 @@ def _persist_updated_report(
     session_id: UUID,
     next_doc: dict[str, Any],
     *,
+    expected_concurrency_version: int | None,
     error_message: str,
 ) -> tuple[FeasibilityReportResponse, Any]:
-    """Validate and update an existing persisted feasibility report version in MongoDB."""
+    """Update a report only if nobody changed it after this request read it."""
     cleaned = suppress_unverified_legacy_prices(next_doc)
+    next_concurrency_version = (expected_concurrency_version or 0) + 1
+    cleaned["concurrency_version"] = next_concurrency_version
     validated_response = FeasibilityReportResponse.model_validate(cleaned)
     version = int(validated_response.report_version)
     storage_id = f"feasibility-session:{session_id}:v{version:03d}"
     persisted_doc = validated_response.model_dump()
     persisted_doc["_id"] = storage_id
+    expected_version_filter = (
+        {"concurrency_version": expected_concurrency_version}
+        if expected_concurrency_version is not None
+        else {"concurrency_version": {"$exists": False}}
+    )
     try:
-        saved = reports.replace_one({"_id": storage_id}, persisted_doc, upsert=False)
+        saved = reports.replace_one(
+            {"_id": storage_id, **expected_version_filter},
+            persisted_doc,
+            upsert=False,
+        )
     except Exception as exc:
         raise DatabaseError(error_message) from exc
+    if saved.matched_count != 1:
+        raise SessionConflictError(
+            "This feasibility report changed while you were reviewing it. Refresh the report and try again."
+        )
     return validated_response, saved
 
 
@@ -831,7 +847,7 @@ async def update_clarification_session_feasibility_approvals(
         else:
             plan_approval.status = "draft"
 
-    is_approved = plan_approval.client_approved or plan_approval.freelancer_approved
+    is_approved = plan_approval.client_approved and plan_approval.freelancer_approved
     next_doc = {
         **target_doc,
         "recommendation_decisions": updated_decisions,
@@ -845,6 +861,7 @@ async def update_clarification_session_feasibility_approvals(
         reports,
         session.session_id,
         next_doc,
+        expected_concurrency_version=target_doc.get("concurrency_version"),
         error_message="Feasibility approval state could not be saved",
     )
 
@@ -933,6 +950,7 @@ async def request_feasibility_revision(
         reports,
         session.session_id,
         next_doc,
+        expected_concurrency_version=target_doc.get("concurrency_version"),
         error_message="Feasibility revision request could not be saved",
     )
     if saved.matched_count == 1:
@@ -1005,6 +1023,7 @@ async def resolve_feasibility_revision(
         reports,
         session.session_id,
         next_doc,
+        expected_concurrency_version=target_doc.get("concurrency_version"),
         error_message="Feasibility revision update could not be saved",
     )
     if saved.matched_count == 1:

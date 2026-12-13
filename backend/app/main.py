@@ -64,11 +64,23 @@ async def lifespan(_: FastAPI):
             get_gemini_model()
         except Exception as exc:
             logger.warning("Gemini unavailable: %s", type(exc).__name__)
-    try:
-        created, updated = seed_demo_accounts()
-        logger.info("Demo accounts seed checked: %d created, %d updated", created, updated)
-    except Exception as exc:
-        logger.warning("Demo accounts initialization unavailable: %s", type(exc).__name__)
+    if settings.app_env == "development" and settings.enable_demo_accounts:
+        demo_passwords_configured = all(
+            secret is not None and bool(secret.get_secret_value().strip())
+            for secret in (settings.demo_client_password, settings.demo_freelancer_password)
+        )
+        if not demo_passwords_configured:
+            logger.warning("Demo account seeding is enabled but demo passwords are not configured")
+        else:
+            try:
+                created, unchanged = seed_demo_accounts(settings)
+                logger.info(
+                    "Development demo accounts checked: %d created, %d left unchanged",
+                    created,
+                    unchanged,
+                )
+            except Exception as exc:
+                logger.warning("Development demo account initialization unavailable: %s", type(exc).__name__)
     yield
     close_qdrant()
     close()

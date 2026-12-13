@@ -270,7 +270,7 @@ export function normalizeFeasibilityReport(raw: Partial<FeasibilityReport>): Fea
       notes: null,
     },
     revision_requests: Array.isArray(raw.revision_requests) ? raw.revision_requests : [],
-    is_approved: Boolean(raw.is_approved),
+    is_approved: Boolean(raw.plan_approval?.client_approved && raw.plan_approval?.freelancer_approved),
   }
 }
 

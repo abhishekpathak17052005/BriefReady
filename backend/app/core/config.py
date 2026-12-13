@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     resend_api_key: SecretStr | None = None
     resend_from_email: str | None = None
+    enable_demo_accounts: bool = False
+    demo_client_password: SecretStr | None = None
+    demo_freelancer_password: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     ai_temperature: float = 0.2
     ai_max_output_tokens: int = 8192
