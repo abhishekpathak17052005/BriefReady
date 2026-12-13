@@ -6,6 +6,7 @@ from typing_extensions import Annotated
 
 from app.schemas.brief_schema import ProjectDescription
 from app.schemas.project_input_schema import StructuredProjectInputs, WebsiteReferenceSummary
+from app.schemas.clarification_brief_schema import BriefUserRole, validate_unique_user_roles
 
 SessionStatus = Literal["in_progress", "complete"]
 SessionRequirementStatus = Literal["confirmed", "unclear", "missing"]
@@ -73,11 +74,18 @@ class UpdateClarificationBriefRequest(BaseModel):
     objectives: SpecStringList | None = Field(default=None, max_length=20)
     target_users: SpecStringList | None = Field(default=None, max_length=20)
     user_roles_and_permissions: SpecStringList | None = Field(default=None, max_length=20)
+    user_roles: list[BriefUserRole] | None = Field(default=None, max_length=12)
     features_and_modules: SpecStringList | None = Field(default=None, max_length=30)
     non_functional_requirements: SpecStringList | None = Field(default=None, max_length=20)
     technical_requirements: SpecStringList | None = Field(default=None, max_length=20)
     dependencies: SpecStringList | None = Field(default=None, max_length=20)
     assumptions: SpecStringList | None = Field(default=None, max_length=20)
+
+    @model_validator(mode="after")
+    def validate_user_roles(self):
+        if self.user_roles is not None:
+            validate_unique_user_roles(self.user_roles)
+        return self
 
 
 class ExplainClarificationRequest(BaseModel):

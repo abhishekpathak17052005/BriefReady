@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -90,6 +92,52 @@ class ClarificationProjectPlan(BaseModel):
     deliverables: list[str] = Field(default_factory=list, max_length=30)
     acceptance_criteria: list[str] = Field(default_factory=list, max_length=40)
     out_of_scope: list[str] = Field(default_factory=list, max_length=30)
+
+
+class WorkflowEvidenceDraft(BaseModel):
+    requirement_id: str
+    excerpt: str
+
+
+class WorkflowContentDraft(BaseModel):
+    text: str
+    evidence: list[WorkflowEvidenceDraft] = Field(default_factory=list)
+
+
+class UserWorkflowStepDraft(BaseModel):
+    action: WorkflowContentDraft
+    system_response: WorkflowContentDraft | None = None
+
+
+class UserWorkflowQuestionDraft(BaseModel):
+    decision: str
+    question: str
+    related_requirement_id: str | None = None
+
+
+class UserWorkflowDraft(BaseModel):
+    title: str
+    goal: WorkflowContentDraft
+    steps: list[UserWorkflowStepDraft] = Field(default_factory=list)
+    expected_outcome: WorkflowContentDraft
+    open_questions: list[UserWorkflowQuestionDraft] = Field(default_factory=list)
+
+
+class UserRoleDraft(BaseModel):
+    name: str
+    description: WorkflowContentDraft
+    responsibilities: list[WorkflowContentDraft] = Field(default_factory=list)
+    permissions: list[WorkflowContentDraft] = Field(default_factory=list)
+    actions: list[WorkflowContentDraft] = Field(default_factory=list)
+    relevant_features: list[WorkflowContentDraft] = Field(default_factory=list)
+    evidence: list[WorkflowEvidenceDraft] = Field(default_factory=list)
+    workflows: list[UserWorkflowDraft] = Field(default_factory=list)
+
+
+class ClarificationUserRolesDraft(BaseModel):
+    """Compact provider output for grounded user roles and workflow steps."""
+
+    user_roles: list[UserRoleDraft] = Field(default_factory=list)
 
 
 class TechnologySuggestionResult(BaseModel):

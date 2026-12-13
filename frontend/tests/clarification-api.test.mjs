@@ -20,6 +20,7 @@ const workspaceStore = await vite.ssrLoadModule('/lib/store.ts')
 const print = await vite.ssrLoadModule('/lib/brief-print.ts')
 const prd = await vite.ssrLoadModule('/lib/prd-document.ts')
 const prdEditor = await vite.ssrLoadModule('/components/app/prd-brief-editor.tsx')
+const prdWorkflows = await vite.ssrLoadModule('/components/app/prd-user-workflows.tsx')
 const feasibility = await vite.ssrLoadModule('/lib/feasibility.ts')
 const feasibilityDash = await vite.ssrLoadModule('/components/app/feasibility-dashboard.tsx')
 const freelancerPanel = await vite.ssrLoadModule('/components/app/freelancer-assignment-panel.tsx')
@@ -314,6 +315,94 @@ test('generates, reads, and saves the session brief through the clarification AP
       body: changes,
     },
   ])
+})
+
+test('saves structured workflow roles through the existing brief update API', async () => {
+  const role = {
+    id: 'role-resident-1',
+    name: 'Resident',
+    description: { id: 'role-description', text: 'Reports maintenance issues.', evidence: [], support_status: 'suggested', provenance: 'ai_generated' },
+    responsibilities: [],
+    permissions: [],
+    actions: [],
+    relevant_features: [],
+    evidence: [],
+    source_status: 'suggested',
+    provenance: 'ai_generated',
+    workflows: [],
+  }
+  globalThis.fetch = async (url, init) => {
+    const csrf = csrfMockResponse(url, init)
+    if (csrf) return csrf
+    assert.equal(init.method, 'PUT')
+    assert.deepEqual(JSON.parse(init.body), { user_roles: [role] })
+    return new Response(JSON.stringify({ user_roles: [role] }), { status: 200 })
+  }
+  assert.deepEqual(await api.updateClarificationBrief('session-1', { user_roles: [role] }), { user_roles: [role] })
+})
+
+test('PRD Section 08 renders role evidence, a step-by-step workflow, suggestions, and open decisions', () => {
+  const role = {
+    id: 'role-resident-1',
+    name: 'Resident',
+    description: { id: 'role-description', text: 'A resident reports a maintenance issue.', evidence: [], support_status: 'suggested', provenance: 'ai_generated' },
+    responsibilities: [],
+    permissions: [],
+    actions: [],
+    relevant_features: [],
+    evidence: [{ requirement_id: 'REQ-001', information_source: 'original_request', excerpt: 'Residents can report maintenance issues.', question_id: null }],
+    source_status: 'confirmed',
+    provenance: 'ai_generated',
+    workflows: [{
+      id: 'workflow-report-1',
+      actor_role_id: 'role-resident-1',
+      title: 'Report a maintenance issue',
+      goal: { id: 'goal', text: 'Report a maintenance issue.', evidence: [], support_status: 'suggested', provenance: 'ai_generated' },
+      trigger: null,
+      preconditions: [],
+      steps: [{ id: 'step-1', action: { id: 'action-1', text: 'Describe the issue.', evidence: [{ requirement_id: 'REQ-001', information_source: 'original_request', excerpt: 'Residents can report maintenance issues.', question_id: null }], support_status: 'supported', provenance: 'ai_generated' }, system_response: null }],
+      expected_outcome: { id: 'outcome', text: 'The issue is reported.', evidence: [], support_status: 'suggested', provenance: 'ai_generated' },
+      alternatives: [],
+      open_questions: [{ id: 'question-1', decision: 'Photo attachment', question: 'Should residents attach a photo?', related_requirement_id: 'REQ-002', question_id: 'Q-001', status: 'unresolved' }],
+      grounding_status: 'partially_supported',
+      provenance: 'ai_generated',
+    }],
+  }
+  const html = renderToStaticMarkup(React.createElement(prdWorkflows.PrdUserWorkflows, {
+    roles: [role], legacySummaries: [], editing: false, onChange() {},
+  }))
+  for (const text of ['Resident', 'Report a maintenance issue', 'Actor:', 'Main path', 'Describe the issue.', 'Related requirements', 'REQ-001', 'Original request', 'Open decisions', 'Should residents attach a photo?', 'REQ-002']) {
+    assert.ok(html.includes(text), `expected structured workflow UI text: ${text}`)
+  }
+  assert.ok(!html.includes('Add role'))
+  const editableHtml = renderToStaticMarkup(React.createElement(prdWorkflows.PrdUserWorkflows, {
+    roles: [role], legacySummaries: [], editing: true, onChange() {},
+  }))
+  assert.ok(editableHtml.includes('Add role'))
+  assert.ok(editableHtml.includes('Add workflow'))
+  assert.ok(editableHtml.includes('Role name'))
+})
+
+test('structured workflow roles are carried into the saved PRD document model and edit payload', () => {
+  const role = {
+    id: 'role-resident-1', name: 'Resident',
+    description: { id: 'description', text: 'Reports issues.', evidence: [], support_status: 'suggested', provenance: 'ai_generated' },
+    responsibilities: [], permissions: [], actions: [], relevant_features: [], evidence: [],
+    source_status: 'suggested', provenance: 'ai_generated', workflows: [],
+  }
+  const savedBrief = {
+    brief_id: 'BR-1', brief_version: 1, clarification_session_id: 'session-1',
+    draft_status: 'draft_awaiting_client_review', original_request: 'A project request.',
+    requirements: [], deliverables: [], out_of_scope: [], unresolved_decisions: [],
+    missing_information: [], technical_suggestions: [],
+    brief: { title: 'Project brief', overview: 'Overview', scope: 'Scope', acceptance_criteria: [] },
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    user_roles: [role],
+  }
+  const model = prd.buildPrdDocumentModel(savedBrief)
+  assert.deepEqual(model.userRoles, [role])
+  const payload = prd.buildBriefEditsPayload(savedBrief, '', '', '', { userRoles: [role] })
+  assert.deepEqual(payload.user_roles, [role])
 })
 
 test('requests a plain-language explanation with the selected session context', async () => {

@@ -16,12 +16,14 @@ import {
 } from 'lucide-react'
 import type {
   BriefApprovalState,
+  BriefUserRole,
   ClarificationBriefEdits,
   ClarificationGeneratedBrief,
   ClarificationRequirement,
   ClarificationSession,
   FeasibilityReport,
 } from '@/lib/clarification-api'
+import { PrdUserWorkflows } from '@/components/app/prd-user-workflows'
 import {
   generateBriefTechnologySuggestions,
   updateBriefApprovals,
@@ -127,6 +129,32 @@ function RequirementTable({ items, emptyMessage }: { items: ClarificationRequire
   )
 }
 
+function rolesAreComplete(roles: BriefUserRole[]): boolean {
+  const statementComplete = (statement: { text: string }) => Boolean(statement.text.trim())
+  return roles.every((role) =>
+    Boolean(role.name.trim())
+    && statementComplete(role.description)
+    && [...role.responsibilities, ...role.permissions, ...role.actions, ...role.relevant_features].every(statementComplete)
+    && role.workflows.every((workflow) =>
+      Boolean(workflow.title.trim())
+      && statementComplete(workflow.goal)
+      && (!workflow.trigger || statementComplete(workflow.trigger))
+      && workflow.preconditions.every(statementComplete)
+      && workflow.steps.length > 0
+      && workflow.steps.every((step) => statementComplete(step.action) && (!step.system_response || statementComplete(step.system_response)))
+      && statementComplete(workflow.expected_outcome)
+      && workflow.alternatives.every((alternative) =>
+        Boolean(alternative.label.trim())
+        && statementComplete(alternative.condition)
+        && alternative.steps.length > 0
+        && alternative.steps.every((step) => statementComplete(step.action) && (!step.system_response || statementComplete(step.system_response)))
+        && statementComplete(alternative.expected_outcome)
+      )
+      && workflow.open_questions.every((item) => Boolean(item.decision.trim()) && item.question.trim().length >= 5)
+    )
+  )
+}
+
 function BulletList({ items, empty = PRD_NOT_SPECIFIED }: { items: string[]; empty?: string }) {
   return items.length ? (
     <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-slate-700">
@@ -164,7 +192,8 @@ export function PrdBriefEditor({
   const [problemStatementText, setProblemStatementText] = useState(initialBrief.problem_statement ?? '')
   const [objectivesText, setObjectivesText] = useState((initialBrief.objectives ?? []).join('\n'))
   const [targetUsersText, setTargetUsersText] = useState((initialBrief.target_users ?? []).join('\n'))
-  const [userRolesText, setUserRolesText] = useState((initialBrief.user_roles_and_permissions ?? []).join('\n'))
+  const [userRoles, setUserRoles] = useState<BriefUserRole[]>(initialBrief.user_roles ?? [])
+  const [userRolesDirty, setUserRolesDirty] = useState(false)
   const [featuresText, setFeaturesText] = useState((initialBrief.features_and_modules ?? []).join('\n'))
   const [nfrText, setNfrText] = useState((initialBrief.non_functional_requirements ?? []).join('\n'))
   const [techReqText, setTechReqText] = useState((initialBrief.technical_requirements ?? []).join('\n'))
@@ -189,7 +218,8 @@ export function PrdBriefEditor({
     setProblemStatementText(initialBrief.problem_statement ?? '')
     setObjectivesText((initialBrief.objectives ?? []).join('\n'))
     setTargetUsersText((initialBrief.target_users ?? []).join('\n'))
-    setUserRolesText((initialBrief.user_roles_and_permissions ?? []).join('\n'))
+    setUserRoles(initialBrief.user_roles ?? [])
+    setUserRolesDirty(false)
     setFeaturesText((initialBrief.features_and_modules ?? []).join('\n'))
     setNfrText((initialBrief.non_functional_requirements ?? []).join('\n'))
     setTechReqText((initialBrief.technical_requirements ?? []).join('\n'))
@@ -210,6 +240,7 @@ export function PrdBriefEditor({
     objectives: (savedBrief.objectives ?? []).map((item) => item.trim()).filter(Boolean),
     target_users: (savedBrief.target_users ?? []).map((item) => item.trim()).filter(Boolean),
     user_roles_and_permissions: (savedBrief.user_roles_and_permissions ?? []).map((item) => item.trim()).filter(Boolean),
+    user_roles: Array.isArray(savedBrief.user_roles) ? savedBrief.user_roles : undefined,
     features_and_modules: (savedBrief.features_and_modules ?? []).map((item) => item.trim()).filter(Boolean),
     non_functional_requirements: (savedBrief.non_functional_requirements ?? []).map((item) => item.trim()).filter(Boolean),
     technical_requirements: (savedBrief.technical_requirements ?? []).map((item) => item.trim()).filter(Boolean),
@@ -222,7 +253,7 @@ export function PrdBriefEditor({
       problemStatement: problemStatementText,
       objectivesText,
       targetUsersText,
-      userRolesText,
+      userRoles: userRolesDirty || Array.isArray(brief.user_roles) ? userRoles : undefined,
       featuresText,
       nfrText,
       techReqText,
@@ -237,7 +268,8 @@ export function PrdBriefEditor({
       problemStatementText,
       objectivesText,
       targetUsersText,
-      userRolesText,
+      userRoles,
+      userRolesDirty,
       featuresText,
       nfrText,
       techReqText,
@@ -277,6 +309,10 @@ export function PrdBriefEditor({
 
   async function save() {
     if (saving || !hasUnsavedChanges) return
+    if (currentEdits.user_roles && !rolesAreComplete(currentEdits.user_roles)) {
+      setError('Complete or remove every blank role, workflow, step, or open decision before saving.')
+      return
+    }
     setSaving(true)
     setError('')
     const editsSnapshot = currentEdits
@@ -302,6 +338,7 @@ export function PrdBriefEditor({
           target_users: editsSnapshot.target_users ?? snap.brief.target_users,
           user_roles_and_permissions:
             editsSnapshot.user_roles_and_permissions ?? snap.brief.user_roles_and_permissions,
+          user_roles: editsSnapshot.user_roles ?? snap.brief.user_roles,
           features_and_modules: editsSnapshot.features_and_modules ?? snap.brief.features_and_modules,
           non_functional_requirements:
             editsSnapshot.non_functional_requirements ?? snap.brief.non_functional_requirements,
@@ -317,6 +354,8 @@ export function PrdBriefEditor({
         setDeliverablesText((updated.deliverables ?? []).join('\n'))
         setCriteriaText((updated.brief?.acceptance_criteria ?? []).join('\n'))
         setOutOfScopeText((updated.out_of_scope ?? []).join('\n'))
+        setUserRoles(updated.user_roles ?? [])
+        setUserRolesDirty(false)
         onSaved(updated)
         setEditing(false)
       },
@@ -393,7 +432,8 @@ export function PrdBriefEditor({
     setProblemStatementText(savedBrief.problem_statement ?? '')
     setObjectivesText((savedBrief.objectives ?? []).join('\n'))
     setTargetUsersText((savedBrief.target_users ?? []).join('\n'))
-    setUserRolesText((savedBrief.user_roles_and_permissions ?? []).join('\n'))
+    setUserRoles(savedBrief.user_roles ?? [])
+    setUserRolesDirty(false)
     setFeaturesText((savedBrief.features_and_modules ?? []).join('\n'))
     setNfrText((savedBrief.non_functional_requirements ?? []).join('\n'))
     setTechReqText((savedBrief.technical_requirements ?? []).join('\n'))
@@ -410,6 +450,11 @@ export function PrdBriefEditor({
     window.requestAnimationFrame(() => {
       document.querySelector('.prd-screen-document')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
+  }
+
+  function updateUserRoles(next: BriefUserRole[]) {
+    setUserRoles(next)
+    setUserRolesDirty(true)
   }
 
   const activePage = PRD_CONTENT_SECTIONS[pageIndex]
@@ -940,18 +985,12 @@ export function PrdBriefEditor({
             {/* 08. User workflows */}
             <section id="prd-workflows" hidden={pageIndex !== 7} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="08" title="User workflows & roles" />
-              {editing ? (
-                textarea('User roles & permissions · one entry per line', 'prd-roles-input', userRolesText, setUserRolesText, 3, true)
-              ) : model.userRolesAndPermissions.length ? (
-                <BulletList items={model.userRolesAndPermissions} />
-              ) : (
-                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-sm font-medium text-slate-700">{PRD_PENDING}</p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    No structured user journeys, role permissions matrix, or step-by-step workflow specifications are stored in the brief data.
-                  </p>
-                </div>
-              )}
+              <PrdUserWorkflows
+                roles={userRoles}
+                legacySummaries={model.userRolesAndPermissions}
+                editing={editing && !readOnly}
+                onChange={updateUserRoles}
+              />
             </section>
 
             {/* 09. Feature specifications */}
@@ -1446,11 +1485,28 @@ export function PrdPrintMarkup({
       </section>
 
       <section>
-        <h2>08 · User workflows</h2>
-        {model.userRolesAndPermissions.length ? (
+        <h2>08 · User workflows and roles</h2>
+        {model.userRoles.length ? (
+          <div className="brief-print-role-list">
+            {model.userRoles.map((role) => (
+              <article key={role.id} className="brief-print-role">
+                <h3>{role.name} · {role.source_status === 'confirmed' ? 'Supported by confirmed input' : role.source_status === 'client_edited' ? 'Client edited' : 'Suggested'}</h3>
+                <p>{role.description.text}</p>
+                {role.evidence.map((item, index) => <blockquote key={`${item.requirement_id}-${index}`}><strong>{item.requirement_id} · {item.information_source === 'client_answer' ? 'Client answer' : 'Original request'}: </strong>{item.excerpt}</blockquote>)}
+                {([
+                  ['Responsibilities', role.responsibilities],
+                  ['Permissions', role.permissions],
+                  ['Key actions', role.actions],
+                  ['Relevant features', role.relevant_features],
+                ] as const).map(([label, statements]) => statements.length > 0 && <div key={label}><h4>{label}</h4><ul>{statements.map((item) => <li key={item.id}>{item.text} <span className="brief-print-muted">({item.support_status})</span>{item.evidence.map((reference, index) => <blockquote key={`${reference.requirement_id}-${index}`}><strong>{reference.requirement_id}: </strong>{reference.excerpt}</blockquote>)}</li>)}</ul></div>)}
+                {role.workflows.map((workflow) => <section key={workflow.id} className="brief-print-workflow"><h4>{workflow.title} · {workflow.grounding_status.replaceAll('_', ' ')}</h4><p><strong>Goal: </strong>{workflow.goal.text}</p>{workflow.trigger && <p><strong>Trigger: </strong>{workflow.trigger.text}</p>}{workflow.preconditions.length > 0 && <p><strong>Preconditions: </strong>{workflow.preconditions.map((item) => item.text).join('; ')}</p>}<ol>{workflow.steps.map((step) => <li key={step.id}>{step.action.text}{step.system_response && <p><strong>System response: </strong>{step.system_response.text}</p>}{step.action.evidence.map((item, index) => <blockquote key={`${item.requirement_id}-${index}`}><strong>{item.requirement_id}: </strong>{item.excerpt}</blockquote>)}</li>)}</ol><p><strong>Expected outcome: </strong>{workflow.expected_outcome.text}</p>{workflow.alternatives.map((alternative) => <div key={alternative.id}><p><strong>Alternative · {alternative.label}: </strong>{alternative.condition.text}</p><ul>{alternative.steps.map((step) => <li key={step.id}>{step.action.text}</li>)}</ul><p><strong>Outcome: </strong>{alternative.expected_outcome.text}</p></div>)}{workflow.open_questions.map((item) => <p key={item.id}><strong>{item.status === 'unresolved' ? 'Unresolved' : 'Suggested decision'} · {item.decision}: </strong>{item.question}</p>)}</section>)}
+              </article>
+            ))}
+          </div>
+        ) : model.userRolesAndPermissions.length ? (
           <ul>{model.userRolesAndPermissions.map((item, idx) => <li key={`${idx}-${item}`}>{item}</li>)}</ul>
         ) : (
-          <p>{PRD_PENDING} Structured user journeys and workflow diagrams are not stored in the brief data.</p>
+          <p>{PRD_PENDING} No project roles or workflows are specified.</p>
         )}
       </section>
 

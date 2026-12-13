@@ -10,6 +10,7 @@ import type {
   DimensionStatus,
   FeasibilityReport,
   FeasibilityVerdict,
+  BriefUserRole,
 } from './clarification-api'
 import {
   buildRiskAndConflictItems,
@@ -134,6 +135,7 @@ export interface PrdDocumentModel {
   objectives: string[]
   targetUsers: string[]
   userRolesAndPermissions: string[]
+  userRoles: BriefUserRole[]
   featuresAndModules: string[]
   nonFunctionalRequirements: string[]
   technicalRequirements: string[]
@@ -279,6 +281,7 @@ export function buildPrdDocumentModel(
     objectives: Array.isArray(source.objectives) ? source.objectives : [],
     targetUsers: Array.isArray(source.target_users) ? source.target_users : [],
     userRolesAndPermissions: Array.isArray(source.user_roles_and_permissions) ? source.user_roles_and_permissions : [],
+    userRoles: Array.isArray(source.user_roles) ? source.user_roles : [],
     featuresAndModules: Array.isArray(source.features_and_modules) ? source.features_and_modules : [],
     nonFunctionalRequirements: Array.isArray(source.non_functional_requirements) ? source.non_functional_requirements : [],
     technicalRequirements: Array.isArray(source.technical_requirements) ? source.technical_requirements : [],
@@ -365,6 +368,7 @@ export function buildBriefEditsPayload(
     objectivesText?: string
     targetUsersText?: string
     userRolesText?: string
+    userRoles?: BriefUserRole[]
     featuresText?: string
     nfrText?: string
     techReqText?: string
@@ -385,6 +389,7 @@ export function buildBriefEditsPayload(
     if (extraSpec.objectivesText !== undefined) payload.objectives = normalizeLinesInput(extraSpec.objectivesText)
     if (extraSpec.targetUsersText !== undefined) payload.target_users = normalizeLinesInput(extraSpec.targetUsersText)
     if (extraSpec.userRolesText !== undefined) payload.user_roles_and_permissions = normalizeLinesInput(extraSpec.userRolesText)
+    if (extraSpec.userRoles !== undefined) payload.user_roles = extraSpec.userRoles
     if (extraSpec.featuresText !== undefined) payload.features_and_modules = normalizeLinesInput(extraSpec.featuresText)
     if (extraSpec.nfrText !== undefined) payload.non_functional_requirements = normalizeLinesInput(extraSpec.nfrText)
     if (extraSpec.techReqText !== undefined) payload.technical_requirements = normalizeLinesInput(extraSpec.techReqText)
@@ -418,6 +423,7 @@ export function areBriefEditsEqual(
     && sameArray(left.objectives, right.objectives)
     && sameArray(left.target_users, right.target_users)
     && sameArray(left.user_roles_and_permissions, right.user_roles_and_permissions)
+    && JSON.stringify(left.user_roles ?? []) === JSON.stringify(right.user_roles ?? [])
     && sameArray(left.features_and_modules, right.features_and_modules)
     && sameArray(left.non_functional_requirements, right.non_functional_requirements)
     && sameArray(left.technical_requirements, right.technical_requirements)

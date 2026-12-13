@@ -23,6 +23,7 @@ from app.schemas.clarification_brief_schema import (
     BriefChangeEntry,
     BriefSectionApproval,
     BriefUnresolvedDecision,
+    BriefUserRole,
     ClarificationBriefResponse,
     UpdateBriefSectionApprovalsRequest,
 )
@@ -35,6 +36,12 @@ from app.services.clarification_session_service import (
     session_response_from_document,
 )
 from app.services.notification_service import notify_project_participants
+from app.services.prd_workflow_service import (
+    normalize_generated_user_roles,
+    reconcile_client_user_roles,
+    revalidate_preserved_user_roles,
+    validate_open_question_links,
+)
 from app.utils.exceptions import AIProcessingError, DatabaseError, EvidenceValidationError, InvalidInputError, NotFoundError
 
 
@@ -187,7 +194,12 @@ async def generate_brief_from_clarification_session(
         raw_plan = await generate_clarification_project_brief(context)
         if hasattr(raw_plan, "model_dump"):
             raw_plan = raw_plan.model_dump()
-        raw_plan = ClarificationProjectPlan.model_validate(raw_plan).model_dump()
+        generated_user_roles = list(raw_plan.get("user_roles") or [])
+        narrative_plan = {
+            key: value for key, value in raw_plan.items() if key != "user_roles"
+        }
+        raw_plan = ClarificationProjectPlan.model_validate(narrative_plan).model_dump()
+        raw_plan["user_roles"] = generated_user_roles
         generated = GeneratedBrief.model_validate(
             {
                 "requirements": context["requirements"],
@@ -288,6 +300,16 @@ async def generate_brief_from_clarification_session(
     objectives_list = list(raw_plan.get("objectives", []) or [])
     target_users_list = list(raw_plan.get("target_users", []) or [])
     roles_list = list(raw_plan.get("user_roles_and_permissions", []) or [])
+    structured_roles = normalize_generated_user_roles(
+        list(raw_plan.get("user_roles", []) or []),
+        final_requirements,
+        active_questions,
+    )
+    if structured_roles:
+        roles_list = [
+            f"{role['name']}: {role['description']['text']}"
+            for role in structured_roles
+        ]
     features_list = list(raw_plan.get("features_and_modules", []) or [])
     nfr_list = list(raw_plan.get("non_functional_requirements", []) or [])
     tech_req_list = list(raw_plan.get("technical_requirements", []) or [])
@@ -307,7 +329,28 @@ async def generate_brief_from_clarification_session(
         if prior_approvals.get("scope", {}).get("status") == "approved":
             brief_narrative["scope"] = str(prior_brief_obj.get("scope") or brief_narrative["scope"])
             out_of_scope_list = list(prior_brief_doc.get("out_of_scope", out_of_scope_list))
+            structured_roles = revalidate_preserved_user_roles(
+                list(prior_brief_doc.get("user_roles") or []),
+                final_requirements,
+                active_questions,
+            )
+            roles_list = list(prior_brief_doc.get("user_roles_and_permissions") or roles_list)
             preserved_sections.append("scope")
+        elif prior_brief_doc.get("user_roles"):
+            previous_roles = list(prior_brief_doc.get("user_roles") or [])
+            has_client_edits = any(
+                role.get("provenance") == "client_edited"
+                or any(workflow.get("provenance") == "client_edited" for workflow in role.get("workflows", []))
+                for role in previous_roles
+            )
+            if has_client_edits:
+                structured_roles = revalidate_preserved_user_roles(
+                    previous_roles,
+                    final_requirements,
+                    active_questions,
+                )
+                roles_list = list(prior_brief_doc.get("user_roles_and_permissions") or roles_list)
+                preserved_sections.append("user_roles")
         if prior_approvals.get("deliverables", {}).get("status") == "approved":
             deliverables_list = list(prior_brief_doc.get("deliverables", deliverables_list))
             preserved_sections.append("deliverables")
@@ -367,6 +410,7 @@ async def generate_brief_from_clarification_session(
             "objectives": objectives_list,
             "target_users": target_users_list,
             "user_roles_and_permissions": roles_list,
+            "user_roles": structured_roles,
             "features_and_modules": features_list,
             "non_functional_requirements": nfr_list,
             "technical_requirements": tech_req_list,
@@ -617,17 +661,42 @@ async def update_generated_clarification_brief(
             "assumptions",
         )
         for spec_field in optional_spec_fields:
+            if spec_field == "user_roles_and_permissions" and changes.user_roles is not None:
+                # Section 08 is now edited as structured roles and workflows.
+                continue
             new_val = getattr(changes, spec_field, None)
             if new_val is not None:
                 if updated.get(spec_field) != new_val:
                     sections_changed.append(spec_field)
                 updated[spec_field] = new_val
 
+        if changes.user_roles is not None:
+            normalized_existing_roles = [
+                BriefUserRole.model_validate(role).model_dump()
+                for role in updated.get("user_roles", [])
+            ]
+            reconciled_roles = reconcile_client_user_roles(
+                changes.user_roles,
+                normalized_existing_roles,
+            )
+            reconciled_roles = validate_open_question_links(
+                reconciled_roles,
+                list(session.get("requirements") or []),
+                list(session.get("questions") or []),
+            )
+            if normalized_existing_roles != reconciled_roles:
+                sections_changed.append("user_roles")
+            updated["user_roles"] = reconciled_roles
+            updated["user_roles_and_permissions"] = [
+                f"{role['name']}: {role['description']['text']}"
+                for role in reconciled_roles
+            ]
+
         now = datetime.now(timezone.utc)
         approvals = dict(updated.get("section_approvals") or {})
         approval_reset_map = {
             "overview": {"title", "overview", "problem_statement", "objectives"},
-            "scope": {"scope", "out_of_scope", "target_users", "user_roles_and_permissions", "features_and_modules"},
+            "scope": {"scope", "out_of_scope", "target_users", "user_roles_and_permissions", "user_roles", "features_and_modules"},
             "deliverables": {"deliverables"},
             "acceptance_criteria": {"acceptance_criteria"},
             "technical_spec": {"non_functional_requirements", "technical_requirements", "dependencies", "assumptions"},

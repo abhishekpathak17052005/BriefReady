@@ -205,6 +205,19 @@ def test_freelancer_access_requires_explicit_assignment_and_never_exposes_metada
             headers=headers,
             json={"assigned_freelancer_ids": [TEST_FREELANCER.id]},
         ).status_code == 404
+        assert assigned.put(
+            f"/api/v1/clarification-sessions/{SESSION_B}/brief",
+            headers=headers,
+            json={
+                "title": "Edited by freelancer",
+                "overview": "Not allowed",
+                "scope": "Not allowed",
+                "deliverables": [],
+                "acceptance_criteria": [],
+                "out_of_scope": [],
+                "user_roles": [],
+            },
+        ).status_code == 404
 
 
 def test_client_owner_can_assign_freelancers_and_cross_owner_access_is_denied(monkeypatch):
