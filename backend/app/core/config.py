@@ -161,6 +161,10 @@ def evaluate_production_readiness(settings: Settings | None = None) -> dict[str,
                 production_issues.append(
                     f"Origin '{origin}' must use https:// in production."
                 )
+            if not parsed.hostname or parsed.path or parsed.query or parsed.fragment:
+                production_issues.append(
+                    f"Origin '{origin}' must contain only a hostname and optional port, with no path, query, or fragment."
+                )
             if (parsed.hostname or "").lower() in {
                 "localhost",
                 "127.0.0.1",

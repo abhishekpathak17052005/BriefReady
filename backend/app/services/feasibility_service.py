@@ -1,4 +1,5 @@
 from copy import deepcopy
+import asyncio
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -45,6 +46,7 @@ from app.services.clarification_session_service import (
     session_response_from_document,
 )
 from app.services.knowledge_retrieval_service import retrieve_knowledge
+from app.core.config import get_settings
 from app.services.project_intelligence_service import (
     COST_ESTIMATE_LOGIC_VERSION,
     build_cost_estimate,
@@ -57,6 +59,7 @@ from app.services.notification_service import notify_project_participants
 from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError
 
 logger = logging.getLogger("briefready")
+FEASIBILITY_RETRIEVAL_TIMEOUT_SECONDS = 2.0
 
 
 class FeasibilityForbiddenError(Exception):
@@ -434,9 +437,20 @@ async def assess_clarification_session_feasibility(
     session_document, session = _load_session(sessions, session_id, actor, access="owner")
     linked_brief = _load_linked_brief(session.generated_brief_id, session.session_id)
     contract = await _resolve_requirements_contract(session_id, actor, session, linked_brief)
-    retrieval_status, reference_knowledge, reference_fingerprint = (
-        _retrieve_reference_knowledge(_feasibility_retrieval_query(session))
-    )
+    try:
+        retrieval_status, reference_knowledge, reference_fingerprint = await asyncio.wait_for(
+            asyncio.to_thread(
+                _retrieve_reference_knowledge,
+                _feasibility_retrieval_query(session),
+            ),
+            timeout=min(
+                FEASIBILITY_RETRIEVAL_TIMEOUT_SECONDS,
+                get_settings().knowledge_retrieval_timeout_seconds,
+            ),
+        )
+    except asyncio.TimeoutError:
+        logger.warning("Optional feasibility knowledge retrieval timed out; continuing without context")
+        retrieval_status, reference_knowledge, reference_fingerprint = "timeout", [], []
 
     budget_override = req.stated_budget
     deadline_override = req.stated_deadline
