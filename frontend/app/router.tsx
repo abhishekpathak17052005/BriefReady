@@ -1,37 +1,45 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import Home from './page'
-import HelpCenterPage from './help-center/page'
-import PrivacyAiPage from './privacy-ai/page'
-import ProjectAgreementPage from './project-agreement/page'
-import TermsOfUsePage from './terms-of-use/page'
 import DashboardLayout from './dashboard/layout'
-import Help from './dashboard/help/page'
-import NewBrief from './dashboard/new/page'
-import ClarificationSession from './dashboard/clarification-sessions/[sessionId]/page'
-import ClarificationBrief from './dashboard/clarification-sessions/[sessionId]/brief/page'
-import ClarificationFeasibility from './dashboard/clarification-sessions/[sessionId]/feasibility/page'
-import ClarificationImplementationPlan from './dashboard/clarification-sessions/[sessionId]/implementation-plan/page'
-import ProjectCostEstimate from './dashboard/clarification-sessions/[sessionId]/cost-estimate/page'
-import Settings from './dashboard/settings/page'
-import SignInPage from './sign-in/page'
-import SignUpPage from './sign-up/page'
-import ForgotPasswordPage from './forgot-password/page'
-import ResetPasswordPage from './reset-password/page'
+import { lazyPage } from './route-lazy'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { useAuth } from '@/components/auth/auth-provider'
 import type { AuthRole } from '@/lib/auth-api'
-import { AccessDeniedPage, ClientProjectsPage, ProjectLookupPage, WorkspaceOverview } from '@/components/app/access-pages'
-import { FreelancerDiscoveryPage } from '@/components/app/freelancer-discovery'
-import { FreelancerAssignmentPage } from '@/components/app/freelancer-assignment-page'
-import { ClientProposalWorkspace } from '@/components/app/client-proposal-workspace'
-import { AgreementWorkspacePage } from '@/components/app/agreement-workspace'
-import { ProjectRequestsPage } from '@/components/app/project-requests-page'
-import { ProjectRequestDetailPage } from '@/components/app/project-request-detail'
-import { FreelancerAvailabilityPage, MyProfilePage, PublicProfileRoutePage } from '@/components/app/profile-pages'
 import { Link, HASH_SCROLL_EVENT } from '@/components/navigation/link'
 import { roleCanAccessDashboardPath } from '@/lib/auth-navigation'
+
+const Home = lazy(() => import('./page'))
+const HelpCenterPage = lazy(() => import('./help-center/page'))
+const PrivacyAiPage = lazy(() => import('./privacy-ai/page'))
+const ProjectAgreementPage = lazy(() => import('./project-agreement/page'))
+const TermsOfUsePage = lazy(() => import('./terms-of-use/page'))
+const Help = lazy(() => import('./dashboard/help/page'))
+const NewBrief = lazy(() => import('./dashboard/new/page'))
+const ClarificationSession = lazy(() => import('./dashboard/clarification-sessions/[sessionId]/page'))
+const ClarificationBrief = lazy(() => import('./dashboard/clarification-sessions/[sessionId]/brief/page'))
+const ClarificationFeasibility = lazy(() => import('./dashboard/clarification-sessions/[sessionId]/feasibility/page'))
+const ClarificationImplementationPlan = lazy(() => import('./dashboard/clarification-sessions/[sessionId]/implementation-plan/page'))
+const ProjectCostEstimate = lazy(() => import('./dashboard/clarification-sessions/[sessionId]/cost-estimate/page'))
+const Settings = lazy(() => import('./dashboard/settings/page'))
+const SignInPage = lazy(() => import('./sign-in/page'))
+const SignUpPage = lazy(() => import('./sign-up/page'))
+const ForgotPasswordPage = lazy(() => import('./forgot-password/page'))
+const ResetPasswordPage = lazy(() => import('./reset-password/page'))
+
+const AccessDeniedPage = lazyPage(() => import('@/components/app/access-pages'), 'AccessDeniedPage')
+const ClientProjectsPage = lazyPage(() => import('@/components/app/access-pages'), 'ClientProjectsPage')
+const ProjectLookupPage = lazyPage(() => import('@/components/app/access-pages'), 'ProjectLookupPage')
+const WorkspaceOverview = lazyPage(() => import('@/components/app/access-pages'), 'WorkspaceOverview')
+const FreelancerDiscoveryPage = lazyPage(() => import('@/components/app/freelancer-discovery'), 'FreelancerDiscoveryPage')
+const FreelancerAssignmentPage = lazyPage(() => import('@/components/app/freelancer-assignment-page'), 'FreelancerAssignmentPage')
+const ClientProposalWorkspace = lazyPage(() => import('@/components/app/client-proposal-workspace'), 'ClientProposalWorkspace')
+const AgreementWorkspacePage = lazyPage(() => import('@/components/app/agreement-workspace'), 'AgreementWorkspacePage')
+const ProjectRequestsPage = lazyPage(() => import('@/components/app/project-requests-page'), 'ProjectRequestsPage')
+const ProjectRequestDetailPage = lazyPage(() => import('@/components/app/project-request-detail'), 'ProjectRequestDetailPage')
+const FreelancerAvailabilityPage = lazyPage(() => import('@/components/app/profile-pages'), 'FreelancerAvailabilityPage')
+const MyProfilePage = lazyPage(() => import('@/components/app/profile-pages'), 'MyProfilePage')
+const PublicProfileRoutePage = lazyPage(() => import('@/components/app/profile-pages'), 'PublicProfileRoutePage')
 
 function RoleGate({ allowed }: { allowed: AuthRole[] }) {
   const { status, user, error } = useAuth()
@@ -124,6 +132,7 @@ export default function AppRouter() {
     <>
       <RouteScrollManager />
       <AnimatePresence mode="wait" initial={false}>
+      <Suspense fallback={<main role="status" className="mx-auto max-w-6xl px-6 py-12 text-center text-slate-600">Loading page…</main>}>
       <Routes location={location} key={location.pathname.startsWith('/dashboard') ? '/dashboard' : location.pathname}>
         <Route
           path="/"
@@ -272,6 +281,7 @@ export default function AppRouter() {
           <Route path="*" element={<main className="mx-auto max-w-xl py-16 text-center"><h1 className="text-2xl font-bold">Page not found</h1><Link href="/dashboard" className="mt-4 inline-block text-primary underline">Return to dashboard</Link></main>} />
         </Route>
       </Routes>
+      </Suspense>
     </AnimatePresence>
     </>
   )

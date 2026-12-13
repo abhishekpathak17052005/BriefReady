@@ -87,6 +87,7 @@ def _build_groq_chain(schema):
 # Public API
 # ---------------------------------------------------------------------------
 
+@lru_cache(maxsize=64)
 def structured_model(schema):
     """Return a three-tier fallback chain for structured AI output.
 

@@ -25,6 +25,12 @@ Frontend production build environment (`frontend/.env.production` or CI build en
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | Explicit `https://` backend origin | Needed so browser requests send `Secure`, `HttpOnly` credentials over TLS. |
 
+## Frontend and API domains
+
+For a separately hosted frontend, set `CORS_ORIGINS` on the backend to the frontend's exact HTTPS origin, for example `https://app.example.com`. Do not add a trailing path, use `*`, or include preview domains used by untrusted users. The frontend build must set `VITE_API_BASE_URL` to the backend's HTTPS origin; Vite embeds this value in the static files at build time.
+
+The session cookie currently uses `SameSite=Lax`. The frontend and API can use different origins while remaining same-site when they are custom subdomains of the same registered domain (for example, `app.example.com` and `api.example.com`). Render's default `*.onrender.com` hostnames are cross-site because `onrender.com` is a public suffix, so a Lax session cookie will not accompany frontend `fetch` requests between those default hostnames. Use custom subdomains under a domain you control, or deploy both layers together with the repository's root `Dockerfile` so the browser and API share one origin. Keep the session cookie host-only; do not set `AUTH_COOKIE_DOMAIN=.onrender.com`.
+
 ## 2. Preflight Validation Before Deployment
 
 Run the sanitized preflight script from `backend/` (prints status flags and blockers, never secret values):
