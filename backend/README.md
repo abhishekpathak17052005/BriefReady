@@ -19,18 +19,17 @@ Swagger UI: `http://localhost:8000/docs`.
 
 ### Seed demo accounts (optional)
 
-Create demo login accounts for testing:
+Demo accounts are disabled by default and can only be seeded in development. Configure
+`APP_ENV=development`, `ENABLE_DEMO_ACCOUNTS=true`, `DEMO_CLIENT_PASSWORD`, and
+`DEMO_FREELANCER_PASSWORD` in your local development environment before running:
 
 ```powershell
 .venv\Scripts\Activate.ps1
 python scripts/seed_demo_accounts.py
 ```
 
-This creates two accounts:
-- **Client:** `client@demo.briefready.ai` / `demo1234`
-- **Freelancer:** `freelancer@demo.briefready.ai` / `demo1234`
-
-The frontend sign-in page includes quick demo login buttons.
+Existing accounts are left unchanged, including inactive accounts and their passwords.
+Demo credentials are not included in the frontend sign-in page.
 
 ## Environment
 

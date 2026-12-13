@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from copy import deepcopy
 import importlib
 import inspect
+import re
 from typing import Any
 
 from pydantic import ValidationError
@@ -11,6 +12,23 @@ from app.schemas.brief_schema import Requirement
 
 MIN_QUOTE_LENGTH = 5
 MIN_QUOTE_ALNUM_CHARS = 4
+_NEGATION_RE = re.compile(
+    r"\b(?:not|never|no|cannot|can't|couldn't|shouldn't|mustn't|wouldn't|won't|"
+    r"don't|doesn't|didn't|isn't|aren't|wasn't|weren't|hasn't|haven't|hadn't|"
+    r"without|disallow(?:s|ed|ing)?|prohibit(?:s|ed|ing)?|forbid(?:s|den|ding)?|"
+    r"prevent(?:s|ed|ing)?)\b",
+    re.IGNORECASE,
+)
+_SEMANTIC_TOKEN_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?", re.IGNORECASE)
+_SEMANTIC_STOPWORDS = {
+    "a", "an", "the", "i", "we", "you", "they", "he", "she", "it", "our", "their",
+    "my", "your", "to", "of", "for", "with", "from", "into", "on", "at", "by", "as",
+    "and", "or", "but", "be", "is", "are", "was", "were", "been", "being", "am",
+    "has", "have", "had", "do", "does", "did", "can", "could", "should", "would", "will",
+    "must", "may", "might", "shall", "ought", "able", "not", "never", "no", "without",
+    "can't", "couldn't", "shouldn't", "mustn't", "wouldn't", "won't", "don't", "doesn't",
+    "didn't", "isn't", "aren't", "wasn't", "weren't", "hasn't", "haven't", "hadn't",
+}
 
 
 @dataclass(frozen=True)
@@ -68,6 +86,52 @@ def _is_meaningful_quote(quote: str) -> bool:
     if len(collapsed) < MIN_QUOTE_LENGTH:
         return False
     return sum(1 for ch in collapsed if ch.isalnum()) >= MIN_QUOTE_ALNUM_CHARS
+
+
+def _semantic_terms(text: str) -> set[str]:
+    terms: set[str] = set()
+    for match in _SEMANTIC_TOKEN_RE.finditer(text.casefold()):
+        token = match.group(0)
+        if token in _SEMANTIC_STOPWORDS:
+            continue
+        if token.endswith("ies") and len(token) > 4:
+            token = token[:-3] + "y"
+        elif token.endswith("ing") and len(token) > 5:
+            token = token[:-3]
+            if len(token) > 3 and token[-1] == token[-2]:
+                token = token[:-1]
+        elif token.endswith("ed") and len(token) > 4:
+            token = token[:-2]
+            if len(token) > 3 and token[-1] == token[-2]:
+                token = token[:-1]
+        elif token.endswith("es") and len(token) > 4:
+            token = token[:-2]
+        elif token.endswith("s") and len(token) > 3:
+            token = token[:-1]
+        if token.endswith("e") and len(token) > 4:
+            token = token[:-1]
+        if token and token not in _SEMANTIC_STOPWORDS:
+            terms.add(token)
+    return terms
+
+
+def _has_negation_polarity_conflict(source_quote: str, requirement: str) -> bool:
+    """Catch clear positive/negative reversals despite an exact source quote."""
+    source_without_non_negation = re.sub(r"\bnot\s+only\b", "", source_quote, flags=re.IGNORECASE)
+    requirement_without_non_negation = re.sub(r"\bnot\s+only\b", "", requirement, flags=re.IGNORECASE)
+    source_is_negative = bool(_NEGATION_RE.search(source_without_non_negation))
+    requirement_is_negative = bool(_NEGATION_RE.search(requirement_without_non_negation))
+    if source_is_negative == requirement_is_negative:
+        return False
+
+    source_terms = _semantic_terms(source_quote)
+    requirement_terms = _semantic_terms(requirement)
+    if not source_terms or not requirement_terms:
+        return False
+
+    shared_terms = source_terms & requirement_terms
+    overlap = len(shared_terms) / max(len(source_terms), len(requirement_terms))
+    return overlap >= 0.75
 
 
 def _find_source_quote(
@@ -256,6 +320,13 @@ async def validate_requirements(project_description: str, requirements: list[dic
             used_spans,
         )
         valid = source_span is not None
+        polarity_conflict = bool(
+            valid
+            and _has_negation_polarity_conflict(
+                source_span,
+                str(item.get("requirement") or ""),
+            )
+        )
         item["source_quote"] = source_span
         matched_spans.append(source_offsets)
         if source_offsets is not None:
@@ -265,9 +336,15 @@ async def validate_requirements(project_description: str, requirements: list[dic
         evidence.update({"verified": valid, "method": method or "unverified"})
         item["evidence"] = evidence
         if item.get("status") == "confirmed" and (
-            not valid or item.get("evidence_support") != "supports_entire_requirement"
+            not valid
+            or item.get("evidence_support") != "supports_entire_requirement"
+            or polarity_conflict
         ):
             item["status"] = "unclear"
+        if polarity_conflict:
+            evidence["review_required"] = True
+            evidence["review_reason"] = "possible_negation_conflict"
+            item["evidence"] = evidence
         item.pop("evidence_support", None)
 
     span_counts: dict[tuple[int, int], int] = {}

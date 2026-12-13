@@ -1,10 +1,9 @@
-"""Security hardening regression tests for session cache eviction, CSRF, rate limits, headers, and error sanitization."""
+"""Security hardening regression tests for session revocation, CSRF, rate limits, headers, and error sanitization."""
 
-from datetime import datetime, timezone
 import os
 import sys
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi.testclient import TestClient
 
@@ -14,11 +13,6 @@ from app.api.dependencies import require_client_or_admin, require_csrf
 from app.integrations.ai_integration import IntegrationUnavailable
 from app.main import app
 from app.security import authentication
-from app.security.authentication import (
-    _session_cache,
-    invalidate_session_cache,
-    invalidate_user_session_cache,
-)
 from app.security.rate_limit import (
     enforce_ai_rate_limit,
     enforce_messaging_rate_limit,
@@ -27,18 +21,36 @@ from app.security.rate_limit import (
 from tests.auth_test_helpers import TEST_CLIENT
 
 
-def test_session_cache_invalidation_on_logout_and_suspension() -> None:
-    _session_cache.clear()
-    now_ts = datetime.now(timezone.utc).timestamp()
-    _session_cache["tok-1"] = (TEST_CLIENT, now_ts)
-    _session_cache["tok-2"] = (TEST_CLIENT, now_ts)
+def test_authentication_rechecks_active_user_for_each_request() -> None:
+    sessions = SimpleNamespace(
+        find_one=Mock(return_value={"user_id": TEST_CLIENT.id})
+    )
+    users = SimpleNamespace(
+        find_one=Mock(
+            side_effect=[
+                {
+                    "_id": TEST_CLIENT.id,
+                    "full_name": TEST_CLIENT.full_name,
+                    "email": TEST_CLIENT.email,
+                    "role": TEST_CLIENT.role,
+                    "status": "ACTIVE",
+                },
+                None,
+            ]
+        )
+    )
+    with patch("app.security.authentication.mongodb.auth_sessions_collection", return_value=sessions), patch(
+        "app.security.authentication.mongodb.users_collection", return_value=users
+    ):
+        assert authentication.current_user("tok-1").id == TEST_CLIENT.id
+        try:
+            authentication.current_user("tok-1")
+            raise AssertionError("Expected a deactivated account session to be rejected")
+        except Exception as exc:
+            assert getattr(exc, "status_code", None) == 401
 
-    invalidate_session_cache("tok-1")
-    assert "tok-1" not in _session_cache
-    assert "tok-2" in _session_cache
-
-    invalidate_user_session_cache(TEST_CLIENT.id)
-    assert "tok-2" not in _session_cache
+    assert sessions.find_one.call_count == 2
+    assert users.find_one.call_count == 2
 
 
 def test_freelancer_recommendations_requires_csrf() -> None:

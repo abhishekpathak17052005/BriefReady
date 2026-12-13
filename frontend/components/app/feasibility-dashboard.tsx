@@ -1088,7 +1088,7 @@ export function FeasibilityDashboard({
                       }`}
                     >
                       v{item.report_version}
-                      {item.is_approved ? ' · Approved' : ''}
+                      {item.is_approved ? ' · Mutually approved' : ''}
                     </button>
                   )
                 })}

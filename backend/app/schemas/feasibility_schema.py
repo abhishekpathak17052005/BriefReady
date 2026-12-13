@@ -439,3 +439,4 @@ class FeasibilityReportResponse(FeasibilityAssessment):
     plan_approval: PlanApprovalRecord = Field(default_factory=PlanApprovalRecord)
     revision_requests: list[FeasibilityRevisionRequestEntry] = Field(default_factory=list)
     is_approved: bool = False
+    concurrency_version: int = Field(default=0, ge=0)

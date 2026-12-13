@@ -141,7 +141,7 @@ export function AgreementWorkspacePage({
     if (!agreement || !declaredAccepted || signatureName.trim().length < 2) return
     await runAction(async () => {
       await initiateAgreementSigning(agreement.agreement_id, signatureName.trim())
-    }, 'Signature recorded and verified.')
+    }, 'Acceptance recorded for this agreement version.')
   }
 
   async function handleCreateAmendment(e: FormEvent) {
@@ -421,7 +421,7 @@ export function AgreementWorkspacePage({
             <p className="font-semibold text-muted-foreground">Recorded Signature Transactions</p>
             {signatures.map((sig) => (
               <div key={sig.signature_id} className="rounded-lg border bg-white/75 px-3 py-2 font-mono">
-                {sig.signer_role} ({sig.signer_name}) · {sig.provider_transaction_id} · {sig.verification_status}
+                {sig.signer_role} ({sig.signer_name}) · {sig.provider_transaction_id} · {sig.verification_status === 'authenticated_session_only' ? 'Authenticated session acceptance' : sig.verification_status === 'external_provider_unverified' ? 'Not externally verified' : sig.verification_status}
               </div>
             ))}
           </div>

@@ -36,12 +36,13 @@ def create_signing_request(
     now = datetime.now(timezone.utc)
     tx_seed = idempotency_key or f"{agreement_id}:{version}:{signer_id}:{uuid4()}"
     tx_id = f"SIG-{hashlib.sha256(tx_seed.encode('utf-8')).hexdigest()[:16].upper()}"
-    # Only external licensed providers claim CA eSign verification; local authenticated
-    # session signing records honest session-authenticated acceptance evidence.
+    # This adapter records authenticated acceptance locally; it does not call an
+    # external provider or verify a provider callback. Never claim external
+    # verification based only on the configured provider name.
     verification_status = (
-        "verified_external_provider"
-        if provider not in {"briefready_authenticated_session", "local"}
-        else "verified_authenticated_session"
+        "authenticated_session_only"
+        if provider in {"briefready_authenticated_session", "local"}
+        else "external_provider_unverified"
     )
     return SigningSessionResult(
         provider=provider,
