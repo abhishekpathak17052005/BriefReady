@@ -151,6 +151,73 @@ export interface BriefChangeEntry {
   changed_at: string
 }
 
+export interface WorkflowEvidenceReference {
+  requirement_id: string
+  information_source: 'original_request' | 'client_answer'
+  excerpt: string
+  question_id: string | null
+}
+
+export interface WorkflowStatement {
+  id: string
+  text: string
+  evidence: WorkflowEvidenceReference[]
+  support_status: 'supported' | 'suggested' | 'client_edited'
+  provenance: 'ai_generated' | 'client_edited'
+}
+
+export interface BriefWorkflowStep {
+  id: string
+  action: WorkflowStatement
+  system_response: WorkflowStatement | null
+}
+
+export interface BriefWorkflowAlternative {
+  id: string
+  label: string
+  condition: WorkflowStatement
+  steps: BriefWorkflowStep[]
+  expected_outcome: WorkflowStatement
+}
+
+export interface BriefWorkflowOpenQuestion {
+  id: string
+  decision: string
+  question: string
+  related_requirement_id: string | null
+  question_id: string | null
+  status: 'unresolved' | 'suggested'
+}
+
+export interface BriefUserWorkflow {
+  id: string
+  actor_role_id: string
+  title: string
+  goal: WorkflowStatement
+  trigger: WorkflowStatement | null
+  preconditions: WorkflowStatement[]
+  steps: BriefWorkflowStep[]
+  expected_outcome: WorkflowStatement
+  alternatives: BriefWorkflowAlternative[]
+  open_questions: BriefWorkflowOpenQuestion[]
+  grounding_status: 'supported' | 'partially_supported' | 'suggested'
+  provenance: 'ai_generated' | 'client_edited'
+}
+
+export interface BriefUserRole {
+  id: string
+  name: string
+  description: WorkflowStatement
+  responsibilities: WorkflowStatement[]
+  permissions: WorkflowStatement[]
+  actions: WorkflowStatement[]
+  relevant_features: WorkflowStatement[]
+  evidence: WorkflowEvidenceReference[]
+  source_status: 'confirmed' | 'suggested' | 'client_edited'
+  provenance: 'ai_generated' | 'client_edited'
+  workflows: BriefUserWorkflow[]
+}
+
 export interface ClarificationGeneratedBrief {
   brief_id: string
   brief_version: number
@@ -173,6 +240,7 @@ export interface ClarificationGeneratedBrief {
   objectives?: string[]
   target_users?: string[]
   user_roles_and_permissions?: string[]
+  user_roles?: BriefUserRole[]
   features_and_modules?: string[]
   non_functional_requirements?: string[]
   technical_requirements?: string[]
@@ -217,6 +285,7 @@ export type ClarificationBriefEdits = Pick<
   objectives?: string[]
   target_users?: string[]
   user_roles_and_permissions?: string[]
+  user_roles?: BriefUserRole[]
   features_and_modules?: string[]
   non_functional_requirements?: string[]
   technical_requirements?: string[]

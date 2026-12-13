@@ -6,7 +6,7 @@ import unittest
 from copy import deepcopy
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, call, patch
 from uuid import UUID
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27,7 +27,7 @@ from app.services.clarification_brief_service import (
 from app.services.clarification_session_service import submit_clarification_answer
 from app.utils.exceptions import AIProcessingError, InvalidInputError, NotFoundError
 from ai_engine.app.nodes.analysis import generate_clarification_project_plan
-from ai_engine.app.schemas import ClarificationProjectPlan
+from ai_engine.app.schemas import ClarificationProjectPlan, ClarificationUserRolesDraft
 
 
 SESSION_ID = "b3152411-686f-4b11-a5a8-9b924f55ab7e"
@@ -204,6 +204,91 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.requirements[1].client_answer, "Patients can request appointments online.")
         self.assertIsNone(result.requirements[1].source_quote)
 
+    async def test_structured_roles_are_generated_from_confirmed_answers_and_saved_as_client_editable(self):
+        answer_excerpt = "Patients can request appointments online."
+        with patch(
+            "app.services.clarification_brief_service.generate_clarification_project_brief",
+            new=AsyncMock(return_value=plan(user_roles=[
+                {
+                    "name": "Patient",
+                    "description": {"text": "A patient requests an appointment online.", "evidence": [
+                        {"requirement_id": "DEC-001", "excerpt": answer_excerpt}
+                    ]},
+                    "evidence": [{"requirement_id": "DEC-001", "excerpt": answer_excerpt}],
+                    "workflows": [{
+                        "title": "Request an appointment",
+                        "goal": {"text": "Request an appointment online.", "evidence": [
+                            {"requirement_id": "DEC-001", "excerpt": answer_excerpt}
+                        ]},
+                        "steps": [{"action": {"text": "The patient requests an appointment online.", "evidence": [
+                            {"requirement_id": "DEC-001", "excerpt": answer_excerpt}
+                        ]}}],
+                        "expected_outcome": {"text": "An appointment request is submitted.", "evidence": [
+                            {"requirement_id": "DEC-001", "excerpt": answer_excerpt}
+                        ]},
+                        "open_questions": [{
+                            "decision": "Online payment",
+                            "question": "Should patients pay when submitting a request?",
+                            "related_requirement_id": "DEC-002",
+                        }],
+                    }],
+                }
+            ])),
+        ):
+            generated = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
+
+        patient = generated.user_roles[0]
+        workflow = patient.workflows[0]
+        self.assertEqual(patient.source_status, "confirmed")
+        self.assertEqual(patient.evidence[0].requirement_id, "DEC-001")
+        self.assertEqual(workflow.grounding_status, "partially_supported")
+        self.assertEqual(workflow.expected_outcome.support_status, "suggested")
+        self.assertEqual(workflow.open_questions[0].status, "unresolved")
+        self.assertEqual(workflow.open_questions[0].question_id, "Q-002")
+
+        edited_step = workflow.steps[0].model_copy(update={
+            "action": workflow.steps[0].action.model_copy(update={
+                "text": "Submit the appointment request online."
+            })
+        })
+        edited_role = patient.model_copy(update={
+            "workflows": [workflow.model_copy(update={"steps": [edited_step]})]
+        })
+        saved = await update_generated_clarification_brief(
+            UUID(SESSION_ID),
+            UpdateClarificationBriefRequest(
+                title=generated.brief.title,
+                overview=generated.brief.overview,
+                scope=generated.brief.scope,
+                deliverables=generated.deliverables,
+                acceptance_criteria=generated.brief.acceptance_criteria,
+                out_of_scope=generated.out_of_scope,
+                user_roles=[edited_role],
+            ),
+            TEST_CLIENT,
+        )
+        saved_action = saved.user_roles[0].workflows[0].steps[0].action
+        self.assertEqual(saved_action.text, "Submit the appointment request online.")
+        self.assertEqual(saved_action.support_status, "client_edited")
+        self.assertEqual(saved_action.evidence, [])
+        self.assertEqual(saved.user_roles[0].provenance, "client_edited")
+
+        persisted_session = self.session_collection.find_one({"_id": SESSION_ID})
+        persisted_session.pop("generated_brief_id", None)
+        persisted_session["generated_brief_history"] = [generated.brief_id]
+        self.session_collection.documents[SESSION_ID] = persisted_session
+        with patch(
+            "app.services.clarification_brief_service.generate_clarification_project_brief",
+            new=AsyncMock(return_value=plan()),
+        ):
+            regenerated = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
+        self.assertEqual(regenerated.brief_version, 2)
+        self.assertEqual(regenerated.user_roles[0].name, "Patient")
+        self.assertEqual(
+            regenerated.user_roles[0].workflows[0].steps[0].action.text,
+            "Submit the appointment request online.",
+        )
+
     async def test_skipped_decision_stays_missing_and_is_reported_unresolved(self):
         result = await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
         skipped = next(item for item in result.requirements if item.id == "DEC-002")
@@ -260,6 +345,16 @@ class TestClarificationBriefGeneration(unittest.IsolatedAsyncioTestCase):
         with patch(
             "app.services.clarification_brief_service.generate_clarification_project_brief",
             new=AsyncMock(return_value={"title": "Missing fields"}),
+        ):
+            with self.assertRaises(AIProcessingError):
+                await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
+        self.assertEqual(self.brief_collection.documents, {})
+        self.assertIsNone(self.session_collection.find_one({"_id": SESSION_ID}).get("generated_brief_id"))
+
+    async def test_gemini_generation_failure_is_reported_without_saving_partial_workflow_data(self):
+        with patch(
+            "app.services.clarification_brief_service.generate_clarification_project_brief",
+            new=AsyncMock(side_effect=RuntimeError("provider unavailable")),
         ):
             with self.assertRaises(AIProcessingError):
                 await generate_brief_from_clarification_session(UUID(SESSION_ID), TEST_CLIENT)
@@ -411,6 +506,9 @@ class TestClarificationBriefPrompt(unittest.IsolatedAsyncioTestCase):
             )
         )
         model = SimpleNamespace(ainvoke=AsyncMock(return_value=model_result))
+        roles_model = SimpleNamespace(
+            ainvoke=AsyncMock(return_value=ClarificationUserRolesDraft(user_roles=[]))
+        )
         context = {
             "original_request": REQUEST,
             "requirements": [
@@ -431,11 +529,18 @@ class TestClarificationBriefPrompt(unittest.IsolatedAsyncioTestCase):
                 }
             ],
         }
-        with patch("ai_engine.app.nodes.analysis.structured_model", return_value=model) as factory:
+        with patch(
+            "ai_engine.app.nodes.analysis.structured_model",
+            side_effect=[model, roles_model],
+        ) as factory:
             result = await generate_clarification_project_plan(context)
 
-        factory.assert_called_once_with(ClarificationProjectPlan)
+        self.assertEqual(
+            factory.call_args_list,
+            [call(ClarificationProjectPlan), call(ClarificationUserRolesDraft)],
+        )
         model.ainvoke.assert_awaited_once()
+        roles_model.ainvoke.assert_awaited_once()
         prompt = model.ainvoke.await_args.args[0]
         self.assertIn("Only requirements already marked confirmed", prompt)
         self.assertIn("skipped questions", prompt)
@@ -443,6 +548,10 @@ class TestClarificationBriefPrompt(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Avoid repeating the original request across multiple sections", prompt)
         self.assertIn("draft awaiting client review", prompt)
         self.assertIn("Patients can request appointments online.", prompt)
+        roles_prompt = roles_model.ainvoke.await_args.args[0]
+        self.assertIn("Do not invent roles", roles_prompt)
+        self.assertIn("exact evidence excerpt", roles_prompt)
+        self.assertIn("Patients can request appointments online.", roles_prompt)
         self.assertEqual(result["title"], "Clinic Website")
         self.assertEqual(result["deliverables"], ["Clinic website", "Appointment request form"])
         self.assertEqual(

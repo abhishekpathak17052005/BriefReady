@@ -1,7 +1,10 @@
 from datetime import datetime, timedelta, timezone
+import secrets
 from uuid import uuid4
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.api.dependencies import require_csrf
@@ -14,18 +17,26 @@ from app.core.security import (
     verify_password,
 )
 from app.database import mongodb
+from app.integrations.email_integration import email_delivery_configured, queue_transactional_email
 from app.schemas.auth_schema import (
     AuthUser,
     AuthUserResponse,
     CsrfResponse,
     LoginRequest,
     MessageResponse,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
     RegisterRequest,
 )
-from app.security.authentication import current_user, invalidate_session_cache
+from app.security.authentication import (
+    current_user,
+    invalidate_session_cache,
+    invalidate_user_session_cache,
+)
 from app.security.rate_limit import (
     clear_failed_login,
     enforce_login_rate_limit,
+    enforce_password_reset_rate_limit,
     enforce_register_rate_limit,
     record_failed_login,
 )
@@ -162,6 +173,107 @@ def login(payload: LoginRequest, request: Request, response: Response) -> AuthUs
     session_token = _new_session(user, response)
     _issue_csrf_cookie(response, session_token=session_token)
     return AuthUserResponse(user=_public_user(user))
+
+
+@router.post("/password-reset/request", response_model=MessageResponse)
+def request_password_reset(payload: PasswordResetRequest, request: Request) -> MessageResponse:
+    require_csrf(request)
+    normalized_email = str(payload.email).strip().lower()
+    enforce_password_reset_rate_limit(request, normalized_email)
+    if not email_delivery_configured():
+        raise HTTPException(status_code=503, detail="Password reset email is not configured")
+
+    users, _ = _collections()
+    reset_tokens = mongodb.password_reset_tokens_collection()
+    if reset_tokens is None:
+        raise HTTPException(status_code=503, detail="Password reset storage is unavailable")
+
+    user = users.find_one(
+        {"email": normalized_email, "status": "ACTIVE"},
+        projection={"_id": 1},
+    )
+    if user:
+        now = datetime.now(timezone.utc)
+        reset_tokens.delete_many({"user_id": user["_id"]})
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hash_session_token(raw_token)
+        reset_tokens.insert_one({
+            "_id": token_hash,
+            "user_id": user["_id"],
+            "created_at": now,
+            "expires_at": now + timedelta(minutes=30),
+            "used_at": None,
+        })
+
+        settings = get_settings()
+        frontend_url = settings.frontend_url
+        if (
+            settings.app_url
+            and settings.app_env == "production"
+            and frontend_url.startswith(("http://localhost", "http://127.0.0.1"))
+        ):
+            frontend_url = settings.app_url
+        reset_url = f"{frontend_url.rstrip('/')}/reset-password?token={quote(raw_token, safe='')}"
+        queue_transactional_email(
+            recipient=normalized_email,
+            subject="Reset your BriefReady password",
+            text=(
+                "We received a request to reset your BriefReady password. "
+                f"Use this one-time link within 30 minutes: {reset_url}\n\n"
+                "If you did not request this, you can ignore this email."
+            ),
+            html=(
+                '<p>We received a request to reset your BriefReady password.</p>'
+                f'<p><a href="{reset_url}">Choose a new password</a></p>'
+                '<p>This one-time link expires in 30 minutes. If you did not request this, '
+                'you can ignore this email.</p>'
+            ),
+            idempotency_key=f"password-reset-{token_hash}",
+        )
+
+    return MessageResponse(
+        message="If an active account exists for that email, a password reset link will be sent."
+    )
+
+
+@router.post("/password-reset/confirm", response_model=MessageResponse)
+def confirm_password_reset(
+    payload: PasswordResetConfirmRequest,
+    request: Request,
+) -> MessageResponse:
+    require_csrf(request)
+    users, sessions = _collections()
+    reset_tokens = mongodb.password_reset_tokens_collection()
+    if reset_tokens is None:
+        raise HTTPException(status_code=503, detail="Password reset storage is unavailable")
+
+    now = datetime.now(timezone.utc)
+    token = reset_tokens.find_one_and_update(
+        {
+            "_id": hash_session_token(payload.token),
+            "expires_at": {"$gt": now},
+            "used_at": None,
+        },
+        {"$set": {"used_at": now}},
+        return_document=ReturnDocument.BEFORE,
+    )
+    if token is None:
+        raise HTTPException(status_code=400, detail="This password reset link is invalid or expired")
+
+    user_id = str(token["user_id"])
+    updated = users.update_one(
+        {"_id": user_id, "status": "ACTIVE"},
+        {"$set": {"password_hash": hash_password(payload.new_password), "updated_at": now}},
+    )
+    if updated.matched_count != 1:
+        raise HTTPException(status_code=400, detail="This password reset link is invalid or expired")
+
+    sessions.update_many(
+        {"user_id": user_id, "revoked_at": None},
+        {"$set": {"revoked_at": now}},
+    )
+    invalidate_user_session_cache(user_id)
+    return MessageResponse(message="Your password has been updated. You can now sign in.")
 
 
 @router.post("/logout", response_model=MessageResponse)

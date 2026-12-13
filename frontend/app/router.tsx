@@ -17,6 +17,8 @@ import ProjectCostEstimate from './dashboard/clarification-sessions/[sessionId]/
 import Settings from './dashboard/settings/page'
 import SignInPage from './sign-in/page'
 import SignUpPage from './sign-up/page'
+import ForgotPasswordPage from './forgot-password/page'
+import ResetPasswordPage from './reset-password/page'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { useAuth } from '@/components/auth/auth-provider'
 import type { AuthRole } from '@/lib/auth-api'
@@ -214,6 +216,8 @@ export default function AppRouter() {
             </motion.div>
           }
         />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/dashboard" element={<DashboardLayout />}>
           <Route index element={<DashboardHome />} />
           <Route element={<RoleGate allowed={['CLIENT']} />}>
