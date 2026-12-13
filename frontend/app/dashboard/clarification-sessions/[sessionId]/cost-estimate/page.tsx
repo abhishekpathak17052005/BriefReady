@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, CircleDollarSign, Loader2, RefreshCw } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, CircleDollarSign, Loader2 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { useAuth } from '@/components/auth/auth-provider'
 import { FreelancerCostEstimate } from '@/components/app/freelancer-cost-estimate'
@@ -35,16 +35,14 @@ export default function ProjectCostEstimatePage() {
   const [clientProposals, setClientProposals] = useState<ClientProposalSummaryItem[]>([])
   const [note, setNote] = useState('')
   const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
   const [savingDecision, setSavingDecision] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  const load = useCallback(async (quiet = false) => {
+  const load = useCallback(async () => {
     if (!sessionId) return
-    if (quiet) setRefreshing(true)
-    else setLoading(true)
+    setLoading(true)
     setError('')
     try {
       const loadedSession = await getClarificationSession(sessionId)
@@ -67,10 +65,9 @@ export default function ProjectCostEstimatePage() {
         setClientProposals(proposalsRes.items)
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The cost estimate could not be loaded. Try again.')
+      setError(cause instanceof Error ? cause.message : 'The cost estimate could not be loaded.')
     } finally {
       setLoading(false)
-      setRefreshing(false)
     }
   }, [sessionId, user?.role])
 
@@ -150,11 +147,6 @@ export default function ProjectCostEstimatePage() {
             </p>
           </div>
         </div>
-        {user?.role !== 'FREELANCER' && (
-          <button type="button" onClick={() => void load(true)} disabled={refreshing} className="inline-flex h-10 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60">
-            <RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> Refresh estimate
-          </button>
-        )}
       </header>
 
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
@@ -168,12 +160,6 @@ export default function ProjectCostEstimatePage() {
           setReport(latest)
           return latest
         }} />
-      ) : error ? (
-        <section className="glass-panel flex flex-col items-center rounded-2xl border p-10 text-center">
-          <h2 className="text-lg font-semibold">The estimate could not be loaded</h2>
-          <p className="mt-1 max-w-xl text-sm text-muted-foreground">Refresh to check the project cost proposal again.</p>
-          <button type="button" disabled={refreshing} onClick={() => void load(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> Try again</button>
-        </section>
       ) : proposal ? (
         <section className="glass-panel rounded-2xl border border-emerald-200 p-5 md:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/60 pb-4">
@@ -228,9 +214,6 @@ export default function ProjectCostEstimatePage() {
                 A detailed workstream cost estimate appears after a freelancer is assigned. Meanwhile, manage your active proposal, negotiation, or agreement below.
               </p>
             </div>
-            <button type="button" disabled={refreshing} onClick={() => void load(true)} className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60">
-              <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> Check estimate again
-            </button>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {clientProposals.map((item) => {
@@ -259,12 +242,11 @@ export default function ProjectCostEstimatePage() {
         <section className="glass-panel flex flex-col items-center rounded-2xl border p-10 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><CircleDollarSign className="size-6" aria-hidden="true" /></span>
           <h2 className="mt-3 text-lg font-semibold">No estimate was submitted for this project</h2>
-          <p className="mt-1 max-w-xl text-sm text-muted-foreground">Select a freelancer and send a work proposal to begin commercial negotiation, or check again once the assigned freelancer submits a workstream cost estimate.</p>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">Select a freelancer and send a work proposal to begin commercial negotiation. An assigned freelancer can submit a workstream cost estimate later.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`} className="inline-flex items-center gap-2 rounded-lg bg-[#075B46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#094e3a]">
               Find Freelancer &amp; Send Proposal →
             </Link>
-            <button type="button" disabled={refreshing} onClick={() => void load(true)} className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> Check again</button>
           </div>
         </section>
       )}
