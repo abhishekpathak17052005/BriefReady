@@ -41,6 +41,11 @@ from app.schemas.project_agreement_schema import (
     ProjectAgreementScheduleC,
     ProjectAgreementUpdateRequest,
 )
+from app.integrations.email_integration import build_safe_action_url
+from app.integrations.email_templates import (
+    render_approval_or_revision_email,
+    render_project_assignment_email,
+)
 from app.services.clarification_session_service import _commit_session_assignment_change
 from app.services.notification_service import create_notification
 from app.services.project_agreement_service import (
@@ -281,15 +286,32 @@ def generate_agreement_from_request(request_id: str, actor: AuthUser) -> Project
         metadata={"request_id": request_id, "agreed_offer_id": str(agreed_offer_id)},
     )
 
+    agreement_link = f"/dashboard/agreements/{agreement_id}"
+    agreement_title = str(req.get("project_title") or "BriefReady project")
     for recipient in (str(req["client_id"]), str(req["freelancer_id"])):
         if recipient != actor.id:
             create_notification(
                 recipient_id=recipient,
                 notification_type="AGREEMENT_DRAFT_CREATED",
                 title="Project Agreement draft generated",
-                message=f"{actor.full_name} generated the Project Services Agreement draft for \"{req.get('project_title')}\".",
+                message=f"{actor.full_name} generated the Project Services Agreement draft for \"{agreement_title}\".",
                 related_session_id=session_id,
-                link=f"/dashboard/agreements/{agreement_id}",
+                link=agreement_link,
+                session_document=session_doc,
+                allowed_recipient_id=recipient,
+                rendered_email=render_approval_or_revision_email(
+                    subject=f"Project agreement draft ready: {agreement_title}",
+                    heading="Project Services Agreement draft ready for review",
+                    summary=f"{actor.full_name} generated the agreement draft (v1). Sign in to review commercial terms and accept.",
+                    project_title=agreement_title,
+                    who_needs_to_act="Client and freelancer",
+                    approval_state="Draft v1 — awaiting signatures",
+                    version_label="v1",
+                    action_url=build_safe_action_url(agreement_link),
+                    cta_label="Review agreement draft",
+                ),
+                email_idempotency_key=f"agreement-draft:{agreement_id}:{recipient}:v1",
+                email_event_type="agreement_draft_created",
             )
     return _to_response(doc, session_doc)
 
@@ -728,15 +750,32 @@ def activate_project_from_agreement(agreement_id: str, actor: AuthUser) -> Execu
         metadata={"freelancer_id": freelancer_id, "session_id": session_id},
     )
 
-    for uid in {str(doc.get("client_id") or session_doc.get("owner_id") or ""), freelancer_id}:
+    workspace_link = f"/dashboard/clarification-sessions/{session_id}"
+    workspace_url = build_safe_action_url(workspace_link)
+    client_uid = str(doc.get("client_id") or session_doc.get("owner_id") or "")
+    updated_session_doc = {**session_doc, "assigned_freelancer_ids": [freelancer_id]}
+    activated_title = str((doc.get("schedule_a") or {}).get("project_title") or session_doc.get("original_request") or "BriefReady project")[:120]
+    agreement_ver = int(doc.get("version") or 1)
+    for uid in {client_uid, freelancer_id}:
         if uid:
+            is_freelancer = uid == freelancer_id
             create_notification(
                 recipient_id=uid,
                 notification_type="PROJECT_ACTIVATED",
                 title="Project Agreement Executed — Workspace Active",
                 message="Both parties signed the agreement. The project is now locked and active for delivery.",
                 related_session_id=session_id,
-                link=f"/dashboard/clarification-sessions/{session_id}",
+                link=workspace_link,
+                session_document=updated_session_doc,
+                rendered_email=render_project_assignment_email(
+                    project_title=activated_title,
+                    recipient_role="FREELANCER" if is_freelancer else "CLIENT",
+                    counterpart_name=None,
+                    workspace_url=workspace_url,
+                    activated_by_agreement=True,
+                ),
+                email_idempotency_key=f"project-activated:{session_id}:{uid}:v{agreement_ver}",
+                email_event_type="project_activated",
             )
 
     return ExecutionStatusResponse(

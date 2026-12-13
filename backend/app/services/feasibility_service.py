@@ -56,6 +56,11 @@ from app.services.project_intelligence_service import (
     resolve_estimation_rates,
     suppress_unverified_legacy_prices,
 )
+from app.integrations.email_integration import build_safe_action_url
+from app.integrations.email_templates import (
+    render_approval_or_revision_email,
+    render_feasibility_report_email,
+)
 from app.services.notification_service import notify_project_participants
 from app.utils.exceptions import AIProcessingError, DatabaseError, InvalidInputError, NotFoundError
 
@@ -594,6 +599,12 @@ async def assess_clarification_session_feasibility(
     except Exception as exc:
         raise DatabaseError("Feasibility report could not be saved") from exc
 
+    feas_link = f"/dashboard/clarification-sessions/{session.session_id}/feasibility"
+    feas_url = build_safe_action_url(feas_link)
+    feas_project_title = str(
+        (linked_brief or {}).get("title") or session.original_request[:100] or "BriefReady project"
+    )
+    verdict_label = str(report.overall_verdict).replace("_", " ").capitalize()
     notify_project_participants(
         session_document,
         actor_id=actor.id,
@@ -601,7 +612,16 @@ async def assess_clarification_session_feasibility(
         title="Feasibility report is ready",
         message=f"A new feasibility report is available for {report.report_id}.",
         related_session_id=session.session_id,
-        link=f"/dashboard/clarification-sessions/{session.session_id}/feasibility",
+        link=feas_link,
+        email_renderer=lambda _rid: render_feasibility_report_email(
+            project_title=feas_project_title,
+            report_version=report.report_version,
+            status_label=verdict_label,
+            action_url=feas_url,
+            revised=report.report_version > 1,
+        ),
+        email_idempotency_prefix=f"feasibility-ready:{session.session_id}:v{report.report_version}",
+        email_event_type="feasibility_report",
     )
 
     return report
@@ -874,6 +894,21 @@ async def update_clarification_session_feasibility_approvals(
     )
     if saved.matched_count == 1 and approval_changed:
         approval_status = plan_approval.status.replace("_", " ")
+        feas_link = f"/dashboard/clarification-sessions/{session.session_id}/feasibility"
+        feas_url = build_safe_action_url(feas_link)
+        proj_title = str(raw_session.get("original_request") or "BriefReady project")[:100]
+        if plan_approval.status == "mutually_approved":
+            accurate_state = "Mutually approved by client and freelancer"
+            who_acts = "No pending sign-off"
+        elif plan_approval.client_approved and not plan_approval.freelancer_approved:
+            accurate_state = "Client approved — pending freelancer approval"
+            who_acts = "Assigned freelancer"
+        elif plan_approval.freelancer_approved and not plan_approval.client_approved:
+            accurate_state = "Freelancer approved — pending client approval"
+            who_acts = "Project owner (client)"
+        else:
+            accurate_state = "Pending client and freelancer approval"
+            who_acts = "Project owner and assigned freelancer"
         notify_project_participants(
             raw_session,
             actor_id=actor.id,
@@ -881,7 +916,23 @@ async def update_clarification_session_feasibility_approvals(
             title="Feasibility plan approval updated",
             message=f"The feasibility plan for report {validated_response.report_id} is now {approval_status}.",
             related_session_id=session.session_id,
-            link=f"/dashboard/clarification-sessions/{session.session_id}/feasibility",
+            link=feas_link,
+            email_renderer=lambda _rid: render_approval_or_revision_email(
+                subject=f"Feasibility approval update (v{validated_response.report_version}): {proj_title}",
+                heading="Feasibility plan approval status updated",
+                summary=f"{actor.full_name} updated feasibility plan approval for report v{validated_response.report_version}.",
+                project_title=proj_title,
+                who_needs_to_act=who_acts,
+                approval_state=accurate_state,
+                version_label=f"v{validated_response.report_version}",
+                action_url=feas_url,
+                cta_label="Review feasibility approval",
+            ),
+            email_idempotency_prefix=(
+                f"feasibility-approval:{session.session_id}:v{validated_response.report_version}:"
+                f"c{int(plan_approval.client_approved)}f{int(plan_approval.freelancer_approved)}"
+            ),
+            email_event_type="feasibility_approval_updated",
         )
 
     return validated_response
@@ -958,6 +1009,10 @@ async def request_feasibility_revision(
     )
     if saved.matched_count == 1:
         area_label = request.target_area.replace("_", " ")
+        feas_link = f"/dashboard/clarification-sessions/{session.session_id}/feasibility"
+        feas_url = build_safe_action_url(feas_link)
+        proj_title = str(raw_session.get("original_request") or "BriefReady project")[:100]
+        report_ver = int(target_doc.get("report_version") or 1)
         notify_project_participants(
             raw_session,
             actor_id=actor.id,
@@ -965,7 +1020,20 @@ async def request_feasibility_revision(
             title="Feasibility revision requested",
             message=f"{actor.full_name} requested a feasibility revision ({revision_id}) on {area_label}.",
             related_session_id=session.session_id,
-            link=f"/dashboard/clarification-sessions/{session.session_id}/feasibility",
+            link=feas_link,
+            email_renderer=lambda _rid: render_approval_or_revision_email(
+                subject=f"Feasibility revision requested (v{report_ver}): {proj_title}",
+                heading="A feasibility revision was requested",
+                summary=f"{actor.full_name} requested a revision ({revision_id}) for the {area_label} section.",
+                project_title=proj_title,
+                who_needs_to_act="Project owner (client)",
+                approval_state="Revision requested",
+                version_label=f"v{report_ver}",
+                action_url=feas_url,
+                cta_label="Review revision request",
+            ),
+            email_idempotency_prefix=f"feasibility-revision-open:{session.session_id}:{revision_id}",
+            email_event_type="feasibility_revision_requested",
         )
     return validated_response
 
@@ -1030,6 +1098,10 @@ async def resolve_feasibility_revision(
         error_message="Feasibility revision update could not be saved",
     )
     if saved.matched_count == 1:
+        feas_link = f"/dashboard/clarification-sessions/{session.session_id}/feasibility"
+        feas_url = build_safe_action_url(feas_link)
+        proj_title = str(raw_session.get("original_request") or "BriefReady project")[:100]
+        report_ver = int(target_doc.get("report_version") or 1)
         notify_project_participants(
             raw_session,
             actor_id=actor.id,
@@ -1037,6 +1109,19 @@ async def resolve_feasibility_revision(
             title="Feasibility revision updated",
             message=f"{actor.full_name} marked feasibility revision {revision_id} as {request.status}.",
             related_session_id=session.session_id,
-            link=f"/dashboard/clarification-sessions/{session.session_id}/feasibility",
+            link=feas_link,
+            email_renderer=lambda _rid: render_approval_or_revision_email(
+                subject=f"Feasibility revision {request.status} (v{report_ver}): {proj_title}",
+                heading=f"Feasibility revision {revision_id} {request.status}",
+                summary=f"{actor.full_name} updated revision request {revision_id} to {request.status}.",
+                project_title=proj_title,
+                who_needs_to_act="Assigned collaborators",
+                approval_state=f"Revision {request.status}",
+                version_label=f"v{report_ver}",
+                action_url=feas_url,
+                cta_label="View updated status",
+            ),
+            email_idempotency_prefix=f"feasibility-revision-{request.status}:{session.session_id}:{revision_id}",
+            email_event_type="feasibility_revision_resolved",
         )
     return validated_response

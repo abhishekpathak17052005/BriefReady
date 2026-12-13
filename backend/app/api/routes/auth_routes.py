@@ -21,7 +21,12 @@ from app.core.security import (
     verify_password,
 )
 from app.database import mongodb
-from app.integrations.email_integration import email_delivery_configured, queue_transactional_email
+from app.integrations.email_integration import (
+    email_delivery_configured,
+    public_app_url,
+    queue_transactional_email,
+)
+from app.integrations.email_templates import render_password_reset_email
 from app.schemas.auth_schema import (
     AuthLoginResponse,
     AuthSessionItem,
@@ -717,28 +722,17 @@ def demo_login(
         raise HTTPException(status_code=404, detail="Not found")
 
     client_host = request.client.host.lower() if request.client and request.client.host else ""
-    if client_host not in {"127.0.0.1", "::1", "localhost", "testclient"}:
+    local_hosts = {"127.0.0.1", "::1", "localhost"}
+    is_test_client = client_host == "testclient" and request.url.hostname == "testserver"
+    if not is_test_client and (client_host not in local_hosts or request.url.hostname not in local_hosts):
         raise HTTPException(status_code=404, detail="Not found")
 
     require_csrf(request)
-    demo_email, demo_password, expected_role = (
-        (
-            "client@demo.briefready.ai",
-            settings.demo_client_password,
-            "CLIENT",
-        )
+    demo_email, expected_role = (
+        ("client@demo.briefready.ai", "CLIENT")
         if demo_role == "client"
-        else (
-            "freelancer@demo.briefready.ai",
-            settings.demo_freelancer_password,
-            "FREELANCER",
-        )
+        else ("freelancer@demo.briefready.ai", "FREELANCER")
     )
-    if demo_password is None or not demo_password.get_secret_value().strip():
-        raise HTTPException(
-            status_code=503,
-            detail="Demo sign-in is not configured for this development server",
-        )
 
     enforce_login_rate_limit(request, demo_email)
     users, _ = _collections()
@@ -747,8 +741,10 @@ def demo_login(
         record_failed_login(request, demo_email)
         raise HTTPException(
             status_code=503,
-            detail="The development demo account is unavailable; restart the backend after configuring it",
+            detail="This demo account is unavailable. Check that it is active or seed the demo accounts.",
         )
+    if user.get("mfa_enabled"):
+        raise HTTPException(status_code=403, detail="This demo account requires two-factor verification. Sign in with its email and password.")
 
     clear_failed_login(request, demo_email)
     session_token = _new_session(user, response, request)
@@ -786,30 +782,16 @@ def request_password_reset(payload: PasswordResetRequest, request: Request) -> M
             "used_at": None,
         })
 
-        settings = get_settings()
-        frontend_url = settings.frontend_url
-        if (
-            settings.app_url
-            and settings.app_env == "production"
-            and frontend_url.startswith(("http://localhost", "http://127.0.0.1"))
-        ):
-            frontend_url = settings.app_url
-        reset_url = f"{frontend_url.rstrip('/')}/reset-password?token={quote(raw_token, safe='')}"
+        base_url = public_app_url(get_settings())
+        reset_url = f"{base_url}/reset-password?token={quote(raw_token, safe='')}"
+        rendered_reset = render_password_reset_email(reset_url=reset_url, expires_minutes=30)
         queue_transactional_email(
             recipient=normalized_email,
-            subject="Reset your BriefReady password",
-            text=(
-                "We received a request to reset your BriefReady password. "
-                f"Use this one-time link within 30 minutes: {reset_url}\n\n"
-                "If you did not request this, you can ignore this email."
-            ),
-            html=(
-                '<p>We received a request to reset your BriefReady password.</p>'
-                f'<p><a href="{reset_url}">Choose a new password</a></p>'
-                '<p>This one-time link expires in 30 minutes. If you did not request this, '
-                'you can ignore this email.</p>'
-            ),
-            idempotency_key=f"password-reset-{token_hash}",
+            subject=rendered_reset.subject,
+            text=rendered_reset.text,
+            html=rendered_reset.html,
+            idempotency_key=f"password-reset:{token_hash}",
+            event_type="password_reset",
         )
 
     return MessageResponse(

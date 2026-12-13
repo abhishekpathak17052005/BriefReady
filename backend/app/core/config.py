@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     resend_api_key: SecretStr | None = None
     resend_from_email: str | None = None
+    resend_from_name: str = "BriefReady"
+    support_email: str | None = None
     enable_demo_accounts: bool = False
     demo_client_password: SecretStr | None = None
     demo_freelancer_password: SecretStr | None = None

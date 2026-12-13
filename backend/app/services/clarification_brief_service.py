@@ -15,6 +15,11 @@ from app.integrations.ai_integration import (
     generate_clarification_project_brief,
     generate_clarification_technology_suggestions,
 )
+from app.integrations.email_integration import build_safe_action_url
+from app.integrations.email_templates import (
+    render_approval_or_revision_email,
+    render_requirements_or_prd_ready_email,
+)
 from app.integrations.evidence_integration import validate_requirements
 from app.schemas.brief_schema import GeneratedBrief, Requirement
 from app.schemas.auth_schema import AuthUser
@@ -481,6 +486,8 @@ async def generate_brief_from_clarification_session(
         except Exception:
             pass
         raise SessionConflictError("Clarification session changed while its brief was being generated")
+    brief_link = f"/dashboard/clarification-sessions/{session.session_id}"
+    brief_url = build_safe_action_url(brief_link)
     notify_project_participants(
         raw_session,
         actor_id=actor.id,
@@ -488,7 +495,15 @@ async def generate_brief_from_clarification_session(
         title="Project brief is ready for review",
         message=f"A new brief draft for \"{result.brief.title}\" is ready for review.",
         related_session_id=session.session_id,
-        link=f"/dashboard/clarification-sessions/{session.session_id}",
+        link=brief_link,
+        email_renderer=lambda _rid: render_requirements_or_prd_ready_email(
+            kind="prd",
+            project_title=result.brief.title,
+            version=result.brief_version,
+            action_url=brief_url,
+        ),
+        email_idempotency_prefix=f"brief-ready:{session.session_id}:v{result.brief_version}",
+        email_event_type="prd_ready",
     )
     return result
 
@@ -760,6 +775,7 @@ async def update_generated_clarification_brief(
                 message=f"The brief for \"{str((updated.get('brief') or {}).get('title') or 'your project')}\" was updated and may need review.",
                 related_session_id=str(session_id),
                 link=f"/dashboard/clarification-sessions/{session_id}",
+                send_email=False,
             )
         return result
     except (NotFoundError, DatabaseError):
@@ -848,6 +864,8 @@ async def update_clarification_brief_approvals(
         raise DatabaseError("Generated brief approvals could not be saved")
     if all_approved and not was_approved:
         project_title = str((updated.get("brief") or {}).get("title") or "your project")
+        brief_link = f"/dashboard/clarification-sessions/{session_id}"
+        brief_url = build_safe_action_url(brief_link)
         notify_project_participants(
             session,
             actor_id=actor.id,
@@ -855,6 +873,19 @@ async def update_clarification_brief_approvals(
             title="Project brief approved",
             message=f"The brief for \"{project_title}\" is approved and ready for delivery planning.",
             related_session_id=str(session_id),
-            link=f"/dashboard/clarification-sessions/{session_id}",
+            link=brief_link,
+            email_renderer=lambda _rid: render_approval_or_revision_email(
+                subject=f"Project brief approved: {project_title}",
+                heading="Project brief sections approved",
+                summary=f"The brief draft for \"{project_title}\" was approved and is ready for feasibility & delivery planning.",
+                project_title=project_title,
+                who_needs_to_act="Assigned collaborators & project owner",
+                approval_state="Brief approved by client",
+                version_label=f"v{result.brief_version}",
+                action_url=brief_url,
+                cta_label="Open approved brief",
+            ),
+            email_idempotency_prefix=f"brief-approved:{session_id}:v{result.brief_version}",
+            email_event_type="brief_approved",
         )
     return result

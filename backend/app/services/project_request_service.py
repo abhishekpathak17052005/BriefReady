@@ -52,6 +52,12 @@ from app.schemas.project_request_schema import (
     WorkProposalConditions,
     WorkflowStateUpdatePayload,
 )
+from app.integrations.email_integration import build_safe_action_url
+from app.integrations.email_templates import (
+    render_approval_or_revision_email,
+    render_freelancer_invitation_email,
+    render_invitation_response_email,
+)
 from app.security.resource_access import project_session_query
 from app.services.feasibility_service import get_clarification_session_feasibility
 from app.services.notification_service import create_notification
@@ -779,6 +785,7 @@ async def create_project_request(
                 }
             )
 
+    req_link = f"/dashboard/project-requests/{request_id}"
     create_notification(
         recipient_id=freelancer_id,
         notification_type="PROJECT_PROPOSAL_RECEIVED",
@@ -788,7 +795,19 @@ async def create_project_request(
             "Review the project brief, feasibility report, and commercial terms."
         ),
         related_session_id=str(session_id),
-        link=f"/dashboard/project-requests/{request_id}",
+        link=req_link,
+        rendered_email=render_freelancer_invitation_email(
+            project_title=project_title,
+            client_name=client_prev.full_name,
+            invitation_message=payload.message,
+            status="PENDING",
+            expires_at=expires_at,
+            request_url=build_safe_action_url(req_link),
+        ),
+        email_idempotency_key=f"invitation-received:{request_id}:{freelancer_id}:v1",
+        email_event_type="freelancer_invited",
+        session_document=project,
+        allowed_recipient_id=freelancer_id,
     )
 
     return await get_project_request_detail(request_id, actor)
@@ -1049,13 +1068,25 @@ async def accept_project_request(request_id: str, actor: AuthUser) -> ProjectReq
 
     freelancer_name = str(doc.get("freelancer_name") or "Freelancer")
     project_title = str(doc.get("project_title") or "your project")
+    client_link = f"/dashboard/clarification-sessions/{session_id_str}/proposal/{request_id}"
     create_notification(
         recipient_id=client_id,
         notification_type="PROJECT_TERMS_AGREED",
         title="Proposal agreed — ready for agreement",
         message=f"{freelancer_name} accepted the proposal for \"{project_title}\". Proceed to Phase 3 official agreement.",
         related_session_id=session_id_str,
-        link=f"/dashboard/clarification-sessions/{session_id_str}/proposal/{request_id}",
+        link=client_link,
+        rendered_email=render_invitation_response_email(
+            project_title=project_title,
+            freelancer_name=freelancer_name,
+            accepted=True,
+            action_url=build_safe_action_url(client_link),
+            next_step="Generate or sign the Project Services Agreement",
+        ),
+        email_idempotency_key=f"invitation-accepted:{request_id}:{client_id}:v{updated_req.get('version')}",
+        email_event_type="invitation_accepted",
+        session_document=doc,
+        allowed_recipient_id=client_id,
     )
     create_notification(
         recipient_id=freelancer_id,
@@ -1064,6 +1095,7 @@ async def accept_project_request(request_id: str, actor: AuthUser) -> ProjectReq
         message=f"Commercial terms for \"{project_title}\" are now READY_FOR_AGREEMENT. Official agreement signing will unlock Assigned Projects.",
         related_session_id=session_id_str,
         link=f"/dashboard/project-requests/{request_id}",
+        send_email=False,
     )
 
     return await get_project_request_detail(request_id, actor)
@@ -1103,13 +1135,27 @@ async def reject_project_request(
     if updated is None:
         raise ConflictError("Project request state changed concurrently; reload and retry")
 
+    decline_link = f"/dashboard/clarification-sessions/{doc['session_id']}/proposal/{request_id}"
+    decliner_name = str(doc.get("freelancer_name") or "Freelancer")
+    declined_title = str(doc.get("project_title") or "your project")
     create_notification(
         recipient_id=str(doc["client_id"]),
         notification_type="PROJECT_REQUEST_REJECTED",
         title="Project request declined",
-        message=f"{doc.get('freelancer_name') or 'Freelancer'} declined your project request.",
+        message=f"{decliner_name} declined your project request.",
         related_session_id=str(doc["session_id"]),
-        link=f"/dashboard/clarification-sessions/{doc['session_id']}/proposal/{request_id}",
+        link=decline_link,
+        rendered_email=render_invitation_response_email(
+            project_title=declined_title,
+            freelancer_name=decliner_name,
+            accepted=False,
+            action_url=build_safe_action_url(decline_link),
+            next_step="Invite another collaborator from the directory",
+        ),
+        email_idempotency_key=f"invitation-declined:{request_id}:{doc['client_id']}:v{updated.get('version')}",
+        email_event_type="invitation_declined",
+        session_document=doc,
+        allowed_recipient_id=str(doc["client_id"]),
     )
     return await get_project_request_detail(request_id, actor)
 
@@ -1247,17 +1293,34 @@ async def submit_project_request_offer(
     )
 
     recipient_id = str(doc["client_id"]) if actor.id == str(doc["freelancer_id"]) else str(doc["freelancer_id"])
+    offer_link = (
+        f"/dashboard/clarification-sessions/{doc['session_id']}/proposal/{request_id}"
+        if recipient_id == str(doc["client_id"])
+        else f"/dashboard/project-requests/{request_id}"
+    )
+    offer_title = str(doc.get("project_title") or "BriefReady project")
     create_notification(
         recipient_id=recipient_id,
         notification_type="PROJECT_REQUEST_OFFER_RECEIVED",
         title="New negotiation counter-offer",
-        message=f"{actor.full_name} submitted counter-offer v{next_version} for \"{doc.get('project_title')}\".",
+        message=f"{actor.full_name} submitted counter-offer v{next_version} for \"{offer_title}\".",
         related_session_id=str(doc["session_id"]),
-        link=(
-            f"/dashboard/clarification-sessions/{doc['session_id']}/proposal/{request_id}"
-            if recipient_id == str(doc["client_id"])
-            else f"/dashboard/project-requests/{request_id}"
+        link=offer_link,
+        rendered_email=render_approval_or_revision_email(
+            subject=f"Counter-offer v{next_version} submitted: {offer_title}",
+            heading=f"New counter-offer v{next_version} needs your review",
+            summary=f"{actor.full_name} submitted commercial proposal v{next_version}. Sign in to review terms and respond.",
+            project_title=offer_title,
+            who_needs_to_act="Client owner" if recipient_id == str(doc["client_id"]) else "Invited freelancer",
+            approval_state="Counter-offer pending review",
+            version_label=f"v{next_version}",
+            action_url=build_safe_action_url(offer_link),
+            cta_label="Review counter-offer",
         ),
+        email_idempotency_key=f"offer-received:{request_id}:{recipient_id}:v{next_version}",
+        email_event_type="offer_received",
+        session_document=doc,
+        allowed_recipient_id=recipient_id,
     )
     return _offer_to_response(offer_doc)
 
@@ -1339,17 +1402,37 @@ async def decide_project_request_offer(
         if payload.decision == "ACCEPTED"
         else "PROJECT_COUNTER_OFFER_REJECTED"
     )
+    decision_link = (
+        f"/dashboard/project-requests/{request_id}"
+        if str(offer_doc["sender_id"]) == str(doc["freelancer_id"])
+        else f"/dashboard/clarification-sessions/{doc['session_id']}/proposal/{request_id}"
+    )
+    decision_title = str(doc.get("project_title") or "BriefReady project")
+    decision_lower = payload.decision.lower()
     create_notification(
         recipient_id=str(offer_doc["sender_id"]),
         notification_type=notif_type,
-        title=f"Counter-offer v{offer_doc['version']} {payload.decision.lower()}",
-        message=f"{actor.full_name} {payload.decision.lower()} counter-offer v{offer_doc['version']} for \"{doc.get('project_title')}\".",
+        title=f"Counter-offer v{offer_doc['version']} {decision_lower}",
+        message=f"{actor.full_name} {decision_lower} counter-offer v{offer_doc['version']} for \"{decision_title}\".",
         related_session_id=str(doc["session_id"]),
-        link=(
-            f"/dashboard/project-requests/{request_id}"
-            if str(offer_doc["sender_id"]) == str(doc["freelancer_id"])
-            else f"/dashboard/clarification-sessions/{doc['session_id']}/proposal/{request_id}"
+        link=decision_link,
+        rendered_email=render_approval_or_revision_email(
+            subject=f"Counter-offer v{offer_doc['version']} {decision_lower}: {decision_title}",
+            heading=f"Counter-offer v{offer_doc['version']} was {decision_lower}",
+            summary=(
+                f"{actor.full_name} {decision_lower} counter-offer v{offer_doc['version']} for \"{decision_title}\"."
+            ),
+            project_title=decision_title,
+            who_needs_to_act="Client & freelancer (proceed to agreement)" if payload.decision == "ACCEPTED" else "Proposal sender",
+            approval_state="Commercial terms agreed" if payload.decision == "ACCEPTED" else "Counter-offer declined",
+            version_label=f"v{offer_doc['version']}",
+            action_url=build_safe_action_url(decision_link),
+            cta_label="Open proposal status",
         ),
+        email_idempotency_key=f"offer-decision:{request_id}:{offer_doc['_id']}:{offer_doc['sender_id']}:{decision_lower}",
+        email_event_type="offer_decision",
+        session_document=doc,
+        allowed_recipient_id=str(offer_doc["sender_id"]),
     )
     return _offer_to_response(updated_offer)
 
@@ -1806,6 +1889,8 @@ async def submit_proposal_draft(
                 }
             )
 
+    draft_link = f"/dashboard/project-requests/{request_id}"
+    draft_title = str(doc.get("project_title") or "BriefReady project")
     create_notification(
         recipient_id=str(doc["freelancer_id"]),
         notification_type="PROJECT_PROPOSAL_RECEIVED",
@@ -1815,7 +1900,19 @@ async def submit_proposal_draft(
             "Review the project brief, feasibility report, and commercial terms."
         ),
         related_session_id=str(doc["session_id"]),
-        link=f"/dashboard/project-requests/{request_id}",
+        link=draft_link,
+        rendered_email=render_freelancer_invitation_email(
+            project_title=draft_title,
+            client_name=actor.full_name,
+            invitation_message=msg_text,
+            status="PENDING",
+            expires_at=doc.get("expires_at"),
+            request_url=build_safe_action_url(draft_link),
+        ),
+        email_idempotency_key=f"invitation-received:{request_id}:{doc['freelancer_id']}:v{int(doc.get('version') or 1) + 1}",
+        email_event_type="freelancer_invited",
+        session_document=doc,
+        allowed_recipient_id=str(doc["freelancer_id"]),
     )
 
     return await get_project_request_detail(request_id, actor)
