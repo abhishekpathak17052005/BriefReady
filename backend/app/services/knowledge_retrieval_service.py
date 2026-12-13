@@ -1,4 +1,5 @@
 import logging
+import threading
 from typing import Any
 
 from app.core.config import get_settings
@@ -11,6 +12,12 @@ from app.integrations.qdrant_integration import get_client
 from app.schemas.knowledge_schema import KnowledgeRetrievalHit, KnowledgeRetrievalResult
 
 logger = logging.getLogger(__name__)
+
+# Cache the result of the Qdrant collection check so we don't make a remote
+# network round-trip on every retrieval call. Invalidated when the client
+# reconnects or the collection name changes.
+_collection_check_lock = threading.Lock()
+_collection_check_cache: dict[str, str | None] = {}  # collection_name → error msg or None (OK)
 
 
 def _build_query_filter(
@@ -44,6 +51,49 @@ def _build_query_filter(
     return Filter(must=conditions)
 
 
+def _check_collection_cached(
+    client: Any,
+    collection_name: str,
+    expected_dimension: int,
+) -> str | None:
+    """Return None when the collection is usable, or an error message string.
+
+    Result is cached for the lifetime of the process to avoid a remote
+    round-trip on every retrieval call.  Cache is invalidated by calling
+    invalidate_collection_cache().
+    """
+    cache_key = f"{id(client)}:{collection_name}:{expected_dimension}"
+    with _collection_check_lock:
+        if cache_key in _collection_check_cache:
+            return _collection_check_cache[cache_key]
+
+    # First call — do the actual check.
+    error: str | None = None
+    try:
+        if not client.collection_exists(collection_name):
+            error = f"Qdrant collection '{collection_name}' does not exist."
+        else:
+            info = client.get_collection(collection_name)
+            dimension = getattr(getattr(info.config.params, "vectors", None), "size", None)
+            if dimension != expected_dimension:
+                error = "Qdrant collection vector dimension does not match embedding configuration."
+    except Exception as exc:
+        error = f"Qdrant collection check failed: {type(exc).__name__}"
+        logger.warning(error)
+        # Don't cache failures — let the next request try again.
+        return error
+
+    with _collection_check_lock:
+        _collection_check_cache[cache_key] = error
+    return error
+
+
+def invalidate_collection_cache() -> None:
+    """Clear cached collection check results (call after reconnect or reconfiguration)."""
+    with _collection_check_lock:
+        _collection_check_cache.clear()
+
+
 def retrieve_knowledge(
     query: str,
     *,
@@ -73,16 +123,10 @@ def retrieve_knowledge(
     resolved_collection = collection_name or settings.qdrant_collection
     resolved_client = client if client is not None else get_client()
 
-    if resolved_client is None:
-        return KnowledgeRetrievalResult(
-            status="unavailable",
-            query=cleaned_query,
-            threshold_applied=resolved_threshold,
-            hits=[],
-            message="Qdrant client is disconnected or not configured.",
-        )
+    # --- Fast-path exits: avoid any network calls when preconditions are unmet ---
 
     if resolved_threshold is None:
+        # Threshold not calibrated — skip immediately without touching Qdrant.
         return KnowledgeRetrievalResult(
             status="unconfigured",
             query=cleaned_query,
@@ -93,37 +137,27 @@ def retrieve_knowledge(
             ),
         )
 
-    try:
-        if not resolved_client.collection_exists(resolved_collection):
-            return KnowledgeRetrievalResult(
-                status="unavailable",
-                query=cleaned_query,
-                threshold_applied=resolved_threshold,
-                hits=[],
-                message=f"Qdrant collection '{resolved_collection}' does not exist.",
-            )
-        collection_info = resolved_client.get_collection(resolved_collection)
-        configured_dimension = getattr(
-            getattr(collection_info.config.params, "vectors", None),
-            "size",
-            None,
-        )
-        if configured_dimension != settings.embedding_dimension:
-            return KnowledgeRetrievalResult(
-                status="unavailable",
-                query=cleaned_query,
-                threshold_applied=resolved_threshold,
-                hits=[],
-                message="Qdrant collection vector dimension does not match embedding configuration.",
-            )
-    except Exception as exc:
-        logger.warning("Qdrant collection check failed during retrieval: %s", type(exc).__name__)
+    if resolved_client is None:
         return KnowledgeRetrievalResult(
             status="unavailable",
             query=cleaned_query,
             threshold_applied=resolved_threshold,
             hits=[],
-            message="Qdrant collection check failed.",
+            message="Qdrant client is disconnected or not configured.",
+        )
+
+    # --- Collection existence and dimension check (cached after first call) ---
+
+    collection_error = _check_collection_cached(
+        resolved_client, resolved_collection, settings.embedding_dimension
+    )
+    if collection_error:
+        return KnowledgeRetrievalResult(
+            status="unavailable",
+            query=cleaned_query,
+            threshold_applied=resolved_threshold,
+            hits=[],
+            message=collection_error,
         )
 
     try:

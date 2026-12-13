@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -108,14 +108,53 @@ class PlainLanguageExplanationDraft(BaseModel):
     why_it_matters: str = Field(default="", max_length=400)
 
 
+ClarificationInputType = Literal[
+    "single_choice",
+    "multiple_choice",
+    "short_text",
+    "long_text",
+    "number",
+    "date_time",
+    "yes_no_followup",
+    "structured_group",
+]
+
+MAX_DISCOVERY_QUESTIONS = 12
+
+
+class StructuredFieldSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(min_length=1, max_length=64)
+    label: str = Field(min_length=1, max_length=120)
+    field_type: Literal["text", "number", "time", "select"] = "text"
+    placeholder: str | None = Field(default=None, max_length=160)
+    options: list[str] = Field(default_factory=list, max_length=10)
+    required: bool = False
+
+
+class DiscoveryRecommendationResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    recommendation: str = Field(min_length=5, max_length=1000)
+    advantages: list[str] = Field(default_factory=list, max_length=5)
+    limitations: list[str] = Field(default_factory=list, max_length=5)
+    suggested_answer: str = Field(min_length=1, max_length=1000)
+
+
 class ClarificationDecisionDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision: str = Field(min_length=3, max_length=240)
     reason: str = Field(min_length=3, max_length=500)
+    category: str = Field(default="Core Functionality", min_length=2, max_length=80)
+    input_type: ClarificationInputType = "single_choice"
     question: str = Field(min_length=5, max_length=500)
     why_needed: str = Field(min_length=3, max_length=500)
-    suggested_options: list[str] = Field(min_length=1, max_length=8)
+    helper_text: str | None = Field(default=None, max_length=400)
+    placeholder: str | None = Field(default=None, max_length=240)
+    suggested_options: list[str] = Field(default_factory=list, max_length=8)
     allow_multiple: bool = False
+    allow_custom_answer: bool = True
+    structured_fields: list[StructuredFieldSpec] = Field(default_factory=list, max_length=8)
+    validation_rules: dict[str, Any] = Field(default_factory=dict)
     priority: Literal["required", "important", "optional"] = "important"
     # Kept as a compatibility field for callers that still consume a required flag.
     required: bool | None = None
@@ -128,6 +167,10 @@ class ClarificationDecisionDraft(BaseModel):
             value = dict(value)
             if "priority" not in value and isinstance(value.get("required"), bool):
                 value["priority"] = "required" if value["required"] else "optional"
+            if value.get("allow_multiple") is True and "input_type" not in value:
+                value["input_type"] = "multiple_choice"
+            if value.get("input_type") == "multiple_choice":
+                value["allow_multiple"] = True
         return value
 
     @model_validator(mode="after")
@@ -136,12 +179,18 @@ class ClarificationDecisionDraft(BaseModel):
         if self.required is not None and self.required != expected_required:
             raise ValueError("required must be true only when priority is required")
         self.required = expected_required
+        if self.input_type == "multiple_choice":
+            self.allow_multiple = True
+        if self.input_type in {"single_choice", "multiple_choice"} and not self.suggested_options:
+            raise ValueError("choice questions must provide at least one suggested option")
+        if self.input_type == "yes_no_followup" and not self.suggested_options:
+            self.suggested_options = ["Yes", "No", "Not sure yet"]
         return self
 
 
 class ClarificationDecisionResult(BaseModel):
-    # A short list is a maximum, not a target; a sufficiently clear request has no questions.
-    decisions: list[ClarificationDecisionDraft] = Field(max_length=5)
+    # Adaptive discovery capacity; simple requests have 2-4, complex up to 12 across batches.
+    decisions: list[ClarificationDecisionDraft] = Field(max_length=MAX_DISCOVERY_QUESTIONS)
 
 
 FeasibilityVerdict = Literal[
@@ -397,3 +446,35 @@ class GeminiFeasibilityDraft(BaseModel):
     dependency_analysis: GeminiDependencyAnalysisDraft
     conflict_detection: GeminiConflictDetectionDraft
     recommendations: list[GeminiAdvisoryRecommendationDraft] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Gemini-facing clarification decision schema
+#
+# ClarificationDecisionDraft has many bounded fields, nested models, Literal
+# enums, and min/max constraints.  Gemini's constrained decoder multiplies all
+# these states together and can exceed its serving limit.  This simpler schema
+# is passed to Gemini; the output is re-parsed with ClarificationDecisionResult
+# to enforce all business rules deterministically.
+# ---------------------------------------------------------------------------
+
+class GeminiClarificationDecisionDraft(BaseModel):
+    """Unconstrained provider schema for one clarification decision."""
+    decision: str
+    reason: str
+    category: str = "Core Functionality"
+    input_type: str = "single_choice"
+    question: str
+    why_needed: str
+    helper_text: str | None = None
+    placeholder: str | None = None
+    suggested_options: list[str] = Field(default_factory=list)
+    allow_multiple: bool = False
+    allow_custom_answer: bool = True
+    priority: str = "important"
+    related_requirement_id: str | None = None
+
+
+class GeminiClarificationDecisionResult(BaseModel):
+    """Unconstrained provider schema; output is re-parsed with ClarificationDecisionResult."""
+    decisions: list[GeminiClarificationDecisionDraft] = Field(default_factory=list)

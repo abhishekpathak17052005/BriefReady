@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowLeft,
@@ -21,15 +22,30 @@ import {
 import { Link } from '@/components/navigation/link'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
+import { RequestMeetingsPanel } from '@/components/app/request-meetings-panel'
 import {
   ApiRequestError,
+  acceptProjectRequest,
+  createOrResumeProposalDraft,
+  decideProjectRequestOffer,
   getClarificationSession,
+  getFreelancerRecommendations,
   getProjectAssignments,
   listFreelancers,
+  listProjectRequestMessages,
+  listSessionProjectRequests,
+  sendProjectRequest,
+  sendProjectRequestMessage,
+  submitProjectRequestOffer,
   updateProjectAssignments,
+  withdrawProjectRequest,
   type FreelancerDirectoryResponse,
+  type FreelancerRecommendationResult,
   type ProjectAssignmentsResponse,
+  type ProjectRequestMessage,
+  type ProjectRequestSummary,
 } from '@/lib/clarification-api'
+import { getClientProposalResumeTarget } from '@/lib/proposal-resume'
 
 const PAGE_SIZE = 12
 
@@ -85,6 +101,7 @@ function initials(name: string) {
 }
 
 export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
+  const navigate = useNavigate()
   const [projectSummary, setProjectSummary] = useState('')
   const [assignments, setAssignments] = useState<ProjectAssignmentsResponse | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -105,6 +122,39 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   const [saveError, setSaveError] = useState('')
   const [saveSuccess, setSaveSuccess] = useState('')
   const [filterError, setFilterError] = useState('')
+  const [sentRequests, setSentRequests] = useState<ProjectRequestSummary[]>([])
+  const [reqBudget, setReqBudget] = useState('')
+  const [reqCurrency, setReqCurrency] = useState('INR')
+  const [reqDuration, setReqDuration] = useState('')
+  const [reqDurationUnit, setReqDurationUnit] = useState<'days' | 'weeks' | 'months'>('days')
+  const [reqCategory, setReqCategory] = useState('')
+  const [reqMessage, setReqMessage] = useState('')
+  const [reqPaymentType, setReqPaymentType] = useState<'FIXED' | 'MILESTONE' | 'HOURLY' | 'RETAINER'>('MILESTONE')
+  const [reqAdvanceTerms, setReqAdvanceTerms] = useState('')
+  const [reqRevisionRounds, setReqRevisionRounds] = useState('2')
+  const [reqConditionsNote, setReqConditionsNote] = useState('')
+  const [fullRequestText, setFullRequestText] = useState('')
+  const [aiRecommendations, setAiRecommendations] = useState<FreelancerRecommendationResult[]>([])
+  const [aiRecLoading, setAiRecLoading] = useState(false)
+  const [aiRecError, setAiRecError] = useState('')
+  const [activeMeetingRequestId, setActiveMeetingRequestId] = useState<string | null>(null)
+  const [requestBusyId, setRequestBusyId] = useState<string | null>(null)
+  const [activeChatRequestId, setActiveChatRequestId] = useState<string | null>(null)
+  const [chatMessages, setChatMessages] = useState<ProjectRequestMessage[]>([])
+  const [chatDraft, setChatDraft] = useState('')
+  const [counterRequestId, setCounterRequestId] = useState<string | null>(null)
+  const [counterBudget, setCounterBudget] = useState('')
+  const [counterDuration, setCounterDuration] = useState('')
+  const [counterMessage, setCounterMessage] = useState('')
+
+  async function refreshProjectRequests() {
+    try {
+      const res = await listSessionProjectRequests(sessionId)
+      setSentRequests(res.items)
+    } catch {
+      // Keep current list on transient fetch errors
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -113,13 +163,16 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
     Promise.all([
       getClarificationSession(sessionId),
       getProjectAssignments(sessionId),
+      listSessionProjectRequests(sessionId).catch(() => ({ session_id: sessionId, items: [], total: 0 })),
     ])
-      .then(([session, nextAssignments]) => {
+      .then(([session, nextAssignments, reqList]) => {
         if (!active) return
         const firstLine = session.original_request.trim().split(/\r?\n/)[0]
         setProjectSummary(firstLine.length > 110 ? `${firstLine.slice(0, 107)}…` : firstLine)
+        setFullRequestText(session.original_request.trim())
         setAssignments(nextAssignments)
         setSelectedIds(nextAssignments.assigned_freelancers.map((item) => item.id))
+        setSentRequests(reqList.items)
       })
       .catch((cause) => { if (active) setProjectError(requestError(cause)) })
       .finally(() => { if (active) setContextLoading(false) })
@@ -188,27 +241,178 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
     setFilters({ ...draftFilters, search: draftFilters.search.trim(), domain: draftFilters.domain.trim() })
   }
 
+  async function startUnifiedProposal() {
+    if (selectedIds.length !== 1 || saving) return
+    setSaving(true)
+    setSaveError('')
+    setSaveSuccess('')
+    try {
+      const detail = await createOrResumeProposalDraft(sessionId, {
+        freelancer_id: selectedIds[0],
+      })
+      const target = getClientProposalResumeTarget(detail)
+      navigate(target.path)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to start proposal workspace.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function saveAssignments() {
     if (!changed || invalidSelectionCount || saving) return
     setSaving(true)
     setSaveError('')
     setSaveSuccess('')
     try {
-      const newlyAssignedCount = selectedIds.filter((id) => !assignedIds.includes(id)).length
-      const removedCount = assignedIds.filter((id) => !selectedIds.includes(id)).length
-      await updateProjectAssignments(sessionId, selectedIds)
-      const refreshed = await getProjectAssignments(sessionId)
-      setAssignments(refreshed)
-      setSelectedIds(refreshed.assigned_freelancers.map((item) => item.id))
-      setConfirming(false)
-      const successParts = []
-      if (newlyAssignedCount) successParts.push(`Project access granted to ${newlyAssignedCount} freelancer${newlyAssignedCount === 1 ? '' : 's'}.`)
-      if (removedCount) successParts.push(`Project access removed from ${removedCount} freelancer${removedCount === 1 ? '' : 's'}.`)
-      if (successParts.length) setSaveSuccess(successParts.join(' '))
+      const isRevoking = assignedIds.length > 0 && selectedIds.length === 0
+      if (isRevoking) {
+        await updateProjectAssignments(sessionId, [])
+        const refreshed = await getProjectAssignments(sessionId)
+        setAssignments(refreshed)
+        setSelectedIds(refreshed.assigned_freelancers.map((item) => item.id))
+        setConfirming(false)
+        setSaveSuccess('Project access removed from the previously assigned freelancer.')
+      } else if (selectedIds.length === 1) {
+        const freelancerId = selectedIds[0]
+        const parsedBudget = Number(reqBudget)
+        const parsedDuration = Number(reqDuration)
+        await sendProjectRequest(sessionId, {
+          freelancer_id: freelancerId,
+          client_budget:
+            Number.isFinite(parsedBudget) && parsedBudget > 0
+              ? { amount: parsedBudget, currency: reqCurrency.trim().toUpperCase() || 'INR' }
+              : null,
+          client_target_timeline:
+            Number.isFinite(parsedDuration) && parsedDuration >= 1
+              ? { duration: Math.round(parsedDuration), unit: reqDurationUnit }
+              : null,
+          conditions: {
+            payment_type: reqPaymentType,
+            advance_terms: reqAdvanceTerms.trim() || null,
+            revision_rounds: Number(reqRevisionRounds) >= 0 ? Number(reqRevisionRounds) : null,
+            other_conditions: reqConditionsNote.trim() || null,
+          },
+          project_category: reqCategory.trim() || null,
+          message: reqMessage.trim() || null,
+        })
+        await refreshProjectRequests()
+        setSelectedIds(assignedIds)
+        setConfirming(false)
+        setReqMessage('')
+        setSaveSuccess('Project request sent successfully. Waiting for freelancer response.')
+      }
     } catch (cause) {
       setSaveError(requestError(cause))
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleWithdraw(requestId: string) {
+    if (requestBusyId) return
+    setRequestBusyId(requestId)
+    setSaveError('')
+    setSaveSuccess('')
+    try {
+      await withdrawProjectRequest(requestId)
+      await refreshProjectRequests()
+      setSaveSuccess('Project request withdrawn.')
+    } catch (cause) {
+      setSaveError(requestError(cause))
+    } finally {
+      setRequestBusyId(null)
+    }
+  }
+
+  async function handleOpenRequestChat(requestId: string) {
+    if (activeChatRequestId === requestId) {
+      setActiveChatRequestId(null)
+      return
+    }
+    setActiveChatRequestId(requestId)
+    try {
+      const res = await listProjectRequestMessages(requestId)
+      setChatMessages(res.items)
+    } catch {
+      setChatMessages([])
+    }
+  }
+
+  async function handleSendClientChat(requestId: string) {
+    const trimmed = chatDraft.trim()
+    if (!trimmed) return
+    try {
+      const msg = await sendProjectRequestMessage(requestId, trimmed)
+      setChatMessages((prev) => [...prev, msg])
+      setChatDraft('')
+    } catch (cause) {
+      setSaveError(requestError(cause))
+    }
+  }
+
+  async function handleClientOfferDecision(requestId: string, offerId: string, decision: 'ACCEPTED' | 'REJECTED') {
+    if (requestBusyId) return
+    setRequestBusyId(requestId)
+    setSaveError('')
+    setSaveSuccess('')
+    try {
+      await decideProjectRequestOffer(requestId, offerId, decision)
+      await refreshProjectRequests()
+      setSaveSuccess(`Counter-offer ${decision.toLowerCase()}.`)
+    } catch (cause) {
+      setSaveError(requestError(cause))
+    } finally {
+      setRequestBusyId(null)
+    }
+  }
+
+  async function handleConfirmEngagement(requestId: string) {
+    if (requestBusyId) return
+    setRequestBusyId(requestId)
+    setSaveError('')
+    setSaveSuccess('')
+    try {
+      await acceptProjectRequest(requestId)
+      const refreshed = await getProjectAssignments(sessionId)
+      setAssignments(refreshed)
+      setSelectedIds(refreshed.assigned_freelancers.map((item) => item.id))
+      await refreshProjectRequests()
+      setSaveSuccess('Engagement confirmed! The freelancer now has Assigned Projects access.')
+    } catch (cause) {
+      setSaveError(requestError(cause))
+    } finally {
+      setRequestBusyId(null)
+    }
+  }
+
+  async function handleSubmitClientCounter(requestId: string) {
+    const b = Number(counterBudget)
+    const d = Number(counterDuration)
+    if (!Number.isFinite(b) || b <= 0 || !Number.isFinite(d) || d < 1 || !counterMessage.trim()) {
+      setSaveError('Enter a valid counter-offer budget, duration, and message.')
+      return
+    }
+    setRequestBusyId(requestId)
+    setSaveError('')
+    try {
+      await submitProjectRequestOffer(requestId, {
+        proposed_budget: b,
+        currency: 'INR',
+        proposed_duration: Math.round(d),
+        proposed_duration_unit: 'days',
+        message: counterMessage.trim(),
+      })
+      setCounterRequestId(null)
+      setCounterBudget('')
+      setCounterDuration('')
+      setCounterMessage('')
+      await refreshProjectRequests()
+      setSaveSuccess('Client counter-offer sent to freelancer.')
+    } catch (cause) {
+      setSaveError(requestError(cause))
+    } finally {
+      setRequestBusyId(null)
     }
   }
 
@@ -231,7 +435,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </p>
             <h1 className="mt-1.5 text-2xl font-bold tracking-tight md:text-3xl">Find the right freelancer</h1>
               <p className="mt-1.5 max-w-2xl text-sm leading-snug text-emerald-50/90">
-                Compare real profile expertise and portfolio work. Saving your selection grants the chosen freelancers access to this project.
+                Compare real profile expertise and portfolio work. Sending a project request invites the freelancer to review scope, feasibility, and commercial terms before assignment.
             </p>
             {projectSummary && <p className="mt-2 line-clamp-1 max-w-2xl rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/90">{projectSummary}</p>}
           </div>
@@ -259,6 +463,65 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
         </section>
       ) : (
         <>
+          <section className="glass-panel rounded-2xl border p-4 md:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                  <Sparkles className="size-4 text-brand" aria-hidden="true" />
+                  AI Freelancer Recommendations
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Rank active builders against your confirmed project scope and skills. Selection always remains yours.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={aiRecLoading || !fullRequestText}
+                onClick={async () => {
+                  setAiRecLoading(true)
+                  setAiRecError('')
+                  try {
+                    const res = await getFreelancerRecommendations(fullRequestText)
+                    setAiRecommendations(res.recommendations)
+                  } catch (cause) {
+                    setAiRecError(requestError(cause))
+                  } finally {
+                    setAiRecLoading(false)
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50"
+              >
+                {aiRecLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+                {aiRecLoading ? 'Matching…' : 'Recommend Freelancers with AI'}
+              </button>
+            </div>
+            {aiRecError ? <p role="alert" className="mt-2 text-xs text-destructive">{aiRecError}</p> : null}
+            {aiRecommendations.length > 0 && (
+              <div className="mt-3 grid gap-2.5 md:grid-cols-3">
+                {aiRecommendations.map((rec) => (
+                  <div key={rec.freelancer.id} className="rounded-xl border border-brand/25 bg-white/85 p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-foreground">{rec.freelancer.full_name}</span>
+                      <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand">
+                        AI Recommended
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      {rec.reasons.join(' · ') || 'Matches project requirements'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => toggleFreelancer(rec.freelancer.id)}
+                      className="mt-2.5 rounded-lg border border-brand/30 bg-brand/[0.06] px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-brand/10"
+                    >
+                      {selectedIds.includes(rec.freelancer.id) ? 'Selected' : 'Select for Proposal'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           <section className="glass-panel rounded-2xl border p-4 md:p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -499,18 +762,321 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
 
           {saveError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
           {saveSuccess && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{saveSuccess}</p>}
-          {confirming && <section role="region" aria-label="Confirm project access changes" className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-4">
-              <div><p className="font-semibold text-amber-950">Review project access changes</p><p className="mt-1 text-sm text-amber-950/80">The selected freelancer will be able to view this project's clarification, brief, and feasibility details. Removed freelancers will lose access immediately.</p></div>
-            <div className="flex items-center gap-2">
+
+          {sentRequests.length > 0 && (
+            <section className="glass-panel rounded-2xl border p-5 space-y-3" aria-label="Sent project requests">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-foreground">Sent Project Requests ({sentRequests.length})</h2>
+                <span className="text-xs text-muted-foreground">Pending invitations do not grant project access until accepted</span>
+              </div>
+              {sentRequests.map((req) => {
+                const isActive = req.status === 'PENDING' || req.status === 'NEGOTIATING'
+                const latestOffer = req.latest_offer
+                const canAcceptFreelancerOffer =
+                  isActive && latestOffer && latestOffer.sender_id === req.freelancer_id && latestOffer.decision_status === 'PENDING'
+                const canConfirmEngagement =
+                  isActive && latestOffer && latestOffer.decision_status === 'ACCEPTED'
+                return (
+                  <div key={req.request_id} className="rounded-xl border border-border/70 bg-white/80 p-4 text-xs space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-foreground">{req.freelancer_name || 'Freelancer'}</span>
+                        <span className="ml-2 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">
+                          {req.status === 'PENDING' ? 'Awaiting response' : req.status}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Link
+                          href={getClientProposalResumeTarget({
+                            request_id: req.request_id,
+                            session_id: req.session_id,
+                            status: req.status,
+                            offers: req.latest_offer ? [req.latest_offer] : [],
+                          } as Parameters<typeof getClientProposalResumeTarget>[0]).path}
+                          className="rounded-lg bg-emerald-800 px-3 py-1 font-semibold text-white hover:bg-emerald-900"
+                        >
+                          Open Proposal Workspace →
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenRequestChat(req.request_id)}
+                          className="rounded-lg border px-2.5 py-1 font-semibold hover:bg-secondary"
+                        >
+                          {activeChatRequestId === req.request_id ? 'Hide Request Chat' : 'Request Chat'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveMeetingRequestId(activeMeetingRequestId === req.request_id ? null : req.request_id)}
+                          className="rounded-lg border px-2.5 py-1 font-semibold hover:bg-secondary"
+                        >
+                          {activeMeetingRequestId === req.request_id ? 'Hide Meetings' : 'Meetings'}
+                        </button>
+                        {req.status === 'READY_FOR_AGREEMENT' && (
+                          <Link
+                            href={`/dashboard/project-requests/${encodeURIComponent(req.request_id)}/agreement`}
+                            className="rounded-lg bg-emerald-700 px-3 py-1 font-semibold text-white hover:bg-emerald-800"
+                          >
+                            Generate Project Agreement →
+                          </Link>
+                        )}
+                        {isActive && (
+                          <button
+                            type="button"
+                            onClick={() => setCounterRequestId(counterRequestId === req.request_id ? null : req.request_id)}
+                            className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-semibold text-sky-900 hover:bg-sky-100"
+                          >
+                            Counter-Offer
+                          </button>
+                        )}
+                        {isActive && (
+                          <button
+                            type="button"
+                            disabled={requestBusyId === req.request_id}
+                            onClick={() => void handleWithdraw(req.request_id)}
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-semibold text-rose-900 hover:bg-rose-100"
+                          >
+                            Withdraw Request
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {latestOffer && (
+                      <div className="rounded-lg border border-sky-200/70 bg-sky-50/50 p-3 space-y-1.5">
+                        <p className="font-semibold text-foreground">
+                          Latest Offer v{latestOffer.version} ({latestOffer.decision_status}) · {latestOffer.currency} {latestOffer.proposed_budget.toLocaleString()} · {latestOffer.proposed_duration} {latestOffer.proposed_duration_unit}
+                        </p>
+                        <p className="text-muted-foreground">{latestOffer.message}</p>
+                        {canAcceptFreelancerOffer && (
+                          <div className="flex gap-2 pt-1">
+                            <button
+                              type="button"
+                              disabled={requestBusyId === req.request_id}
+                              onClick={() => void handleClientOfferDecision(req.request_id, latestOffer.offer_id, 'REJECTED')}
+                              className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 font-semibold text-rose-900"
+                            >
+                              Reject Offer
+                            </button>
+                            <button
+                              type="button"
+                              disabled={requestBusyId === req.request_id}
+                              onClick={() => void handleClientOfferDecision(req.request_id, latestOffer.offer_id, 'ACCEPTED')}
+                              className="rounded-lg bg-brand px-3 py-1 font-semibold text-brand-foreground"
+                            >
+                              Accept Offer
+                            </button>
+                          </div>
+                        )}
+                        {canConfirmEngagement && (
+                          <button
+                            type="button"
+                            disabled={requestBusyId === req.request_id}
+                            onClick={() => void handleConfirmEngagement(req.request_id)}
+                            className="mt-1 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                          >
+                            Confirm Engagement &amp; Grant Project Access
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {counterRequestId === req.request_id && (
+                      <div className="grid gap-2 rounded-lg border bg-white p-3 md:grid-cols-4">
+                        <input
+                          type="number"
+                          min={1}
+                          value={counterBudget}
+                          onChange={(e) => setCounterBudget(e.target.value)}
+                          placeholder="Budget (INR)"
+                          className="h-8 rounded-lg border px-2.5 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          value={counterDuration}
+                          onChange={(e) => setCounterDuration(e.target.value)}
+                          placeholder="Days"
+                          className="h-8 rounded-lg border px-2.5 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={counterMessage}
+                          onChange={(e) => setCounterMessage(e.target.value)}
+                          placeholder="Offer message"
+                          className="h-8 rounded-lg border px-2.5 text-xs md:col-span-2"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleSubmitClientCounter(req.request_id)}
+                          className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground md:col-span-4"
+                        >
+                          Send Client Counter-Offer
+                        </button>
+                      </div>
+                    )}
+
+                    {activeChatRequestId === req.request_id && (
+                      <div className="space-y-2 rounded-lg border bg-slate-50/70 p-3">
+                        <div className="max-h-40 space-y-1.5 overflow-y-auto">
+                          {chatMessages.length === 0 ? (
+                            <p className="text-[11px] text-muted-foreground">No request messages yet.</p>
+                          ) : (
+                            chatMessages.map((m) => (
+                              <p key={m.id} className="text-[11px]">
+                                <strong>{m.sender_name}:</strong> {m.content}
+                              </p>
+                            ))
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={chatDraft}
+                            onChange={(e) => setChatDraft(e.target.value)}
+                            placeholder="Reply to freelancer..."
+                            className="h-8 flex-1 rounded-lg border bg-white px-2.5 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleSendClientChat(req.request_id)}
+                            className="rounded-lg bg-brand px-3 text-xs font-semibold text-brand-foreground"
+                          >
+                            Send
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeMeetingRequestId === req.request_id && (
+                      <div className="pt-2">
+                        <RequestMeetingsPanel requestId={req.request_id} />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </section>
+          )}
+
+          {confirming && <section role="region" aria-label="Confirm project request" className="glass-panel space-y-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4">
+              <div>
+                <p className="font-semibold text-amber-950">
+                  {assignedIds.length > 0 && selectedIds.length === 0 ? 'Confirm project access removal' : 'Send Project Request'}
+                </p>
+                <p className="mt-1 text-sm text-amber-950/80">
+                  {assignedIds.length > 0 && selectedIds.length === 0
+                    ? 'The removed freelancer will lose assigned project access immediately.'
+                    : 'This sends a project request to the selected freelancer. They will only receive Assigned Projects access after accepting.'}
+                </p>
+              </div>
+              {!(assignedIds.length > 0 && selectedIds.length === 0) && (
+                <div className="grid gap-2.5 md:grid-cols-4">
+                  <input
+                    type="number"
+                    min={1}
+                    value={reqBudget}
+                    onChange={(e) => setReqBudget(e.target.value)}
+                    placeholder="Stated budget (optional)"
+                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                  />
+                  <input
+                    type="text"
+                    maxLength={8}
+                    value={reqCurrency}
+                    onChange={(e) => setReqCurrency(e.target.value)}
+                    placeholder="Currency (INR)"
+                    className="h-9 rounded-lg border bg-white px-3 text-xs uppercase"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    value={reqDuration}
+                    onChange={(e) => setReqDuration(e.target.value)}
+                    placeholder="Target duration (optional)"
+                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                  />
+                  <select
+                    value={reqDurationUnit}
+                    onChange={(e) => setReqDurationUnit(e.target.value as 'days' | 'weeks' | 'months')}
+                    className="h-9 rounded-lg border bg-white px-2.5 text-xs"
+                  >
+                    <option value="days">days</option>
+                    <option value="weeks">weeks</option>
+                    <option value="months">months</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={reqCategory}
+                    onChange={(e) => setReqCategory(e.target.value)}
+                    placeholder="Category (e.g., E-Commerce)"
+                    className="h-9 rounded-lg border bg-white px-3 text-xs md:col-span-2"
+                  />
+                  <input
+                    type="text"
+                    value={reqMessage}
+                    onChange={(e) => setReqMessage(e.target.value)}
+                    placeholder="Message to freelancer..."
+                    className="h-9 rounded-lg border bg-white px-3 text-xs md:col-span-2"
+                  />
+                  <select
+                    value={reqPaymentType}
+                    onChange={(e) => setReqPaymentType(e.target.value as 'FIXED' | 'MILESTONE' | 'HOURLY' | 'RETAINER')}
+                    className="h-9 rounded-lg border bg-white px-2.5 text-xs"
+                  >
+                    <option value="MILESTONE">Milestone payment</option>
+                    <option value="FIXED">Fixed price</option>
+                    <option value="HOURLY">Hourly</option>
+                    <option value="RETAINER">Retainer</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={reqAdvanceTerms}
+                    onChange={(e) => setReqAdvanceTerms(e.target.value)}
+                    placeholder="Advance terms (e.g., 40% upfront)"
+                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={reqRevisionRounds}
+                    onChange={(e) => setReqRevisionRounds(e.target.value)}
+                    placeholder="Revision rounds"
+                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={reqConditionsNote}
+                    onChange={(e) => setReqConditionsNote(e.target.value)}
+                    placeholder="Communication, IP, or working conditions..."
+                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                  />
+                </div>
+              )}
+            <div className="flex items-center justify-end gap-2">
               <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-950 disabled:opacity-50">Cancel</button>
-              <button type="button" disabled={saving} onClick={() => void saveAssignments()} className="inline-flex items-center gap-2 rounded-lg bg-amber-900 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{saving ? 'Saving…' : 'Confirm changes'}</button>
+              <button type="button" disabled={saving} onClick={() => void saveAssignments()} className="inline-flex items-center gap-2 rounded-lg bg-amber-900 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{saving ? 'Sending…' : assignedIds.length > 0 && selectedIds.length === 0 ? 'Confirm removal' : 'Submit Project Proposal'}</button>
             </div>
           </section>}
 
           <footer className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/90 p-4 shadow-xl backdrop-blur-xl">
-            <div><p className="text-sm font-semibold">{selectedIds.length > 1 ? `${selectedIds.length} existing freelancers selected` : `${selectedIds.length} of 1 freelancer selected`}</p><p className="mt-0.5 text-xs text-muted-foreground">Project access changes apply only after you save.</p></div>
-            <button type="button" disabled={contextLoading || !assignments || saving || !changed || invalidSelectionCount} onClick={() => { setConfirming(true); setSaveError(''); setSaveSuccess('') }} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
-              <Check className="size-4" aria-hidden="true" /> Review and save
+            <div><p className="text-sm font-semibold">{selectedIds.length > 1 ? `${selectedIds.length} existing freelancers selected` : `${selectedIds.length} of 1 freelancer selected`}</p><p className="mt-0.5 text-xs text-muted-foreground">{assignedIds.length > 0 && selectedIds.length === 0 ? 'Confirm to revoke current freelancer access.' : 'Sending a work proposal invites the freelancer without granting immediate project access.'}</p></div>
+            <button
+              type="button"
+              disabled={contextLoading || !assignments || saving || !changed || invalidSelectionCount}
+              onClick={() => {
+                if (assignedIds.length > 0 && selectedIds.length === 0) {
+                  setConfirming(true)
+                  setSaveError('')
+                  setSaveSuccess('')
+                } else {
+                  void startUnifiedProposal()
+                }
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
+              {assignedIds.length > 0 && selectedIds.length === 0 ? 'Review removal' : 'Send Work Proposal'}
             </button>
           </footer>
         </>

@@ -12,12 +12,15 @@ import {
   getClarificationSession,
   getSessionCostProposal,
   getSessionFeasibility,
+  listClientProposals,
   type ClarificationSession,
+  type ClientProposalSummaryItem,
   type FeasibilityReport,
   type ProjectCostCurrency,
   type ProjectCostProposal,
 } from '@/lib/clarification-api'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
+import { formatWorkflowStatusBadge, getClientProposalResumeTarget } from '@/lib/proposal-resume'
 
 function formatAmount(amount: number, currency: ProjectCostCurrency) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount)
@@ -29,6 +32,7 @@ export default function ProjectCostEstimatePage() {
   const [session, setSession] = useState<ClarificationSession | null>(null)
   const [report, setReport] = useState<FeasibilityReport | null>(null)
   const [proposal, setProposal] = useState<ProjectCostProposal | null>(null)
+  const [clientProposals, setClientProposals] = useState<ClientProposalSummaryItem[]>([])
   const [note, setNote] = useState('')
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -55,8 +59,12 @@ export default function ProjectCostEstimatePage() {
         if (reportResult.status === 'rejected') throw reportResult.reason
         if (proposalResult.status === 'rejected') throw proposalResult.reason
       } else {
-        const latestProposal = await getSessionCostProposal(loadedSession.session_id)
+        const [latestProposal, proposalsRes] = await Promise.all([
+          getSessionCostProposal(loadedSession.session_id),
+          listClientProposals({ sessionId: loadedSession.session_id }).catch(() => ({ items: [] as ClientProposalSummaryItem[] })),
+        ])
         setProposal(latestProposal)
+        setClientProposals(proposalsRes.items)
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The cost estimate could not be loaded. Try again.')
@@ -88,15 +96,15 @@ export default function ProjectCostEstimatePage() {
 
   useEffect(() => {
     const openProjectChat = () => {
-      if ((user?.role === 'CLIENT' || user?.role === 'FREELANCER') && proposal?.status === 'approved' && !proposal.is_stale) {
+      if (user?.role === 'CLIENT' || user?.role === 'FREELANCER' || user?.role === 'ADMIN') {
         setChatOpen(true)
         return
       }
-      setMessage('Project chat is available after the cost estimate is approved.')
+      setMessage('Project chat is available for project participants.')
     }
     window.addEventListener('briefready:open-project-chat', openProjectChat)
     return () => window.removeEventListener('briefready:open-project-chat', openProjectChat)
-  }, [proposal, user?.role])
+  }, [user?.role])
 
   async function decide(decision: 'approved' | 'rejected') {
     if (!session || !proposal || savingDecision) return
@@ -211,16 +219,57 @@ export default function ProjectCostEstimatePage() {
           </div>}
           <p className="mt-4 text-xs text-muted-foreground">This records a project estimate only. BriefReady does not collect or process payment.</p>
         </section>
+      ) : clientProposals.length > 0 ? (
+        <section className="glass-panel rounded-2xl border p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">Active Proposals &amp; Agreements</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                A detailed workstream cost estimate appears after a freelancer is assigned. Meanwhile, manage your active proposal, negotiation, or agreement below.
+              </p>
+            </div>
+            <button type="button" disabled={refreshing} onClick={() => void load(true)} className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60">
+              <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> Check estimate again
+            </button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {clientProposals.map((item) => {
+              const badge = formatWorkflowStatusBadge(item.workflow_status)
+              const resume = getClientProposalResumeTarget(item)
+              return (
+                <article key={item.request_id} className="rounded-xl border border-emerald-200 bg-white p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-sm text-foreground">{item.freelancer_name || 'Freelancer'}</span>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900">{badge.label}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {item.latest_budget != null ? `${item.latest_currency || 'INR'} ${item.latest_budget.toLocaleString()}` : 'Budget not set'}
+                    {item.latest_duration != null ? ` · ${item.latest_duration} ${item.latest_duration_unit || 'days'}` : ''}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Next: {item.next_action}</p>
+                  <Link href={resume.path} className="inline-flex items-center rounded-lg bg-[#075B46] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#094e3a]">
+                    {resume.label} →
+                  </Link>
+                </article>
+              )
+            })}
+          </div>
+        </section>
       ) : (
         <section className="glass-panel flex flex-col items-center rounded-2xl border p-10 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><CircleDollarSign className="size-6" aria-hidden="true" /></span>
           <h2 className="mt-3 text-lg font-semibold">No estimate was submitted for this project</h2>
-          <p className="mt-1 max-w-xl text-sm text-muted-foreground">Cost estimates are attached to one project. Make sure you opened the same project the freelancer priced. This page refreshes automatically while it is open.</p>
-          <button type="button" disabled={refreshing} onClick={() => void load(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> Check again</button>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">Select a freelancer and send a work proposal to begin commercial negotiation, or check again once the assigned freelancer submits a workstream cost estimate.</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`} className="inline-flex items-center gap-2 rounded-lg bg-[#075B46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#094e3a]">
+              Find Freelancer &amp; Send Proposal →
+            </Link>
+            <button type="button" disabled={refreshing} onClick={() => void load(true)} className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> Check again</button>
+          </div>
         </section>
       )}
 
-      {chatOpen && session && user?.id && (user.role === 'CLIENT' || user.role === 'FREELANCER') && proposal?.status === 'approved' && !proposal.is_stale && (
+      {chatOpen && session && user?.id && (user.role === 'CLIENT' || user.role === 'FREELANCER' || user.role === 'ADMIN') && (
         <ProjectChatSection sessionId={session.session_id} currentUserId={user.id} onClose={() => setChatOpen(false)} />
       )}
     </main>

@@ -8,6 +8,7 @@ import { ChevronUp, HelpCircle, LogOut, PanelLeftClose, Settings, User, X } from
 import { Logo, LogoMark } from '@/components/brand/logo'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { openClarifications, useAppState } from '@/lib/store'
+import { listFreelancerProjectRequests, PROJECT_REQUESTS_UPDATED_EVENT } from '@/lib/clarification-api'
 import { cn } from '@/lib/utils'
 import { ACCOUNT_NAV, ROLE_NAV, type CountKey, type NavItem } from './nav-config'
 import { useAuth } from '@/components/auth/auth-provider'
@@ -21,13 +22,39 @@ export function initials(name: string) {
     .join('')
 }
 
-function useCounts(): Record<CountKey, number> {
+function useCounts(role: string, pathname: string): Record<CountKey, number> {
   const { briefs } = useAppState()
+  const [pendingRequests, setPendingRequests] = useState(0)
+
+  useEffect(() => {
+    if (role !== 'FREELANCER') {
+      setPendingRequests(0)
+      return
+    }
+    let active = true
+    const loadCount = () => {
+      listFreelancerProjectRequests()
+        .then((res) => {
+          if (active) setPendingRequests(res.pending_count ?? 0)
+        })
+        .catch(() => {
+          // Keep previous count if offline/reloading
+        })
+    }
+    loadCount()
+    window.addEventListener(PROJECT_REQUESTS_UPDATED_EVENT, loadCount)
+    return () => {
+      active = false
+      window.removeEventListener(PROJECT_REQUESTS_UPDATED_EVENT, loadCount)
+    }
+  }, [role, pathname])
+
   return {
     all: briefs.length,
     pending: briefs.filter((b) => b.status === 'draft').length,
     clarifications: briefs.reduce((n, b) => n + openClarifications(b), 0),
     approved: briefs.filter((b) => b.status === 'approved').length,
+    pendingRequests,
   }
 }
 
@@ -41,7 +68,7 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
   const { profile } = useAppState()
   const { user, signOut } = useAuth()
-  const counts = useCounts()
+  const counts = useCounts(user?.role ?? 'CLIENT', useLocation().pathname)
   const pathname = useLocation().pathname
   const navigate = useNavigate()
   const role = user?.role ?? 'CLIENT'
@@ -118,10 +145,13 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           )}
           <Icon className="relative z-10 size-4 shrink-0" aria-hidden="true" />
           <span className={cn('relative z-10 flex-1 truncate', collapsed && 'lg:sr-only')}>{label}</span>
-          {item.count && (
+          {item.count && (item.count !== 'pendingRequests' || counts.pendingRequests > 0) && (
             <span
               className={cn(
-                'relative z-10 flex size-5 items-center justify-center rounded-full bg-white/80 text-[11px] font-semibold text-foreground/80',
+                'relative z-10 flex min-w-5 h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
+                item.count === 'pendingRequests'
+                  ? 'bg-brand text-brand-foreground'
+                  : 'bg-white/80 text-foreground/80',
                 collapsed && 'lg:hidden',
               )}
             >

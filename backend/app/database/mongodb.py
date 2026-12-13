@@ -121,6 +121,54 @@ def _create_indexes() -> None:
     # Project agreements
     database["project_agreements"].create_index("session_id", unique=True, background=True)
 
+    # Project assignment requests, negotiation offers, and pre-acceptance request messages
+    database["project_assignment_requests"].create_index("request_id", unique=True, background=True)
+    database["project_assignment_requests"].create_index(
+        [("session_id", 1), ("freelancer_id", 1), ("status", 1)], background=True
+    )
+    database["project_assignment_requests"].create_index(
+        [("freelancer_id", 1), ("status", 1), ("requested_at", -1)], background=True
+    )
+    database["project_assignment_requests"].create_index(
+        [("client_id", 1), ("status", 1), ("requested_at", -1)], background=True
+    )
+    database["project_request_offers"].create_index(
+        [("request_id", 1), ("version", 1)], unique=True, background=True
+    )
+    database["project_request_offers"].create_index(
+        [("request_id", 1), ("created_at", -1)], background=True
+    )
+    database["project_request_messages"].create_index(
+        [("request_id", 1), ("created_at", 1)], background=True
+    )
+    database["project_request_messages"].create_index(
+        [("request_id", 1), ("read_by_user_ids", 1)], background=True
+    )
+    database["project_request_messages"].create_index(
+        [("request_id", 1), ("idempotency_key", 1)],
+        unique=True,
+        partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        background=True,
+    )
+    database["project_input_files"].create_index("file_id", unique=True, background=True)
+    database["project_input_files"].create_index([("owner_id", 1), ("created_at", -1)], background=True)
+    database["project_request_meetings"].create_index(
+        [("request_id", 1), ("scheduled_start", 1)], background=True
+    )
+    database["project_agreement_versions"].create_index(
+        [("agreement_id", 1), ("version", 1)], unique=True, background=True
+    )
+    database["project_agreement_signatures"].create_index(
+        [("agreement_id", 1), ("agreement_version", 1), ("signer_id", 1)], unique=True, background=True
+    )
+    database["project_agreement_events"].create_index(
+        [("agreement_id", 1), ("timestamp", 1)], background=True
+    )
+    database["project_agreement_amendments"].create_index(
+        [("original_agreement_id", 1), ("amendment_version", 1)], unique=True, background=True
+    )
+    database["project_activations"].create_index("session_id", unique=True, background=True)
+
 
 def close() -> None:
     global _client, _status, _database_name
@@ -229,3 +277,63 @@ def project_reviews_collection() -> Collection | None:
     if _client is None:
         return None
     return _client[get_settings().mongodb_database]["project_reviews"]
+
+
+def project_assignment_requests_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_assignment_requests"]
+
+
+def project_request_offers_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_request_offers"]
+
+
+def project_request_messages_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_request_messages"]
+
+
+def project_input_files_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_input_files"]
+
+
+def project_request_meetings_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_request_meetings"]
+
+
+def project_agreement_versions_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_agreement_versions"]
+
+
+def project_agreement_signatures_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_agreement_signatures"]
+
+
+def project_agreement_events_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_agreement_events"]
+
+
+def project_agreement_amendments_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_agreement_amendments"]
+
+
+def project_activations_collection() -> Collection | None:
+    if _client is None:
+        return None
+    return _client[get_settings().mongodb_database]["project_activations"]

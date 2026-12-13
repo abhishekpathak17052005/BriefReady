@@ -17,10 +17,13 @@ from app.api.routes.feasibility_routes import router as feasibility_router
 from app.api.routes.freelancer_routes import router as freelancer_router
 from app.api.routes.health_routes import router as health_router
 from app.api.routes.implementation_plan_routes import router as implementation_plan_router
+from app.api.routes.meeting_routes import router as meeting_router
 from app.api.routes.notification_routes import router as notification_router
 from app.api.routes.profile_routes import router as profile_router
 from app.api.routes.project_agreement_routes import router as project_agreement_router
 from app.api.routes.project_chat_routes import router as project_chat_router
+from app.api.routes.project_input_routes import router as project_input_router
+from app.api.routes.project_request_routes import router as project_request_router
 from app.core.config import get_settings
 from app.core.request_context import request_id_var
 from app.database.mongodb import close, connect
@@ -128,12 +131,13 @@ async def add_security_headers(request, call_next):
     logger.info("Request received", extra={"request_id": request_id, "stage": "request", "status": "started"})
     content_length = request.headers.get("content-length")
     if content_length and request.url.path.startswith(settings.api_v1_prefix):
+        max_bytes = 8_388_608 if request.url.path == f"{settings.api_v1_prefix}/project-inputs/upload" else 1_048_576
         try:
-            if int(content_length) > 1_048_576:
+            if int(content_length) > max_bytes:
                 request_id_var.reset(token)
                 return JSONResponse(
                     status_code=413,
-                    content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body exceeds 1 MB limit", "request_id": request_id}},
+                    content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body exceeds allowed size limit", "request_id": request_id}},
                 )
         except ValueError:
             pass
@@ -170,7 +174,10 @@ app.include_router(feasibility_router, prefix=settings.api_v1_prefix)
 app.include_router(freelancer_router, prefix=settings.api_v1_prefix)
 app.include_router(health_router, prefix=settings.api_v1_prefix)
 app.include_router(implementation_plan_router, prefix=settings.api_v1_prefix)
+app.include_router(meeting_router, prefix=settings.api_v1_prefix)
 app.include_router(notification_router, prefix=settings.api_v1_prefix)
 app.include_router(profile_router, prefix=settings.api_v1_prefix)
 app.include_router(project_agreement_router, prefix=settings.api_v1_prefix)
 app.include_router(project_chat_router, prefix=settings.api_v1_prefix)
+app.include_router(project_input_router, prefix=settings.api_v1_prefix)
+app.include_router(project_request_router, prefix=settings.api_v1_prefix)

@@ -17,6 +17,15 @@ AgreementStatus = Literal[
     "ACCEPTED_BY_FREELANCER",
     "FULLY_EXECUTED",
 ]
+
+WorkflowAgreementState = Literal[
+    "DRAFT",
+    "IN_REVIEW",
+    "REVISION_REQUESTED",
+    "READY_TO_SIGN",
+    "PARTIALLY_SIGNED",
+    "EXECUTED",
+]
 PricingMethod = Literal["FIXED_PRICE", "HOURLY", "DAILY"]
 ProjectType = Literal["WEBSITE", "SOFTWARE", "DESIGN", "OTHER"]
 
@@ -105,11 +114,140 @@ class ProjectAgreementAcceptRequest(BaseModel):
     declared_accepted: Literal[True]
 
 
+class ProjectAgreementAmendmentEntry(BaseModel):
+    version: int
+    amended_by_id: str
+    amended_by_name: str
+    reason: str
+    amended_at: datetime
+
+
+class ProjectAgreementAmendmentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=3, max_length=600)
+    agreement: ProjectAgreementUpdateRequest
+
+
+class AgreementRevisionRequestPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    section: str = Field(min_length=2, max_length=120)
+    description: str = Field(min_length=3, max_length=1000)
+    requested_correction: str = Field(min_length=3, max_length=1000)
+
+
+class AgreementRevisionRequestDetail(BaseModel):
+    revision_request_id: str
+    section: str
+    description: str
+    requested_correction: str
+    requested_by_id: str
+    requested_by_name: str
+    requested_by_role: str
+    status: Literal["OPEN", "RESOLVED"] = "OPEN"
+    created_at: datetime
+
+
+class AgreementSigningSessionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    signature_name: SignatureName
+    declared_accepted: Literal[True]
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class AgreementSignatureDetail(BaseModel):
+    signature_id: str
+    agreement_id: str
+    agreement_version: int
+    signer_id: str
+    signer_role: Literal["CLIENT", "FREELANCER"]
+    signer_name: str
+    signature_provider: str
+    provider_transaction_id: str
+    document_hash: str
+    verification_status: str
+    evidence_ref: str
+    signed_at: datetime
+
+
+class AgreementVersionDetail(BaseModel):
+    agreement_id: str
+    version: int
+    workflow_state: WorkflowAgreementState
+    document_hash: str
+    created_at: datetime
+    frozen_at: datetime | None = None
+    executed_at: datetime | None = None
+
+
+class AgreementEventDetail(BaseModel):
+    event_id: str
+    agreement_id: str
+    version: int
+    actor_id: str
+    actor_role: str
+    event_type: str
+    event_metadata: dict = Field(default_factory=dict)
+    timestamp: datetime
+
+
+class CreateFormalAmendmentPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposed_changes: str = Field(min_length=5, max_length=2000)
+    affected_sections: list[str] = Field(default_factory=list, max_length=12)
+    cost_impact: str | None = Field(default=None, max_length=400)
+    timeline_impact: str | None = Field(default=None, max_length=400)
+
+
+class FormalAmendmentDetail(BaseModel):
+    amendment_id: str
+    original_agreement_id: str
+    amendment_version: int
+    request_id: str | None = None
+    proposed_changes: str
+    affected_sections: list[str] = Field(default_factory=list)
+    cost_impact: str | None = None
+    timeline_impact: str | None = None
+    status: Literal["PENDING_SIGNATURES", "EXECUTED"] = "PENDING_SIGNATURES"
+    document_hash: str
+    client_signed_at: datetime | None = None
+    freelancer_signed_at: datetime | None = None
+    executed_at: datetime | None = None
+    created_at: datetime
+
+
+class ExecutionStatusResponse(BaseModel):
+    session_id: str
+    execution_locked: bool = False
+    activation_status: Literal["NOT_ACTIVATED", "ACTIVE"] = "NOT_ACTIVATED"
+    agreement_id: str | None = None
+    agreement_version: int | None = None
+    request_id: str | None = None
+    assigned_freelancer_ids: list[str] = Field(default_factory=list)
+    activated_at: datetime | None = None
+
+
 class ProjectAgreementResponse(BaseModel):
     agreement_id: str
     session_id: str
+    request_id: str | None = None
+    agreed_offer_id: str | None = None
     version: int = 1
     status: AgreementStatus = "PENDING"
+    workflow_state: WorkflowAgreementState = "DRAFT"
+    template_id: str = "briefready-psa-v1"
+    template_version: str = "1.0"
+    document_hash: str | None = None
+    frozen_at: datetime | None = None
+    locked_at: datetime | None = None
+    execution_locked: bool = False
+    client_reviewed_at: datetime | None = None
+    freelancer_reviewed_at: datetime | None = None
+    revision_requests: list[AgreementRevisionRequestDetail] = Field(default_factory=list)
+    amendment_history: list[ProjectAgreementAmendmentEntry] = Field(default_factory=list)
     project_type: ProjectType = "SOFTWARE"
     city_state: str = ""
     client_name: str = ""

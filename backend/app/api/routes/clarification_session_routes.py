@@ -14,6 +14,8 @@ from app.schemas.clarification_session_schema import (
     RequirementsOutputContract,
     SubmitClarificationAnswerRequest,
     UpdateClarificationBriefRequest,
+    DiscoveryRecommendationResponse,
+    DiscoverySummaryResponse,
     ProjectListResponse,
 )
 from app.schemas.clarification_brief_schema import (
@@ -31,7 +33,9 @@ from app.services.clarification_session_service import (
     SessionConflictError,
     create_clarification_session,
     get_clarification_session,
+    get_discovery_summary,
     get_requirements_output_contract,
+    request_ai_decision_recommendation,
     submit_clarification_answer,
     list_clarification_sessions,
 )
@@ -82,8 +86,47 @@ async def create_session(
     _: None = Depends(require_csrf),
 ) -> ClarificationSessionResponse:
     enforce_ai_rate_limit(request, actor.id)
+    sections = [payload.project_description.strip()]
+    if payload.structured_inputs:
+        si = payload.structured_inputs
+        for label, val in (
+            ("Objectives", si.objectives),
+            ("Expected Functionalities", si.expected_functionalities),
+            ("Target Audience", si.target_audience),
+            ("Business Requirements", si.business_requirements),
+            ("Additional Instructions", si.additional_instructions),
+        ):
+            if val and val.strip():
+                sections.append(f"[{label}]\n{val.strip()}")
+    if payload.voice_transcript and payload.voice_transcript.strip():
+        sections.append(f"[Voice Transcript]\n{payload.voice_transcript.strip()}")
+    for ref in payload.website_references:
+        ref_parts = [f"URL: {ref.url}"]
+        if ref.title:
+            ref_parts.append(f"Title: {ref.title}")
+        if ref.typography:
+            ref_parts.append(f"Typography: {', '.join(ref.typography)}")
+        if ref.color_palette:
+            ref_parts.append(f"Colors: {', '.join(ref.color_palette)}")
+        if ref.navigation_items:
+            ref_parts.append(f"Navigation: {', '.join(ref.navigation_items)}")
+        if ref.visual_direction:
+            ref_parts.append(f"Notes: {ref.visual_direction}")
+        sections.append("[Reference Website]\n" + " | ".join(ref_parts))
+    if payload.attachment_file_ids:
+        from app.services.project_input_service import get_authorized_file_record
+
+        for fid in payload.attachment_file_ids:
+            try:
+                doc, _ = get_authorized_file_record(fid, actor)
+                extracted = str(doc.get("extracted_text") or "").strip()
+                if extracted:
+                    sections.append(f"[{str(doc.get('category', 'file')).upper()}: {doc.get('filename')}]\n{extracted[:3000]}")
+            except Exception:
+                continue
+    combined_description = "\n\n".join(sections)[:20000]
     try:
-        return await create_clarification_session(payload.project_description, actor)
+        return await create_clarification_session(combined_description, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI clarification service is unavailable") from exc
 
@@ -220,3 +263,26 @@ def retrieve_assignments(
     actor: AuthUser = Depends(require_project_owner_or_admin),
 ) -> ProjectAssignmentsResponse:
     return get_session_freelancer_assignments(session_id, actor)
+
+
+@router.post(
+    "/{session_id}/questions/{question_id}/recommend",
+    response_model=DiscoveryRecommendationResponse,
+)
+async def recommend_question_decision_endpoint(
+    session_id: SessionIdentifier,
+    question_id: str,
+    http_request: Request,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
+) -> DiscoveryRecommendationResponse:
+    enforce_ai_rate_limit(http_request, actor.id)
+    return await request_ai_decision_recommendation(session_id, question_id, actor)
+
+
+@router.get("/{session_id}/discovery-summary", response_model=DiscoverySummaryResponse)
+def retrieve_discovery_summary(
+    session_id: SessionIdentifier,
+    actor: AuthUser = Depends(require_project_read_access),
+) -> DiscoverySummaryResponse:
+    return get_discovery_summary(session_id, actor)

@@ -4,6 +4,7 @@ from ai_engine.app.nodes.analysis import (
     generate_clarification_followups as _generate_followups,
     generate_clarification_project_plan as _generate_clarification_plan,
     generate_clarification_technology_suggestions as _generate_technology_suggestions,
+    generate_decision_recommendation as _generate_decision_recommendation,
     explain_clarification_term as _explain_clarification_term,
 )
 from ai_engine.app.nodes.feasibility import (
@@ -73,6 +74,15 @@ async def generate_clarification_followups(context: dict) -> list[dict]:
         return await _generate_followups(context)
     except Exception:
         logger.exception("Clarification follow-up generation failed")
+        raise
+
+
+async def recommend_clarification_decision(context: dict) -> dict:
+    """Return an AI-assisted recommendation (advantages, limitations, suggested answer) for a question."""
+    try:
+        return await _generate_decision_recommendation(context)
+    except Exception:
+        logger.exception("Clarification decision recommendation failed")
         raise
 
 
