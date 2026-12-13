@@ -2,7 +2,7 @@
   "name": "briefready-frontend",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@12.3.4",
+  "packageManager": "pnpm@12.6.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

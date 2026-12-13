@@ -452,12 +452,12 @@ def test_app_url_sets_origin_and_spa_dist_serves_safely(tmp_path, monkeypatch):
     try:
         monkeypatch.setenv("APP_ENV", "production")
         monkeypatch.setenv("DEBUG", "false")
-        monkeypatch.setenv("APP_URL", "https://briefready.antideploy.app/")
+        monkeypatch.setenv("APP_URL", "https://briefready.example.com/")
         monkeypatch.delenv("CORS_ORIGINS", raising=False)
         monkeypatch.delenv("FRONTEND_ORIGINS", raising=False)
         monkeypatch.delenv("FRONTEND_URL", raising=False)
         cfg = get_settings()
-        assert cfg.frontend_origins == ["https://briefready.antideploy.app"]
+        assert cfg.frontend_origins == ["https://briefready.example.com"]
     finally:
         get_settings.cache_clear()
 
