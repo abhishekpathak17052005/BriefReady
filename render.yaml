@@ -3,11 +3,13 @@ services:
     runtime: static
     name: briefready-frontend
     rootDir: frontend
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm run build
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --no-prod && pnpm run build
     staticPublishPath: dist
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
       - key: VITE_API_BASE_URL
         value: https://briefready-ohq7.onrender.com
     routes:
