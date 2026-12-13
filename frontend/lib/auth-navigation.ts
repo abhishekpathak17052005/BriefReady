@@ -7,7 +7,12 @@ export function dashboardLandingPath(): string {
 }
 
 export function roleCanAccessDashboardPath(role: AuthRole, path: string): boolean {
-  if (path === '/dashboard' || path === '/dashboard/settings' || path === '/dashboard/help') return true
+  if (
+    path === '/dashboard'
+    || path === '/dashboard/settings'
+    || path === '/dashboard/help'
+    || path === '/dashboard/book-session'
+  ) return true
   if (/^\/dashboard\/clarification-sessions\/[^/]+\/assign-freelancers$/.test(path)) {
     return role === 'CLIENT' || role === 'ADMIN'
   }

@@ -14,6 +14,7 @@ import ClarificationBrief from './dashboard/clarification-sessions/[sessionId]/b
 import ClarificationFeasibility from './dashboard/clarification-sessions/[sessionId]/feasibility/page'
 import ClarificationImplementationPlan from './dashboard/clarification-sessions/[sessionId]/implementation-plan/page'
 import ProjectCostEstimate from './dashboard/clarification-sessions/[sessionId]/cost-estimate/page'
+import BookSession from './dashboard/book-session/page'
 import Settings from './dashboard/settings/page'
 import SignInPage from './sign-in/page'
 import SignUpPage from './sign-up/page'
@@ -232,6 +233,7 @@ export default function AppRouter() {
             <Route path="clients/:clientId" element={<PublicProfileRoutePage targetRole="CLIENT" />} />
           </Route>
           <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER', 'ADMIN']} />}>
+            <Route path="book-session" element={<BookSession />} />
             <Route path="clarification-sessions/:sessionId" element={<ClarificationSession />} />
             <Route path="clarification-sessions/:sessionId/feasibility" element={<ClarificationFeasibility />} />
             <Route path="clarification-sessions/:sessionId/cost-estimate" element={<ProjectCostEstimate />} />
