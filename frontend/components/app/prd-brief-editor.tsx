@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   Check,
   CheckCircle2,
   Loader2,
   Lock,
+  Pencil,
+  RotateCcw,
   Save,
   Sparkles,
   Undo2,
@@ -180,6 +181,22 @@ export function PrdBriefEditor({
   const [briefMutationStatus, setBriefMutationStatus] = useState<MutationStatus>('idle')
   const [briefMutationMessage, setBriefMutationMessage] = useState('')
   const [pageIndex, setPageIndex] = useState(0)
+  const originalBrief = useRef(initialBrief)
+
+  useEffect(() => {
+    const storageKey = `briefready:original-prd:${sessionId}:${initialBrief.brief_id}`
+    try {
+      const stored = window.localStorage.getItem(storageKey)
+      if (stored) {
+        const parsed = JSON.parse(stored) as ClarificationGeneratedBrief
+        if (parsed.brief_id === initialBrief.brief_id) originalBrief.current = parsed
+      } else {
+        window.localStorage.setItem(storageKey, JSON.stringify(initialBrief))
+      }
+    } catch {
+      originalBrief.current = initialBrief
+    }
+  }, [sessionId, initialBrief.brief_id])
 
   useEffect(() => {
     setSavedBrief(initialBrief)
@@ -424,21 +441,82 @@ export function PrdBriefEditor({
     setError('')
   }
 
+  async function resetToOriginal() {
+    if (readOnly || saving || approvingBrief) return
+    if (!window.confirm('Reset to Original will remove your saved PRD edits and restore the original generated brief. Continue?')) return
+    const original = originalBrief.current
+    const originalEdits = buildBriefEditsPayload(
+      original,
+      (original.deliverables ?? []).join('\n'),
+      (original.brief?.acceptance_criteria ?? []).join('\n'),
+      (original.out_of_scope ?? []).join('\n'),
+      {
+        problemStatement: original.problem_statement ?? '',
+        objectivesText: (original.objectives ?? []).join('\n'),
+        targetUsersText: (original.target_users ?? []).join('\n'),
+        userRolesText: (original.user_roles_and_permissions ?? []).join('\n'),
+        featuresText: (original.features_and_modules ?? []).join('\n'),
+        nfrText: (original.non_functional_requirements ?? []).join('\n'),
+        techReqText: (original.technical_requirements ?? []).join('\n'),
+        dependenciesText: (original.dependencies ?? []).join('\n'),
+        assumptionsText: (original.assumptions ?? []).join('\n'),
+      },
+    )
+    setSaving(true)
+    setError('')
+    try {
+      const updated = await updateClarificationBrief(sessionId, originalEdits)
+      setSavedBrief(updated)
+      setBrief(updated)
+      setDeliverablesText((updated.deliverables ?? []).join('\n'))
+      setCriteriaText((updated.brief?.acceptance_criteria ?? []).join('\n'))
+      setOutOfScopeText((updated.out_of_scope ?? []).join('\n'))
+      setProblemStatementText(updated.problem_statement ?? '')
+      setObjectivesText((updated.objectives ?? []).join('\n'))
+      setTargetUsersText((updated.target_users ?? []).join('\n'))
+      setUserRolesText((updated.user_roles_and_permissions ?? []).join('\n'))
+      setFeaturesText((updated.features_and_modules ?? []).join('\n'))
+      setNfrText((updated.non_functional_requirements ?? []).join('\n'))
+      setTechReqText((updated.technical_requirements ?? []).join('\n'))
+      setDependenciesText((updated.dependencies ?? []).join('\n'))
+      setAssumptionsText((updated.assumptions ?? []).join('\n'))
+      setEditing(false)
+      onSaved(updated)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The original PRD could not be restored.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   function navigateToSection(id: string) {
     const nextPage = PRD_CONTENT_SECTIONS.findIndex((item) => item.id === id)
     if (nextPage < 0) return
     setPageIndex(nextPage)
     window.requestAnimationFrame(() => {
-      document.querySelector('.prd-screen-document')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
   }
 
-  const activePage = PRD_CONTENT_SECTIONS[pageIndex]
+  useEffect(() => {
+    const sections = PRD_CONTENT_SECTIONS
+      .map((section, index) => ({ element: document.getElementById(section.id), index }))
+      .filter((item): item is { element: HTMLElement; index: number } => item.element instanceof HTMLElement)
+    if (!sections.length) return
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top)[0]
+      if (visible) {
+        const index = sections.find((item) => item.element === visible.target)?.index
+        if (index !== undefined) setPageIndex(index)
+      }
+    }, { rootMargin: '-15% 0px -70% 0px' })
+    sections.forEach(({ element }) => observer.observe(element))
+    return () => observer.disconnect()
+  }, [brief.brief_id])
 
-  function goToPage(nextPage: number) {
-    if (nextPage < 0 || nextPage >= PRD_CONTENT_SECTIONS.length) return
-    navigateToSection(PRD_CONTENT_SECTIONS[nextPage].id)
-  }
+  const activePage = PRD_CONTENT_SECTIONS[pageIndex]
 
   const textarea = (
     label: string,
@@ -498,44 +576,57 @@ export function PrdBriefEditor({
               </span>
             </div>
           </div>
-          {savedBrief.draft_status === 'approved' ? (
+          {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800" role="status">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-                PRD approved
-              </span>
-              {!readOnly && (
+              {savedBrief.draft_status === 'approved' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800" role="status">
+                  <CheckCircle2 className="size-4" aria-hidden="true" /> PRD approved
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void approveBrief()}
+                disabled={saving || hasUnsavedChanges || approvingBrief || savedBrief.draft_status === 'approved'}
+                title={hasUnsavedChanges ? 'Save your changes before approving the PRD.' : undefined}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {approvingBrief && savedBrief.draft_status !== 'approved' ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="size-4" aria-hidden="true" />}
+                Approve PRD
+              </button>
+              <button
+                type="button"
+                onClick={() => void undoApproval()}
+                disabled={saving || approvingBrief || savedBrief.draft_status !== 'approved'}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {approvingBrief && savedBrief.draft_status === 'approved' ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Undo2 className="size-4" aria-hidden="true" />}
+                Undo Approval
+              </button>
+            </div>
+          )}
+          {!readOnly && (
+            <div className="flex flex-wrap items-center gap-2">
+              {!editing && (
                 <button
                   type="button"
-                  onClick={() => void undoApproval()}
+                  onClick={() => setEditing(true)}
                   disabled={saving || approvingBrief}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {approvingBrief ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Undo2 className="size-4" aria-hidden="true" />
-                  )}
-                  {approvingBrief ? 'Undoing…' : 'Undo approval'}
+                  <Pencil className="size-4" aria-hidden="true" /> Edit PRD
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => void resetToOriginal()}
+                disabled={saving || approvingBrief}
+                title="Discard saved edits and restore the original generated PRD"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RotateCcw className="size-4" aria-hidden="true" /> Reset to Original
+              </button>
             </div>
-          ) : !readOnly ? (
-            <button
-              type="button"
-              onClick={() => void approveBrief()}
-              disabled={saving || hasUnsavedChanges || approvingBrief}
-              title={hasUnsavedChanges ? 'Save your changes before approving the PRD.' : undefined}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {approvingBrief ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-              )}
-              {approvingBrief ? 'Approving…' : 'Approve PRD'}
-            </button>
-          ) : null}
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
@@ -705,7 +796,7 @@ export function PrdBriefEditor({
         {/* Main White Document Canvas */}
         <div className="min-w-0">
           <article
-            className="prd-screen-document min-w-0 max-h-[calc(100vh-8rem)] overflow-y-auto rounded-md border border-slate-200/90 bg-white px-5 py-7 shadow-sm sm:px-10 sm:py-11"
+            className="prd-screen-document min-w-0 rounded-md border border-slate-200/90 bg-white px-5 py-7 shadow-sm sm:px-10 sm:py-11"
             aria-label="Product Requirements Document"
           >
             <nav
@@ -719,27 +810,9 @@ export function PrdBriefEditor({
                   <span className="ml-2 font-normal text-slate-600">{activePage?.title}</span>
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => goToPage(pageIndex - 1)}
-                  disabled={pageIndex === 0}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ArrowLeft className="size-3.5" aria-hidden="true" /> Previous
-                </button>
-                <button
-                  type="button"
-                  onClick={() => goToPage(pageIndex + 1)}
-                  disabled={pageIndex === PRD_CONTENT_SECTIONS.length - 1}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-800 px-3 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Next page <ArrowRight className="size-3.5" aria-hidden="true" />
-                </button>
-              </div>
             </nav>
 
-            <header hidden={pageIndex !== 0} className="mb-10 border-b-2 border-slate-900 pb-6">
+            <header className="mb-10 border-b-2 border-slate-900 pb-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800">
                   BriefReady · Product Requirements Document (PRD)
@@ -775,7 +848,7 @@ export function PrdBriefEditor({
             </header>
 
             {/* 01. Document information */}
-            <section id="prd-document-info" hidden={pageIndex !== 0} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-document-info" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="01" title="Document information" />
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full border-collapse text-left text-sm">
@@ -801,7 +874,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 02. Project overview */}
-            <section id="prd-overview" hidden={pageIndex !== 1} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-overview" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="02" title="Project overview" />
               {textarea('Executive summary', 'prd-overview-summary', brief.brief.overview, (value) => updateNarrative('overview', value), 4)}
               <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50/80 p-4">
@@ -820,7 +893,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 03. Problem statement and objectives */}
-            <section id="prd-problem-statement" hidden={pageIndex !== 2} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-problem-statement" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="03" title="Problem statement and objectives" />
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 p-4">
@@ -853,7 +926,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 04. Target users */}
-            <section id="prd-target-users" hidden={pageIndex !== 3} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-target-users" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="04" title="Target users" />
               {editing ? (
                 textarea('Target users · one persona or group per line', 'prd-target-users-input', targetUsersText, setTargetUsersText, 3, true)
@@ -867,7 +940,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 05. Scope and exclusions */}
-            <section id="prd-scope" hidden={pageIndex !== 4} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-scope" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="05" title="Scope and exclusions" />
               {textarea('In-scope narrative', 'prd-scope-narrative', brief.brief.scope, (value) => updateNarrative('scope', value), 5)}
               <div className="mt-5">
@@ -890,7 +963,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 06. Functional requirements */}
-            <section id="prd-requirements" hidden={pageIndex !== 5} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-requirements" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="06" title="Functional requirements" />
               <p className="mb-4 text-sm text-slate-600">
                 Tracked requirements are grouped by client verification status rather than inferred functional categories. Verified original client quotes and client answers are shown separately and cannot be edited here.
@@ -962,7 +1035,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 07. Non-functional requirements */}
-            <section id="prd-non-functional" hidden={pageIndex !== 6} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-non-functional" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="07" title="Non-functional requirements" />
               {editing ? (
                 textarea('Non-functional requirements · one item per line', 'prd-nfr-input', nfrText, setNfrText, 3, true)
@@ -976,7 +1049,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 08. User workflows */}
-            <section id="prd-workflows" hidden={pageIndex !== 7} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-workflows" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="08" title="User workflows & roles" />
               {editing ? (
                 textarea('User roles & permissions · one entry per line', 'prd-roles-input', userRolesText, setUserRolesText, 3, true)
@@ -993,7 +1066,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 09. Feature specifications */}
-            <section id="prd-features" hidden={pageIndex !== 8} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-features" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="09" title="Feature specifications & modules" />
               {editing ? (
                 textarea('Features & modules · one module per line', 'prd-features-input', featuresText, setFeaturesText, 4, true)
@@ -1010,7 +1083,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 10. Deliverables */}
-            <section id="prd-deliverables" hidden={pageIndex !== 9} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-deliverables" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="10" title="Deliverables" />
               {editing ? (
                 textarea('Deliverables checklist · one item per line', 'prd-deliverables', deliverablesText, setDeliverablesText, 4, true)
@@ -1039,7 +1112,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 11. Acceptance criteria */}
-            <section id="prd-acceptance-criteria" hidden={pageIndex !== 10} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-acceptance-criteria" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="11" title="Acceptance criteria" />
               {editing ? (
                 textarea('Acceptance criteria · one criterion per line', 'prd-criteria', criteriaText, setCriteriaText, 4, true)
@@ -1068,7 +1141,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 12. Technical considerations */}
-            <section id="prd-technical" hidden={pageIndex !== 11} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-technical" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="12" title="Technical specification & assumptions" />
               {editing ? (
                 <div className="space-y-4">
@@ -1157,7 +1230,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 13. Open decisions */}
-            <section id="prd-decisions" hidden={pageIndex !== 12} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-decisions" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="13" title="Open decisions" />
               {model.unresolved.length ? (
                 <div className="overflow-x-auto rounded-lg border border-amber-200">
@@ -1196,7 +1269,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 14. Client answers */}
-            <section id="prd-client-answers" hidden={pageIndex !== 13} className="prd-section mb-10 scroll-mt-24">
+            <section id="prd-client-answers" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="14" title="Client answers" />
               <p className="mb-3 text-xs text-slate-500">
                 Explicit client responses collected during clarification, presented separately from original request quotes.
@@ -1247,7 +1320,7 @@ export function PrdBriefEditor({
             </section>
 
             {/* 15. Approval and version history */}
-            <section id="prd-approvals" hidden={pageIndex !== 14} className="prd-section scroll-mt-24">
+            <section id="prd-approvals" className="prd-section scroll-mt-24">
               <SectionHeading number="15" title="Approval and version history" />
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full border-collapse text-left text-sm">
@@ -1305,7 +1378,7 @@ export function PrdBriefEditor({
               </div>
             </section>
 
-            <footer hidden={pageIndex !== PRD_CONTENT_SECTIONS.length - 1} className="mt-10 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
+            <footer className="mt-10 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
               Source client requests, verified evidence quotes, requirement statuses, and client answers are presented exactly as stored. Neither AI recommendations nor unresolved decisions constitute approved project scope.
             </footer>
           </article>
