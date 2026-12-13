@@ -50,6 +50,7 @@ import {
   getAllowedStepsForStatus,
   getClientProposalResumeTarget,
 } from '@/lib/proposal-resume'
+import { cameFromMyProjects, clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 
 type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error'
 type SecondaryTab = 'chat' | 'meetings' | 'context'
@@ -609,10 +610,11 @@ export function ClientProposalWorkspace() {
               Freelancers
             </Link>
             <Link
-              href="/dashboard"
+              href={projectBackHref(detail.session_id, '/dashboard')}
+              onClick={clearMyProjectsReturn}
               className="text-xs font-medium text-neutral-500 hover:text-emerald-800"
             >
-              Dashboard
+              {cameFromMyProjects(detail.session_id) ? 'My Projects' : 'Dashboard'}
             </Link>
           </div>
 

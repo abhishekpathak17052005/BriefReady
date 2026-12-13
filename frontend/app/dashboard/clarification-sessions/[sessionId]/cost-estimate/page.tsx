@@ -21,6 +21,7 @@ import {
 } from '@/lib/clarification-api'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { formatWorkflowStatusBadge, getClientProposalResumeTarget } from '@/lib/proposal-resume'
+import { cameFromMyProjects, clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 
 function formatAmount(amount: number, currency: ProjectCostCurrency) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount)
@@ -123,15 +124,16 @@ export default function ProjectCostEstimatePage() {
     }
   }
 
-  const backHref = user?.role === 'CLIENT'
+  const fallbackBackHref = user?.role === 'CLIENT'
     ? `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`
     : `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`
+  const backHref = projectBackHref(sessionId, fallbackBackHref)
   const canDecide = user?.role === 'CLIENT' && proposal?.status === 'pending' && !proposal.is_stale
 
   return (
     <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 pb-8">
-      <Link href={backHref} className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary">
-        <ArrowLeft className="size-4" aria-hidden="true" /> Back to project
+      <Link href={backHref} onClick={clearMyProjectsReturn} className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary">
+        <ArrowLeft className="size-4" aria-hidden="true" /> {cameFromMyProjects(sessionId) ? 'My Projects' : 'Back to project'}
       </Link>
 
       {user?.role === 'CLIENT' && <ProjectWorkflowProgress activeStep={6} costApprovalComplete={proposal?.status === 'approved' && !proposal.is_stale} />}

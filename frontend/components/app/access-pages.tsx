@@ -36,6 +36,7 @@ import {
 import type { AuthRole } from '@/lib/auth-api'
 import { projectEmptyState } from '@/lib/project-empty-state'
 import { formatWorkflowStatusBadge, getClientProposalResumeTarget } from '@/lib/proposal-resume'
+import { clearMyProjectsReturn, rememberMyProjectsReturn } from '@/lib/project-navigation'
 
 const PAGE_SIZE = 20
 
@@ -101,6 +102,7 @@ function ProjectList({ role }: { role: AuthRole }) {
   async function openClientProject(sessionId: string) {
     if (openingProjectId) return
     setOpeningProjectId(sessionId)
+    rememberMyProjectsReturn(sessionId)
     setOpenProjectError('')
     try {
       const session = await getClarificationSession(sessionId)
@@ -142,6 +144,7 @@ function ProjectList({ role }: { role: AuthRole }) {
         ? `${base}/proposal/${encodeURIComponent(activeRequest.request_id)}`
         : `${base}/cost-estimate`)
     } catch (cause) {
+      clearMyProjectsReturn()
       setOpenProjectError(cause instanceof Error ? cause.message : 'Could not check this project’s setup progress.')
     } finally {
       setOpeningProjectId('')
@@ -157,6 +160,10 @@ function ProjectList({ role }: { role: AuthRole }) {
   const [error, setError] = useState('')
   const [loadedIdentity, setLoadedIdentity] = useState('')
   const identity = `${role}:${user?.id ?? ''}`
+
+  useEffect(() => {
+    clearMyProjectsReturn()
+  }, [])
 
   useEffect(() => {
     let active = true
