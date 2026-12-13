@@ -25,6 +25,7 @@ from app.database.mongodb import (
     freelancer_profiles_collection,
     users_collection,
 )
+from app.core.encryption import decrypt_brief_document
 from app.core.stage_timing import trace_stage
 from app.core.request_context import current_request_id
 from app.core.config import get_settings
@@ -1061,8 +1062,10 @@ async def get_requirements_output_contract(
     if session.generated_brief_id:
         briefs = briefs_collection()
         if briefs is not None:
-            brief_doc = briefs.find_one(
-                {"brief_id": session.generated_brief_id, "clarification_session_id": session.session_id}
+            brief_doc = decrypt_brief_document(
+                briefs.find_one(
+                    {"brief_id": session.generated_brief_id, "clarification_session_id": session.session_id}
+                )
             )
             if isinstance(brief_doc, dict):
                 narrative = brief_doc.get("brief") or {}

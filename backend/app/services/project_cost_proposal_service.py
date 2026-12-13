@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from pymongo import ReturnDocument
 
+from app.core.encryption import decrypt_brief_document
 from app.database.mongodb import (
     briefs_collection,
     clarification_sessions_collection,
@@ -214,11 +215,13 @@ async def generate_project_cost_proposal_draft(
     briefs = briefs_collection()
     if briefs is not None and session.generated_brief_id:
         try:
-            brief_doc = briefs.find_one({
-                "brief_id": session.generated_brief_id,
-                "clarification_session_id": session.session_id,
-                "draft_status": "approved",
-            })
+            brief_doc = decrypt_brief_document(
+                briefs.find_one({
+                    "brief_id": session.generated_brief_id,
+                    "clarification_session_id": session.session_id,
+                    "draft_status": "approved",
+                })
+            )
         except Exception as exc:
             raise DatabaseError("The approved project brief could not be retrieved") from exc
         if brief_doc:

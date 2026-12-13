@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from ai_engine.app.nodes.feasibility import FEASIBILITY_PROMPT_VERSION
+from app.core.encryption import decrypt_brief_document
 from app.database.mongodb import (
     briefs_collection,
     clarification_sessions_collection,
@@ -126,7 +127,9 @@ def _load_linked_brief(brief_id: str | None, session_id: str) -> dict[str, Any] 
     if briefs is None:
         return None
     try:
-        document = briefs.find_one({"brief_id": brief_id, "clarification_session_id": session_id})
+        document = decrypt_brief_document(
+            briefs.find_one({"brief_id": brief_id, "clarification_session_id": session_id})
+        )
     except Exception as exc:
         raise DatabaseError("Generated brief could not be retrieved") from exc
     if document is None:

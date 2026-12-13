@@ -1,6 +1,30 @@
 export type AuthRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
-export interface AuthUser { id: string; full_name: string; email: string; role: AuthRole; status: 'ACTIVE' }
+export interface AuthUser { id: string; full_name: string; email: string; role: AuthRole; status: 'ACTIVE'; mfa_enabled?: boolean }
 export interface AuthResult { user: AuthUser }
+export interface AuthLoginResult {
+  user: AuthUser | null
+  mfa_required?: boolean
+  challenge_token?: string | null
+  masked_email?: string | null
+  expires_in_seconds?: number | null
+}
+export interface MfaChallengeResult {
+  challenge_token: string
+  masked_email: string
+  expires_in_seconds: number
+  message: string
+}
+export interface AuthSessionItem {
+  session_id: string
+  created_at: string
+  expires_at: string
+  last_seen_at?: string | null
+  device_label: string
+  is_current: boolean
+}
+export interface AuthSessionListResult {
+  items: AuthSessionItem[]
+}
 const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
 const API_BASE = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 let csrfToken: string | null = null
@@ -83,12 +107,12 @@ export async function refreshCsrfHeaders(): Promise<Record<string, string>> {
   clearCachedCsrfToken()
   return { 'X-CSRF-Token': (await csrf(true)) ?? '' }
 }
-async function mutate(path: string, body?: unknown) {
+async function mutate(path: string, body?: unknown, method: 'POST' | 'DELETE' = 'POST') {
   const attempt = async (forceRefresh: boolean) => {
     const headers = forceRefresh ? await refreshCsrfHeaders() : await csrfHeaders()
     return request(`${API_BASE}/api/v1/auth/${path}`, {
-      method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json', ...headers },
+      method, credentials: 'include',
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   }
@@ -110,10 +134,53 @@ export async function register(input: { full_name: string; email: string; passwo
   clearUserCache()
   return result
 }
-export async function login(input: { email: string; password: string }): Promise<AuthResult> {
-  const result = await mutate('login', input)
+export async function login(input: { email: string; password: string }): Promise<AuthLoginResult> {
+  const result = await mutate('login', input) as AuthLoginResult
+  if (!result.mfa_required) {
+    csrfToken = null
+    csrfFetchedAt = 0
+    clearUserCache()
+  }
+  return result
+}
+export async function verifyMfaLogin(input: { challenge_token: string; code: string }): Promise<AuthResult> {
+  const result = await mutate('mfa/verify-login', input) as AuthResult
   csrfToken = null
   csrfFetchedAt = 0
+  clearUserCache()
+  return result
+}
+export function resendMfaLogin(input: { challenge_token: string }): Promise<MfaChallengeResult> {
+  return mutate('mfa/resend', input)
+}
+export function requestMfaSetup(): Promise<MfaChallengeResult> {
+  return mutate('mfa/setup/request')
+}
+export async function confirmMfaSetup(input: { challenge_token: string; code: string }): Promise<AuthResult> {
+  const result = await mutate('mfa/setup/confirm', input) as AuthResult
+  csrfToken = null
+  csrfFetchedAt = 0
+  clearUserCache()
+  return result
+}
+export async function disableMfa(input: { password: string }): Promise<AuthResult> {
+  const result = await mutate('mfa/disable', input) as AuthResult
+  clearUserCache()
+  return result
+}
+export async function listActiveSessions(): Promise<AuthSessionListResult> {
+  const response = await request(`${API_BASE}/api/v1/auth/sessions`, { credentials: 'include' })
+  return decode(response)
+}
+export async function revokeSession(sessionId: string): Promise<{ message: string }> {
+  return mutate(`sessions/${encodeURIComponent(sessionId)}`, undefined, 'DELETE')
+}
+export function revokeOtherSessions(): Promise<{ message: string }> {
+  return mutate('sessions/revoke-others')
+}
+export async function revokeAllSessions(): Promise<{ message: string }> {
+  const result = await mutate('sessions/revoke-all') as { message: string }
+  clearCachedCsrfToken()
   clearUserCache()
   return result
 }

@@ -1,14 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from '@/lib/auth-api'
-import type { AuthRole, AuthUser } from '@/lib/auth-api'
+import type { AuthLoginResult, AuthRole, AuthUser } from '@/lib/auth-api'
 import { actions, migratePersistedWorkspace } from '@/lib/store'
 
 type AuthState = { status: 'loading' | 'authenticated' | 'unauthenticated' | 'error'; user: AuthUser | null; error: string | null;
-  signIn: (email: string, password: string) => Promise<AuthUser>;
+  signIn: (email: string, password: string) => Promise<AuthLoginResult>;
+  completeMfaSignIn: (challengeToken: string, code: string) => Promise<AuthUser>;
   signInDemo: (role: 'client' | 'freelancer') => Promise<AuthUser>;
   signUp: (input: { full_name: string; email: string; password: string; account_type: 'CLIENT' | 'FREELANCER' }) => Promise<AuthUser>;
-  signOut: () => Promise<void>; refreshSession: () => Promise<void> }
+  signOut: () => Promise<void>; refreshSession: () => Promise<void>; syncUser: (nextUser: AuthUser | null) => void }
 const AuthContext = createContext<AuthState | null>(null)
 function applyUser(user: AuthUser | null) {
   if (user) actions.saveProfile({ name: user.full_name, email: user.email, role: user.role as AuthRole })
@@ -40,7 +41,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { mounted.current = false }
   }, [refreshSession])
   const value = useMemo<AuthState>(() => ({ status, user, error,
-    async signIn(email, password) { const result = await api.login({ email, password }); setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated'); return result.user },
+    async signIn(email, password) {
+      const result = await api.login({ email, password })
+      if (result.mfa_required || !result.user) {
+        return result
+      }
+      setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated')
+      return result
+    },
+    async completeMfaSignIn(challengeToken, code) {
+      const result = await api.verifyMfaLogin({ challenge_token: challengeToken, code })
+      setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated')
+      return result.user
+    },
+    syncUser(nextUser) {
+      setUser(nextUser)
+      applyUser(nextUser)
+      setStatus(nextUser ? 'authenticated' : 'unauthenticated')
+    },
     async signInDemo(role) { const result = await api.demoLogin(role); setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated'); return result.user },
     async signUp(input) { const result = await api.register(input); setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated'); return result.user },
     async signOut() {

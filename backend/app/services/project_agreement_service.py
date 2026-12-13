@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from pymongo import ReturnDocument
 
+from app.core.encryption import decrypt_agreement_document, encrypt_agreement_document
 from app.database.mongodb import (
     clarification_sessions_collection,
     project_agreements_collection,
@@ -130,6 +131,7 @@ def _compute_status(
 
 
 def _to_response(doc: dict, session_doc: dict) -> ProjectAgreementResponse:
+    doc = decrypt_agreement_document(doc) or doc
     client_name, freelancer_names = _party_names(session_doc)
     assigned_ids = [str(fid) for fid in (session_doc.get("assigned_freelancer_ids") or []) if fid]
     client_acc = doc.get("client_acceptance")
@@ -180,7 +182,7 @@ def get_project_agreement(session_id: SessionIdentifier, actor: AuthUser) -> Pro
 
     session_doc = require_project_document(session_id, actor, access="read")
     canonical_id = _canonical_session_id(session_doc)
-    existing = agreements.find_one({"session_id": canonical_id})
+    existing = decrypt_agreement_document(agreements.find_one({"session_id": canonical_id}))
     if existing is not None:
         return _to_response(existing, session_doc)
 
@@ -225,7 +227,7 @@ def update_project_agreement(
 
     session_doc = require_project_document(session_id, actor, access="read")
     canonical_id = _canonical_session_id(session_doc)
-    existing = agreements.find_one({"session_id": canonical_id})
+    existing = decrypt_agreement_document(agreements.find_one({"session_id": canonical_id}))
 
     now = datetime.now(timezone.utc)
     next_version = int(existing.get("version") or 1) + 1 if existing is not None else 1
@@ -261,7 +263,8 @@ def update_project_agreement(
         "updated_at": now,
     }
     document["document_hash"] = _compute_document_hash(document)
-    agreements.update_one({"session_id": canonical_id}, {"$set": document}, upsert=True)
+    encrypted_doc = encrypt_agreement_document(document)
+    agreements.update_one({"session_id": canonical_id}, {"$set": encrypted_doc}, upsert=True)
 
     project_title, _ = _extract_project_context(session_doc)
     notify_project_participants(
@@ -300,7 +303,7 @@ def accept_project_agreement(
         raise ForbiddenError("Only the project client or an assigned freelancer can electronically accept this agreement")
 
     canonical_id = _canonical_session_id(session_doc)
-    existing = agreements.find_one({"session_id": canonical_id})
+    existing = decrypt_agreement_document(agreements.find_one({"session_id": canonical_id}))
     now = datetime.now(timezone.utc)
     if existing is None:
         initial = get_project_agreement(session_id, actor)
@@ -330,12 +333,14 @@ def accept_project_agreement(
 
     doc_hash = existing.get("document_hash") or _compute_document_hash(existing)
     if agreements.find_one({"session_id": canonical_id}) is None:
-        base_insert = {
-            **existing,
-            acceptance_field: acceptance_record,
-            "document_hash": doc_hash,
-            "updated_at": now,
-        }
+        base_insert = encrypt_agreement_document(
+            {
+                **existing,
+                acceptance_field: acceptance_record,
+                "document_hash": doc_hash,
+                "updated_at": now,
+            }
+        )
         agreements.update_one({"session_id": canonical_id}, {"$set": base_insert}, upsert=True)
         updated_doc = agreements.find_one({"session_id": canonical_id}) or base_insert
     else:

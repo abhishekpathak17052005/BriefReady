@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from app.core.encryption import decrypt_brief_document
 from app.database.mongodb import (
     assignment_audit_logs_collection,
     briefs_collection,
@@ -674,7 +675,7 @@ async def create_project_request(
     brief_doc = None
     brief_id = project.get("generated_brief_id")
     if briefs is not None and brief_id:
-        brief_doc = briefs.find_one({"brief_id": str(brief_id)})
+        brief_doc = decrypt_brief_document(briefs.find_one({"brief_id": str(brief_id)}))
 
     scope_snapshot = _extract_scope_snapshot(project, brief_doc)
     feas_snapshot = _extract_feasibility_snapshot(feas_report)
@@ -1529,7 +1530,7 @@ async def create_or_resume_proposal_draft(
     brief_doc = None
     brief_id = project.get("generated_brief_id")
     if briefs is not None and brief_id:
-        brief_doc = briefs.find_one({"brief_id": str(brief_id)})
+        brief_doc = decrypt_brief_document(briefs.find_one({"brief_id": str(brief_id)}))
 
     scope_snapshot = _extract_scope_snapshot(project, brief_doc)
     feas_snapshot = _extract_feasibility_snapshot(feas_report)

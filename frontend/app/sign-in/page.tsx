@@ -3,43 +3,128 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { useAuth } from '@/components/auth/auth-provider'
 import { Link } from '@/components/navigation/link'
+import * as authApi from '@/lib/auth-api'
 import { authenticatedDashboardPath } from '@/lib/auth-navigation'
-import { Briefcase, User } from 'lucide-react'
+import { Briefcase, KeyRound, ShieldCheck, User } from 'lucide-react'
 
 export default function SignInPage() {
   const auth = useAuth(); const navigate = useNavigate(); const location = useLocation()
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
-  const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
-  
+  const [error, setError] = useState(''); const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null)
+  const [mfaMaskedEmail, setMfaMaskedEmail] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+
+  function navigateToWorkspace(role: authApi.AuthRole) {
+    const requestedPath = (location.state as { from?: string } | null)?.from
+    navigate(authenticatedDashboardPath(role, requestedPath), { replace: true })
+  }
+
   async function handleSignIn(loginEmail: string, loginPassword: string) {
     if (busy) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setNotice('')
     try {
-      const user = await auth.signIn(loginEmail, loginPassword)
-      const requestedPath = (location.state as { from?: string } | null)?.from
-      navigate(authenticatedDashboardPath(user.role, requestedPath), { replace: true })
+      const result = await auth.signIn(loginEmail, loginPassword)
+      if (result.mfa_required && result.challenge_token) {
+        setMfaChallengeToken(result.challenge_token)
+        setMfaMaskedEmail(result.masked_email || loginEmail)
+        setOtpCode('')
+        setNotice(`Enter the 6-digit verification code sent to ${result.masked_email || loginEmail}.`)
+        return
+      }
+      if (result.user) navigateToWorkspace(result.user.role)
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not sign in. Please try again.') }
     finally { setBusy(false) }
   }
-  
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     await handleSignIn(email, password)
   }
 
+  async function submitMfa(event: FormEvent) {
+    event.preventDefault()
+    if (busy || !mfaChallengeToken) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const user = await auth.completeMfaSignIn(mfaChallengeToken, otpCode)
+      navigateToWorkspace(user.role)
+    }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Invalid verification code.') }
+    finally { setBusy(false) }
+  }
+
+  async function resendOtp() {
+    if (busy || !mfaChallengeToken) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const res = await authApi.resendMfaLogin({ challenge_token: mfaChallengeToken })
+      setNotice(res.message)
+    }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not resend verification code.') }
+    finally { setBusy(false) }
+  }
+
   async function handleDemoSignIn(role: 'client' | 'freelancer') {
     if (busy) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setNotice('')
     try {
       const user = await auth.signInDemo(role)
-      const requestedPath = (location.state as { from?: string } | null)?.from
-      navigate(authenticatedDashboardPath(user.role, requestedPath), { replace: true })
+      navigateToWorkspace(user.role)
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Demo sign-in is unavailable. Please try again.') }
     finally { setBusy(false) }
   }
-  
+
+  if (mfaChallengeToken) {
+    return (
+      <AuthShell mode="sign-in" title="Two-factor verification" subtitle={`Verify your sign-in with the 6-digit email code sent to ${mfaMaskedEmail}.`}>
+        <form onSubmit={submitMfa} className="flex flex-col gap-4">
+          {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+          {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
+          <label className="flex flex-col gap-1.5 text-xs font-semibold">
+            6-digit verification code
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="\d{6}"
+              maxLength={6}
+              autoComplete="one-time-code"
+              required
+              placeholder="123456"
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="h-11 rounded-xl border px-3 font-mono text-base tracking-[0.25em]"
+            />
+          </label>
+          <button disabled={busy || otpCode.length !== 6} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            {busy ? 'Verifying…' : 'Verify & sign in'}
+          </button>
+          <div className="flex items-center justify-between text-xs">
+            <button type="button" onClick={() => void resendOtp()} disabled={busy} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline disabled:opacity-50">
+              <KeyRound className="size-3.5" aria-hidden="true" /> Resend code
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMfaChallengeToken(null)
+                setOtpCode('')
+                setError('')
+                setNotice('')
+              }}
+              className="text-muted-foreground hover:text-foreground hover:underline"
+            >
+              Use another account
+            </button>
+          </div>
+        </form>
+      </AuthShell>
+    )
+  }
+
   return <AuthShell mode="sign-in" title="Welcome back" subtitle="Sign in to your BriefReady workspace to manage project briefs and clarifications.">
     {import.meta.env.DEV && <div className="mb-4 rounded-xl border border-brand/20 bg-secondary/50 p-3">
       <p className="mb-2 text-xs font-semibold text-primary">Quick demo access</p>

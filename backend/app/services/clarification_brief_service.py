@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from app.core.encryption import decrypt_brief_document, encrypt_brief_document
 from app.database.mongodb import briefs_collection, clarification_sessions_collection
 from ai_engine.app.nodes.analysis import PRD_PROMPT_VERSION
 from ai_engine.app.schemas import ClarificationProjectPlan, TechnologySuggestionResult
@@ -52,7 +53,8 @@ def _without_mongo_id(document: dict[str, Any]) -> dict[str, Any]:
     internal_fields = {
         "_id", "owner_id", "assigned_freelancer_ids", "authorization_revision", "_ai_metadata",
     }
-    return {key: value for key, value in document.items() if key not in internal_fields}
+    stripped = {key: value for key, value in document.items() if key not in internal_fields}
+    return decrypt_brief_document(stripped) or {}
 
 
 def _response_payload(session: ClarificationSessionResponse) -> dict[str, Any]:
@@ -274,8 +276,10 @@ async def generate_brief_from_clarification_session(
     prior_brief_doc = None
     if session.generated_brief_history:
         last_brief_id = session.generated_brief_history[-1]
-        prior_brief_doc = briefs.find_one(
-            {"brief_id": last_brief_id, "clarification_session_id": session.session_id}
+        prior_brief_doc = decrypt_brief_document(
+            briefs.find_one(
+                {"brief_id": last_brief_id, "clarification_session_id": session.session_id}
+            )
         )
     prior_approvals = (
         dict(prior_brief_doc.get("section_approvals", {}))
@@ -438,7 +442,7 @@ async def generate_brief_from_clarification_session(
         raise AIProcessingError("Clarification brief failed response validation") from exc
 
     storage_id = f"clarification-session:{session.session_id}:brief:v{version}"
-    brief_document = result.model_dump()
+    brief_document = encrypt_brief_document(result.model_dump())
     brief_document["_id"] = storage_id
     brief_document["_ai_metadata"] = {"prd_prompt_version": PRD_PROMPT_VERSION}
     try:
@@ -580,7 +584,7 @@ async def generate_brief_technology_suggestions(
     updated["updated_at"] = now
     try:
         result = ClarificationBriefResponse.model_validate(updated)
-        stored = result.model_dump()
+        stored = encrypt_brief_document(result.model_dump())
         stored["_id"] = existing["_id"]
         saved = briefs.replace_one(
             {
@@ -738,7 +742,7 @@ async def update_generated_clarification_brief(
         updated["change_history"] = history
         updated["updated_at"] = now
         result = ClarificationBriefResponse.model_validate(updated)
-        stored = result.model_dump()
+        stored = encrypt_brief_document(result.model_dump())
         stored["_id"] = existing.get("_id", f"clarification-session:{session_id}")
         saved = briefs.replace_one(
             {"_id": stored["_id"], "brief_id": brief_id, "clarification_session_id": str(session_id)},
@@ -833,7 +837,7 @@ async def update_clarification_brief_approvals(
     updated["updated_at"] = now
 
     result = ClarificationBriefResponse.model_validate(updated)
-    stored = result.model_dump()
+    stored = encrypt_brief_document(result.model_dump())
     stored["_id"] = existing.get("_id", f"clarification-session:{session_id}")
     saved = briefs.replace_one(
         {"_id": stored["_id"], "brief_id": brief_id, "clarification_session_id": str(session_id)},
