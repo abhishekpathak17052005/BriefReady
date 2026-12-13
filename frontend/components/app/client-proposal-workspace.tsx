@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { RequestMeetingsPanel } from '@/components/app/request-meetings-panel'
+import { parseServerDate } from '@/lib/utils'
 import {
   decideProjectRequestOffer,
   getFreelancerPublicProfile,
@@ -84,7 +85,7 @@ function formatCurrency(amount: number | null | undefined, currency?: string | n
 
 function formatDateTime(value?: string | null) {
   if (!value) return 'Just now'
-  const date = new Date(value)
+  const date = parseServerDate(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString(undefined, {
     month: 'short',

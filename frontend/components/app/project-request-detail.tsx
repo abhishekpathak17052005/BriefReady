@@ -39,11 +39,11 @@ import {
   type ProjectRequestMessage,
   type RequestMilestoneSuggestion,
 } from '@/lib/clarification-api'
-import { cn } from '@/lib/utils'
+import { cn, parseServerDate } from '@/lib/utils'
 
 function formatDate(iso?: string | null): string {
   if (!iso) return 'Not specified'
-  const date = new Date(iso)
+  const date = parseServerDate(iso)
   if (Number.isNaN(date.getTime())) return 'Not specified'
   return date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }

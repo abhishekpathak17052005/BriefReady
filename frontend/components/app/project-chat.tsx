@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ExternalLink, Loader2, MessageSquare, Send, Users } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
-import { cn } from '@/lib/utils'
+import { cn, parseServerDate } from '@/lib/utils'
 import type { AuthRole } from '@/lib/auth-api'
 import {
   listProjectChatMessages,
@@ -25,9 +25,12 @@ interface ProjectChatPopoverProps {
 }
 
 function formatMessageTime(iso: string): string {
-  const date = new Date(iso)
+  const date = parseServerDate(iso)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const now = new Date()
+  if (date.toDateString() === now.toDateString()) return time
+  return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
 }
 
 function formatRoleLabel(role: string): string {

@@ -12,6 +12,7 @@ import {
   Lock,
   Save,
   Sparkles,
+  Undo2,
   X,
 } from 'lucide-react'
 import type {
@@ -385,6 +386,26 @@ export function PrdBriefEditor({
     }
   }
 
+  async function undoApproval() {
+    if (readOnly || saving || approvingBrief || savedBrief.draft_status !== 'approved') return
+    setApprovingBrief(true)
+    setError('')
+    try {
+      // Revert every approved section to draft; PRD content is left untouched.
+      const reverted = Object.fromEntries(
+        Object.keys(PRD_APPROVAL_SECTIONS).map((section) => [section, 'draft' as BriefApprovalState]),
+      ) as Record<string, BriefApprovalState>
+      const updated = await updateBriefApprovals(sessionId, reverted)
+      setSavedBrief(updated)
+      setBrief(updated)
+      onSaved(updated)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The PRD approval could not be undone. Please try again.')
+    } finally {
+      setApprovingBrief(false)
+    }
+  }
+
   function cancelEdits() {
     setBrief(savedBrief)
     setDeliverablesText((savedBrief.deliverables ?? []).join('\n'))
@@ -478,10 +499,27 @@ export function PrdBriefEditor({
             </div>
           </div>
           {savedBrief.draft_status === 'approved' ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800" role="status">
-              <CheckCircle2 className="size-4" aria-hidden="true" />
-              PRD approved
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800" role="status">
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                PRD approved
+              </span>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => void undoApproval()}
+                  disabled={saving || approvingBrief}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {approvingBrief ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Undo2 className="size-4" aria-hidden="true" />
+                  )}
+                  {approvingBrief ? 'Undoing…' : 'Undo approval'}
+                </button>
+              )}
+            </div>
           ) : !readOnly ? (
             <button
               type="button"
@@ -667,11 +705,11 @@ export function PrdBriefEditor({
         {/* Main White Document Canvas */}
         <div className="min-w-0">
           <article
-            className="prd-screen-document min-w-0 rounded-md border border-slate-200/90 bg-white px-5 py-7 shadow-sm sm:px-10 sm:py-11"
+            className="prd-screen-document min-w-0 max-h-[calc(100vh-8rem)] overflow-y-auto rounded-md border border-slate-200/90 bg-white px-5 py-7 shadow-sm sm:px-10 sm:py-11"
             aria-label="Product Requirements Document"
           >
             <nav
-              className="sticky top-16 z-20 -mx-5 -mt-7 mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-5 py-3 shadow-sm backdrop-blur sm:-mx-10 sm:-mt-11 sm:px-10"
+              className="sticky top-0 z-20 -mx-5 -mt-7 mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-5 py-3 shadow-sm backdrop-blur sm:-mx-10 sm:-mt-11 sm:px-10"
               aria-label="PRD page navigation"
             >
               <div aria-live="polite" className="min-w-0">
