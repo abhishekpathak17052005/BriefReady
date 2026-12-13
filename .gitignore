@@ -37,3 +37,4 @@ backend/logs/
 
 
 .reticle-setup-crash.log
+backend/venv/

@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, FileText, Loader2, RotateCw } from 'lucide-react
 import { Link } from '@/components/navigation/link'
 const PrdBriefEditor = lazy(() => import('@/components/app/prd-brief-editor').then(mod => ({ default: mod.PrdBriefEditor })))
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
+import { cameFromMyProjects, clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 import {
   generateClarificationBrief,
   getClarificationBrief,
@@ -17,6 +18,7 @@ import {
 export default function ClientProjectBriefStep() {
   const { sessionId = '' } = useParams()
   const navigate = useNavigate()
+  const backHref = projectBackHref(sessionId, `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`)
   const [session, setSession] = useState<ClarificationSession | null>(null)
   const [brief, setBrief] = useState<ClarificationGeneratedBrief | null>(null)
   const [loading, setLoading] = useState(true)
@@ -91,8 +93,8 @@ export default function ClientProjectBriefStep() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`} className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-3.5" aria-hidden="true" /> Back to clarification quiz
+      <Link href={backHref} onClick={clearMyProjectsReturn} className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-3.5" aria-hidden="true" /> {cameFromMyProjects(sessionId) ? 'My Projects' : 'Back to clarification quiz'}
       </Link>
       <ProjectWorkflowProgress activeStep={3} />
 

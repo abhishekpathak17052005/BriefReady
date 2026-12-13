@@ -21,6 +21,7 @@ const ClarificationBrief = lazy(() => import('./dashboard/clarification-sessions
 const ClarificationFeasibility = lazy(() => import('./dashboard/clarification-sessions/[sessionId]/feasibility/page'))
 const ClarificationImplementationPlan = lazy(() => import('./dashboard/clarification-sessions/[sessionId]/implementation-plan/page'))
 const ProjectCostEstimate = lazy(() => import('./dashboard/clarification-sessions/[sessionId]/cost-estimate/page'))
+const BookSession = lazy(() => import('./dashboard/book-session/page'))
 const Settings = lazy(() => import('./dashboard/settings/page'))
 const SignInPage = lazy(() => import('./sign-in/page'))
 const SignUpPage = lazy(() => import('./sign-up/page'))
@@ -271,6 +272,7 @@ export default function AppRouter() {
             <Route path="agreements/:agreementId" element={<AgreementByIdRoute />} />
             <Route path="agreements/:agreementId/review" element={<AgreementByIdRoute />} />
             <Route path="agreements/:agreementId/sign" element={<AgreementByIdRoute />} />
+            <Route path="book-session" element={<BookSession />} />
             <Route path="clarification-sessions/:sessionId" element={<ClarificationSession />} />
             <Route path="clarification-sessions/:sessionId/feasibility" element={<ClarificationFeasibility />} />
             <Route path="clarification-sessions/:sessionId/cost-estimate" element={<ProjectCostEstimate />} />

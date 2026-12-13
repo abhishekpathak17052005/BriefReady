@@ -157,6 +157,8 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
               ? 'Project Workspace'
               : PAGE_TITLES[pathname] ?? 'Overview'
 
+  const showPeriodFilter = role === 'CLIENT' && pathname === '/dashboard'
+
   return (
     <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-3 border-b border-white/75 px-5 shadow-[0_2px_16px_rgba(11,93,69,0.04)] md:px-7">
       <button type="button" onClick={onOpenMobile} className="rounded-lg p-2 hover:bg-muted lg:hidden" aria-label="Open menu">
@@ -197,7 +199,8 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
             Chat
           </button>
         )}
-        <div className={cn('relative hidden md:block', role !== 'CLIENT' && 'hidden')}>
+        {showPeriodFilter && (
+        <div className="relative hidden md:block">
           <button
             type="button"
             onClick={() => setMenu(menu === 'period' ? null : 'period')}
@@ -240,8 +243,9 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
             )}
           </AnimatePresence>
         </div>
+        )}
 
-        {role === 'CLIENT' && (
+        {showPeriodFilter && (
           <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
         )}
 

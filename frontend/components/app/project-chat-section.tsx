@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Loader2, MessageSquare, Send, X } from 'lucide-react'
+import { parseServerDate } from '@/lib/utils'
 import {
   listProjectChatMessages,
   markProjectChatMessagesRead,
@@ -11,7 +12,7 @@ import {
 } from '@/lib/clarification-api'
 
 function messageTime(value: string) {
-  const date = new Date(value)
+  const date = parseServerDate(value)
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString()
 }
 

@@ -1,22 +1,24 @@
 import {
+  CalendarDays,
   CheckCircle2,
   ClipboardCheck,
+  FileText,
   FolderKanban,
   HelpCircle,
-  Inbox,
   LayoutGrid,
   MessageSquareText,
+  Plus,
   PlusSquare,
   Settings,
   ShieldCheck,
   ToggleRight,
-  UserCircle2,
+  User,
   Users,
   type LucideIcon,
 } from 'lucide-react'
 import type { AuthRole } from '@/lib/auth-api'
 
-export type CountKey = 'all' | 'pending' | 'clarifications' | 'approved' | 'pendingRequests'
+export type CountKey = 'all' | 'pending' | 'clarifications' | 'approved'
 
 export interface NavItem {
   href: string
@@ -44,21 +46,23 @@ export const ROLE_NAV: Record<AuthRole, NavItem[]> = {
   CLIENT: [
     { href: '/dashboard', label: 'Overview', icon: LayoutGrid },
     { href: '/dashboard/projects', label: 'My Projects', icon: FolderKanban },
-    { href: '/dashboard/new', label: 'Create Project', icon: PlusSquare },
-    { href: '/dashboard/briefs', label: 'Project Briefs', icon: ClipboardCheck },
-    { href: '/dashboard/profile', label: 'My Profile', icon: UserCircle2 },
+    { href: '/dashboard/new', label: 'Create Project', icon: Plus },
+    { href: '/dashboard/briefs', label: 'Project Briefs', icon: FileText },
+    { href: '/dashboard/book-session', label: 'Book a Session', icon: CalendarDays },
+    { href: '/dashboard/profile', label: 'My Profile', icon: User },
   ],
   FREELANCER: [
     { href: '/dashboard', label: 'Overview', icon: LayoutGrid },
-    { href: '/dashboard/project-requests', label: 'Project Requests', icon: Inbox, count: 'pendingRequests' },
     { href: '/dashboard/assigned', label: 'Assigned Projects', icon: FolderKanban },
-    { href: '/dashboard/profile', label: 'My Profile', icon: UserCircle2 },
+    { href: '/dashboard/book-session', label: 'Book a Session', icon: CalendarDays },
+    { href: '/dashboard/profile', label: 'My Profile', icon: User },
     { href: '/dashboard/availability', label: 'Availability', icon: ToggleRight },
   ],
   ADMIN: [
     { href: '/dashboard', label: 'Platform Overview', icon: LayoutGrid },
     { href: '/dashboard/admin#users', label: 'User Overview', icon: Users },
     { href: '/dashboard/admin#project-review', label: 'Project & Legacy Review', icon: ShieldCheck },
+    { href: '/dashboard/book-session', label: 'Book a Session', icon: CalendarDays },
   ],
 }
 
@@ -66,13 +70,13 @@ export const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Overview',
   '/dashboard/new': 'Create a New Project Brief',
   '/dashboard/briefs': 'My Briefs',
+  '/dashboard/book-session': 'Book a Session',
   '/dashboard/pending': 'Pending Approvals',
   '/dashboard/clarifications': 'Clarifications',
   '/dashboard/approved': 'Approved Briefs',
   '/dashboard/settings': 'Settings',
   '/dashboard/help': 'Help & Support',
   '/dashboard/projects': 'My Projects',
-  '/dashboard/project-requests': 'Project Requests',
   '/dashboard/assigned': 'Assigned Projects',
   '/dashboard/profile': 'My Profile',
   '/dashboard/availability': 'Availability',

@@ -38,6 +38,7 @@ import { PrdBriefEditor } from '@/components/app/prd-brief-editor'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { ProjectPhaseTimeline } from '@/components/app/project-phase-timeline'
 import { useAuth } from '@/components/auth/auth-provider'
+import { clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 
 const STATUS_GROUPS: { status: RequirementStatus; label: string; hint: string }[] = [
   { status: 'confirmed', label: 'Confirmed', hint: 'Supported by the original request or a client answer' },
@@ -746,7 +747,7 @@ export function ClarificationSessionPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href={user?.role === 'CLIENT' ? '/dashboard/projects' : '/dashboard'} id="clarification-session" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+      <Link href={user?.role === 'CLIENT' ? projectBackHref(sessionId, '/dashboard/projects') : '/dashboard'} onClick={clearMyProjectsReturn} id="clarification-session" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-3.5" aria-hidden="true" /> {user?.role === 'CLIENT' ? 'My projects' : 'Back to projects'}
       </Link>
 

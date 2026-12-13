@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { RequestMeetingsPanel } from '@/components/app/request-meetings-panel'
+import { parseServerDate } from '@/lib/utils'
 import {
   decideProjectRequestOffer,
   getFreelancerPublicProfile,
@@ -49,6 +50,7 @@ import {
   getAllowedStepsForStatus,
   getClientProposalResumeTarget,
 } from '@/lib/proposal-resume'
+import { cameFromMyProjects, clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 
 type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error'
 type SecondaryTab = 'chat' | 'meetings' | 'context'
@@ -84,7 +86,7 @@ function formatCurrency(amount: number | null | undefined, currency?: string | n
 
 function formatDateTime(value?: string | null) {
   if (!value) return 'Just now'
-  const date = new Date(value)
+  const date = parseServerDate(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString(undefined, {
     month: 'short',
@@ -608,10 +610,11 @@ export function ClientProposalWorkspace() {
               Freelancers
             </Link>
             <Link
-              href="/dashboard"
+              href={projectBackHref(detail.session_id, '/dashboard')}
+              onClick={clearMyProjectsReturn}
               className="text-xs font-medium text-neutral-500 hover:text-emerald-800"
             >
-              Dashboard
+              {cameFromMyProjects(detail.session_id) ? 'My Projects' : 'Dashboard'}
             </Link>
           </div>
 
