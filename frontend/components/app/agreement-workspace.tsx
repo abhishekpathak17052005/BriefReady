@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { useAuth } from '@/components/auth/auth-provider'
+import { clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 import {
   ApiRequestError,
   createFormalAmendment,
@@ -187,12 +188,21 @@ export function AgreementWorkspacePage({
     !isExecuted &&
     ((user?.role === 'CLIENT' && !agreement.client_acceptance) ||
       (user?.role === 'FREELANCER' && !agreement.freelancer_acceptance))
+  const fallbackBackHref = user?.role === 'CLIENT'
+    ? agreement.request_id
+      ? `/dashboard/clarification-sessions/${encodeURIComponent(agreement.session_id)}/proposal/${encodeURIComponent(agreement.request_id)}`
+      : '/dashboard/projects'
+    : agreement.request_id
+      ? `/dashboard/project-requests/${encodeURIComponent(agreement.request_id)}`
+      : '/dashboard'
+  const backHref = projectBackHref(agreement.session_id, fallbackBackHref)
 
   return (
     <div className="flex w-full flex-col gap-5 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
-          href={agreement.request_id ? `/dashboard/project-requests/${encodeURIComponent(agreement.request_id)}` : '/dashboard'}
+          href={backHref}
+          onClick={clearMyProjectsReturn}
           className="inline-flex items-center gap-1.5 rounded-lg border bg-white/85 px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />

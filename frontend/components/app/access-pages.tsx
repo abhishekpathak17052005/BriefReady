@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Activity,
@@ -21,6 +22,11 @@ import {
   ApiRequestError,
   listClarificationSessions,
   listClientProposals,
+  getClarificationSession,
+  getClarificationBrief,
+  getSessionFeasibility,
+  getSessionCostProposal,
+  getProjectAssignments,
   PROJECT_REQUESTS_UPDATED_EVENT,
   type AdminUserItem,
   type ClientProposalSummaryItem,
@@ -30,6 +36,7 @@ import {
 import type { AuthRole } from '@/lib/auth-api'
 import { projectEmptyState } from '@/lib/project-empty-state'
 import { formatWorkflowStatusBadge, getClientProposalResumeTarget } from '@/lib/proposal-resume'
+import { clearMyProjectsReturn, rememberMyProjectsReturn } from '@/lib/project-navigation'
 
 const PAGE_SIZE = 20
 
@@ -45,11 +52,15 @@ function ProjectCard({
   showLegacyAdoption = false,
   activeClients = [],
   onAdopted,
+  onOpen,
+  opening = false,
 }: {
   project: ProjectListItem
   showLegacyAdoption?: boolean
   activeClients?: AdminUserItem[]
   onAdopted?: () => void
+  onOpen?: () => void
+  opening?: boolean
 }) {
   const updated = new Date(project.updated_at).toLocaleDateString()
   return (
@@ -67,9 +78,9 @@ function ProjectCard({
         {project.progress.answered_questions} of {project.progress.total_questions} clarifications answered
         {project.has_brief ? ' · Brief available' : ''}
       </p>
-      <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`} className="mt-4 inline-flex rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
+      {onOpen ? <button type="button" onClick={onOpen} disabled={opening} className="mt-4 inline-flex rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">{opening ? 'Checking setup…' : 'Open project'}</button> : <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`} className="mt-4 inline-flex rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
         {project.has_brief ? 'Review project brief' : 'Open project details'}
-      </Link>
+      </Link>}
       {showLegacyAdoption && onAdopted && (
         <LegacyOwnerAdoptionControl
           sessionId={project.session_id}
@@ -84,6 +95,61 @@ function ProjectCard({
 function ProjectList({ role }: { role: AuthRole }) {
   const admin = role === 'ADMIN'
   const { user, refreshSession } = useAuth()
+  const navigate = useNavigate()
+  const [openingProjectId, setOpeningProjectId] = useState('')
+  const [openProjectError, setOpenProjectError] = useState('')
+
+  async function openClientProject(sessionId: string) {
+    if (openingProjectId) return
+    setOpeningProjectId(sessionId)
+    rememberMyProjectsReturn(sessionId)
+    setOpenProjectError('')
+    try {
+      const session = await getClarificationSession(sessionId)
+      const base = `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`
+      if (session.progress.completion_status !== 'complete') {
+        navigate(base)
+        return
+      }
+      if (!session.generated_brief_id) {
+        navigate(`${base}/brief`)
+        return
+      }
+      const brief = await getClarificationBrief(sessionId)
+      if (brief.draft_status !== 'approved') {
+        navigate(`${base}/brief`)
+        return
+      }
+      const feasibility = await getSessionFeasibility(sessionId)
+      if (!feasibility || feasibility.is_stale || !feasibility.is_approved) {
+        navigate(`${base}/feasibility`)
+        return
+      }
+      const [assignments, costProposal, proposals] = await Promise.all([
+        getProjectAssignments(sessionId),
+        getSessionCostProposal(sessionId),
+        listClientProposals({ sessionId }),
+      ])
+      if (!assignments.assigned_freelancers.some((item) => item.active) && !proposals.items.length) {
+        navigate(`${base}/assign-freelancers`)
+        return
+      }
+      if (!costProposal || costProposal.is_stale || costProposal.status !== 'approved') {
+        const activeRequest = proposals.items[0]
+        navigate(activeRequest ? getClientProposalResumeTarget(activeRequest).path : `${base}/cost-estimate`)
+        return
+      }
+      const activeRequest = proposals.items[0]
+      navigate(activeRequest
+        ? `${base}/proposal/${encodeURIComponent(activeRequest.request_id)}`
+        : `${base}/cost-estimate`)
+    } catch (cause) {
+      clearMyProjectsReturn()
+      setOpenProjectError(cause instanceof Error ? cause.message : 'Could not check this project’s setup progress.')
+    } finally {
+      setOpeningProjectId('')
+    }
+  }
   const [result, setResult] = useState<ProjectListResponse | null>(null)
   const [activeClients, setActiveClients] = useState<AdminUserItem[]>([])
   const [offset, setOffset] = useState(0)
@@ -94,6 +160,10 @@ function ProjectList({ role }: { role: AuthRole }) {
   const [error, setError] = useState('')
   const [loadedIdentity, setLoadedIdentity] = useState('')
   const identity = `${role}:${user?.id ?? ''}`
+
+  useEffect(() => {
+    clearMyProjectsReturn()
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -149,6 +219,7 @@ function ProjectList({ role }: { role: AuthRole }) {
       )}
 
       <div id="project-review" className="scroll-mt-24 flex flex-col gap-4">
+        {openProjectError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{openProjectError}</p>}
         <div className="glass-panel flex flex-wrap items-end gap-3 rounded-2xl border p-3">
           <label className="flex flex-col gap-1 text-xs font-medium">Project status
             <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-white/80 px-2.5 text-sm">
@@ -175,6 +246,8 @@ function ProjectList({ role }: { role: AuthRole }) {
                   <ProjectCard
                     key={project.session_id}
                     project={project}
+                    onOpen={role === 'CLIENT' ? () => void openClientProject(project.session_id) : undefined}
+                    opening={openingProjectId === project.session_id}
                     showLegacyAdoption={admin && scope === 'legacy'}
                     activeClients={activeClients}
                     onAdopted={() => setReloadTick((tick) => tick + 1)}

@@ -164,6 +164,8 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
               ? 'Project Workspace'
               : PAGE_TITLES[pathname] ?? 'Overview'
 
+  const showPeriodFilter = role === 'CLIENT' && pathname === '/dashboard'
+
   return (
     <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-1.5 border-b border-white/75 px-2 shadow-[0_2px_16px_rgba(11,93,69,0.04)] sm:gap-3 sm:px-5 md:px-7">
       <button ref={mobileTrigger} type="button" onClick={onOpenMobile} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted lg:hidden" aria-label="Open menu" aria-controls="workspace-navigation" aria-expanded={mobileOpen}>
@@ -237,7 +239,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
           </AnimatePresence>
         </div>}
 
-        {role === 'CLIENT' && (
+        {showPeriodFilter && (
           <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
         )}
 

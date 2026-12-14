@@ -18,6 +18,7 @@ import {
   type ProjectCostProposal,
 } from '@/lib/clarification-api'
 import { safeFeasibilityErrorMessage } from '@/lib/feasibility'
+import { cameFromMyProjects, clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 
 export default function ClarificationFeasibilityPage() {
   const { user } = useAuth()
@@ -32,6 +33,13 @@ export default function ClarificationFeasibilityPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [briefError, setBriefError] = useState('')
+  const reportHasRequiredConstraints = Boolean(
+    report?.budget_feasibility?.budget_provided && report?.timeline_feasibility?.deadline_provided,
+  )
+  const backHref = projectBackHref(
+    sessionId,
+    `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}${user?.role === 'CLIENT' ? '/brief' : ''}`,
+  )
 
   const handleCostProposalChange = useCallback((proposal: ProjectCostProposal | null) => {
     setCostProposal(proposal)
@@ -77,11 +85,12 @@ export default function ClarificationFeasibilityPage() {
   return (
     <div className="flex flex-col gap-4">
       <Link
-        href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}${user?.role === 'CLIENT' ? '/brief' : ''}`}
+        href={backHref}
+        onClick={clearMyProjectsReturn}
         className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
-        {user?.role === 'CLIENT' ? 'Back to project brief' : 'Back to clarification & PRD'}
+        {cameFromMyProjects(sessionId) ? 'My Projects' : user?.role === 'CLIENT' ? 'Back to project brief' : 'Back to clarification & PRD'}
       </Link>
 
       {user?.role === 'CLIENT' && (
@@ -141,13 +150,13 @@ export default function ClarificationFeasibilityPage() {
                       >
                         Next: Find a freelancer <ArrowRight className="size-4" aria-hidden="true" />
                       </button>}
-                      <button
+                      {reportHasRequiredConstraints && <button
                         type="button"
                         onClick={() => navigate(`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/cost-estimate`)}
                         className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50"
                       >
                         {costProposal ? 'Review cost estimate' : 'Check cost estimate'} <ArrowRight className="size-4" aria-hidden="true" />
-                      </button>
+                      </button>}
                     </div>
                   )}
                   {!report ? (

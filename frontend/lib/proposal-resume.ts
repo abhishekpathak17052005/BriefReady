@@ -33,6 +33,14 @@ export function getClientProposalResumeTarget(
   input: ResumableProposalInput,
 ): ProposalResumeTarget {
   if ((isWorkflowState(input) || isSummaryItem(input)) && input.resume_target?.path) {
+    // Some backend resume targets still point at the freelancer/admin request
+    // detail route. Clients must use the client proposal workspace route.
+    if (/^\/dashboard\/project-requests\/[^/?#]+(?:[?#].*)?$/.test(input.resume_target.path)) {
+      return {
+        ...input.resume_target,
+        path: `/dashboard/clarification-sessions/${encodeURIComponent(input.session_id)}/proposal/${encodeURIComponent(input.request_id)}`,
+      }
+    }
     return input.resume_target
   }
 

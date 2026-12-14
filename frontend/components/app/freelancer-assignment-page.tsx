@@ -46,6 +46,7 @@ import {
   type ProjectRequestSummary,
 } from '@/lib/clarification-api'
 import { getClientProposalResumeTarget } from '@/lib/proposal-resume'
+import { cameFromMyProjects, clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 
 const PAGE_SIZE = 12
 
@@ -419,10 +420,11 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   return (
     <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 pb-28">
       <Link
-        href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`}
+        href={projectBackHref(sessionId, `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`)}
+        onClick={clearMyProjectsReturn}
         className="inline-flex w-fit items-center gap-2 rounded-lg px-1 py-1 text-sm font-semibold text-muted-foreground transition hover:text-primary"
       >
-        <ArrowLeft className="size-4" aria-hidden="true" /> Back to feasibility report
+        <ArrowLeft className="size-4" aria-hidden="true" /> {cameFromMyProjects(sessionId) ? 'My Projects' : 'Back to feasibility report'}
       </Link>
 
       <ProjectWorkflowProgress activeStep={5} />

@@ -1,4 +1,6 @@
 import { Check, ArrowRight } from 'lucide-react'
+import * as ReactRouterDom from 'react-router-dom'
+import { Link } from '@/components/navigation/link'
 import { cn } from '@/lib/utils'
 
 const PROJECT_WORKFLOW_STEPS = [
@@ -19,6 +21,17 @@ export function ProjectWorkflowProgress({
   onFindFreelancer?: () => void
   costApprovalComplete?: boolean
 }) {
+  const params = ReactRouterDom.useParams()
+  const sessionId = params.sessionId ? encodeURIComponent(params.sessionId) : null
+  const sessionBase = sessionId ? `/dashboard/clarification-sessions/${sessionId}` : null
+  const stepHrefs: Array<string | null> = [
+    sessionBase ? null : '/dashboard/new',
+    sessionBase,
+    sessionBase ? `${sessionBase}/brief` : null,
+    sessionBase ? `${sessionBase}/feasibility` : null,
+    sessionBase ? `${sessionBase}/assign-freelancers` : null,
+    sessionBase ? `${sessionBase}/cost-estimate` : null,
+  ]
   return (
     <nav aria-label="Project setup progress" className="glass-panel min-w-0 rounded-xl border p-2.5 sm:p-3">
       <div className="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-center">
@@ -45,6 +58,21 @@ export function ProjectWorkflowProgress({
                 <span className={cn('text-xs leading-tight font-semibold', active ? 'text-emerald-950' : complete ? 'text-emerald-800' : 'text-slate-500')}>
                   {label}
                 </span>
+              </>
+            )
+            return (
+              <li key={label} aria-current={active ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-2">
+                {href ? (
+                  <Link
+                    href={href}
+                    aria-label={`Go to ${label}`}
+                    className="flex min-w-0 items-center gap-2 rounded-md hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <span className="flex min-w-0 items-center gap-2">{content}</span>
+                )}
                 {step < PROJECT_WORKFLOW_STEPS.length && (
                   <span aria-hidden="true" className={cn('hidden h-px min-w-2 flex-1 xl:block', complete ? 'bg-emerald-400' : 'bg-slate-200')} />
                 )}
