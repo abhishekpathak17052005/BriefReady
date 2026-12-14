@@ -141,7 +141,18 @@ def list_my_chat_threads(actor: AuthUser) -> ProjectChatThreadListResponse:
 
     session_docs = [
         doc
-        for doc in sessions.find(project_list_query(actor))
+        for doc in sessions.find(
+            project_list_query(actor),
+            {
+                "_id": 1,
+                "session_id": 1,
+                "owner_id": 1,
+                "assigned_freelancer_ids": 1,
+                "generated_brief_id": 1,
+                "original_request": 1,
+                "updated_at": 1,
+            },
+        )
         if doc.get("assigned_freelancer_ids")
     ]
     if not session_docs:

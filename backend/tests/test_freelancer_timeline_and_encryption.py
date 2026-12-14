@@ -74,10 +74,11 @@ def test_agreement_fallback_normalizes_bulleted_string_deliverables_and_missing_
     _wire_collections(monkeypatch, collections)
 
     # Force AI generation failure so fallback draft path runs after fallback material dict
+    import asyncio
     with patch.object(plan_service, "generate_implementation_plan", new=AsyncMock(side_effect=RuntimeError("AI offline"))):
         agr_doc = collections["project_agreements"].find_one({"_id": "AGR-7DE30FE4"})
         sess_doc = collections["clarification_sessions"].find_one({"_id": SESS_1})
-        res = plan_service.generate_timeline_from_executed_agreement(agr_doc, sess_doc, _freelancer())
+        res = asyncio.run(plan_service.generate_timeline_from_executed_agreement(agr_doc, sess_doc, _freelancer()))
 
     assert len(res.phases) == 3
     assert res.phases[0].deliverables == ["Mobile catalog web app"]

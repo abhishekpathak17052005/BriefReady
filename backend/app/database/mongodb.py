@@ -70,6 +70,7 @@ def _create_indexes() -> None:
     
     # Feasibility reports
     database["feasibility_reports"].create_index("session_id", background=True)
+    database["feasibility_reports"].create_index([("session_id", 1), ("report_version", -1)], background=True)
 
     # Implementation plans are immutable versioned proposals linked to session roots.
     database["implementation_plans"].create_index(

@@ -601,7 +601,7 @@ async def assess_clarification_session_feasibility(
     document["_id"] = storage_id
     document["_ai_metadata"] = {"feasibility_prompt_version": FEASIBILITY_PROMPT_VERSION}
     try:
-        reports.insert_one(document)
+        reports.replace_one({"_id": storage_id}, document, upsert=True)
     except Exception as exc:
         raise DatabaseError("Feasibility report could not be saved") from exc
 

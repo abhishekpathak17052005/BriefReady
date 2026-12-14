@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "perf",
   "description": "Backend DB and AI optimizations: add compound MongoDB indexes for feasibility_reports(session_id, report_version) and confirm implementation_plans sort index; add projections to list_my_chat_threads session query; fix generate_timeline_from_executed_agreement to actually invoke AI in async FastAPI context (currently always falls through to fallback because loop is not None in async FastAPI); add idempotency guard for concurrent feasibility insert; trim _current_material context to prevent oversized AI prompts. These are independent of FEAT-001.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Step 1 — Compound index for feasibility_reports. In backend/app/database/mongodb.py _create_indexes(): after `database['feasibility_reports'].create_index('session_id', background=True)` add `database['feasibility_reports'].create_index([('session_id', 1), ('report_version', -1)], background=True)`. This covers _list_session_reports() which sorts by report_version descending.",
     "Step 2 — Projection for list_my_chat_threads. In backend/app/services/project_chat_service.py list_my_chat_threads(): change `sessions.find(project_list_query(actor))` to `sessions.find(project_list_query(actor), {'_id': 1, 'session_id': 1, 'owner_id': 1, 'assigned_freelancer_ids': 1, 'generated_brief_id': 1, 'original_request': 1, 'updated_at': 1})`. Verify all fields accessed on session_docs are in the projection.",
@@ -20,5 +20,5 @@
     "cd /Users/adityak/Projects/BriefReady/backend && python -m pytest tests/ -q"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All 5 steps implemented. Step 3 (async timeline) required cascading test updates: 5 test functions made async (test_workflow_corrections, test_project_progress_and_payments x3) and 1 sync mock converted to async (test_deletion_and_execution_recovery). Two sync callers outside FastAPI (agreement_execution_service, _backfill_executed_agreements_for_actor) updated to use asyncio.run(). pytest-asyncio installed and pytest.ini added with asyncio_mode=auto to support async tests. FakeCollection.replace_one updated to respect fail_insert flag. 14 pre-existing failures confirmed unchanged by git stash comparison. All 424 passing tests remain green."
 }

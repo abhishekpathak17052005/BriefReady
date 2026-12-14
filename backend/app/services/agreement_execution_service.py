@@ -787,7 +787,8 @@ def activate_project_from_agreement(agreement_id: str, actor: AuthUser) -> Execu
         from app.services.project_progress_service import activate_executed_agreement_resilient
 
         updated_session_for_timeline = {**session_doc, "assigned_freelancer_ids": [freelancer_id]}
-        activate_executed_agreement_resilient(doc, updated_session_for_timeline, actor)
+        import asyncio as _asyncio
+        _asyncio.run(activate_executed_agreement_resilient(doc, updated_session_for_timeline, actor))
     except Exception:
         logger.exception("Post-agreement implementation timeline/execution initialization failed agreement_id=%s", doc["_id"])
 
