@@ -5,6 +5,8 @@ import { AlertTriangle, ArrowDown, ArrowUp, CalendarDays, CheckCircle2, Clock3, 
 import { Link } from '@/components/navigation/link'
 import {
   ApiRequestError,
+  addTimelinePhaseComment,
+  approveImplementationPlan,
   approvePhaseDeliverables,
   completeImplementationPhase,
   generateImplementationPlan,
