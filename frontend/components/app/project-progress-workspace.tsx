@@ -433,11 +433,15 @@ export function ProjectProgressWorkspace() {
         </nav>
       </header>
 
-      {activationStatus && activationStatus.timeline_operation_status !== 'COMPLETED' && (
+      {activationStatus &&
+        detail.total_phases === 0 &&
+        (activationStatus.timeline_operation_status === 'QUEUED' ||
+          activationStatus.timeline_operation_status === 'PROCESSING' ||
+          activationStatus.timeline_operation_status === 'FAILED') && (
         <div
-          role={activationStatus.timeline_operation_status === 'FAILED' ? 'alert' : 'status'}
+          role={activationStatus.timeline_operation_status === 'FAILED' && role === 'FREELANCER' ? 'alert' : 'status'}
           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            activationStatus.timeline_operation_status === 'FAILED'
+            activationStatus.timeline_operation_status === 'FAILED' && role === 'FREELANCER'
               ? 'border-amber-300 bg-amber-50 text-amber-950'
               : 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
           }`}
@@ -451,19 +455,19 @@ export function ProjectProgressWorkspace() {
             <div>
               <p className="font-semibold">
                 {activationStatus.timeline_operation_status === 'FAILED'
-                  ? 'Project active — timeline generation needs retry'
-                  : 'Generating phase-wise timeline...'}
+                  ? role === 'FREELANCER'
+                    ? 'Timeline generation failed. Review the error and retry.'
+                    : "The freelancer's timeline is not ready yet."
+                  : 'Freelancer is preparing the project timeline.'}
               </p>
               <p className="text-xs opacity-90">
-                {activationStatus.safe_error ||
-                  (activationStatus.timeline_operation_status === 'FAILED'
-                    ? 'Your agreement and project execution remain active. Retry timeline generation cleanly without duplicate records.'
-                    : 'Phases will appear here automatically as soon as generation completes.')}
-                {activationStatus.request_id ? ` (Request ID: ${activationStatus.request_id})` : ''}
+                {role === 'FREELANCER' && activationStatus.timeline_operation_status === 'FAILED'
+                  ? `${activationStatus.safe_error || 'Retry timeline generation safely.'}${activationStatus.request_id ? ` (Request ID: ${activationStatus.request_id})` : ''}`
+                  : 'You will be able to review phases, durations, and deliverables once the freelancer submits the timeline.'}
               </p>
             </div>
           </div>
-          {activationStatus.timeline_operation_status === 'FAILED' && (
+          {role === 'FREELANCER' && activationStatus.timeline_operation_status === 'FAILED' && (
             <button
               type="button"
               disabled={retryingTimeline}
@@ -471,10 +475,13 @@ export function ProjectProgressWorkspace() {
                 if (retryingTimeline || !sessionId) return
                 setRetryingTimeline(true)
                 setError('')
+                setNotice('')
                 try {
                   const updated = await retryProjectTimeline(sessionId)
                   setActivationStatus(updated)
-                  setNotice('Phase-wise timeline generated successfully.')
+                  if (updated.timeline_operation_status === 'COMPLETED' && updated.plan_id) {
+                    setNotice('Timeline draft generated and ready for your review.')
+                  }
                   await loadAll(true)
                 } catch (cause) {
                   const msg = cause instanceof Error ? cause.message : 'Unable to retry timeline generation.'
