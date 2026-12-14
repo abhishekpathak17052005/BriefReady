@@ -26,6 +26,7 @@ from app.database.mongodb import (
 )
 from app.schemas.auth_schema import AuthUser
 from app.schemas.project_request_schema import (
+    ChangeFreelancerPayload,
     ClientProjectRequestListResponse,
     ClientProposalListResponse,
     ClientProposalSummaryItem,
@@ -33,6 +34,7 @@ from app.schemas.project_request_schema import (
     CreateProjectRequestPayload,
     CreateProposalDraftPayload,
     FreelancerProjectRequestListResponse,
+    MAX_COUNTER_OFFERS,
     OfferDecisionPayload,
     ProjectRequestClientPreview,
     ProjectRequestDetailResponse,
@@ -70,8 +72,16 @@ from app.utils.exceptions import (
 
 logger = logging.getLogger("briefready")
 
-ACTIVE_REQUEST_STATUSES = {"PENDING", "NEGOTIATING"}
-TERMINAL_REQUEST_STATUSES = {"ACCEPTED", "REJECTED", "WITHDRAWN", "EXPIRED"}
+ACTIVE_REQUEST_STATUSES = {"PENDING", "NEGOTIATING", "COUNTER_LIMIT_REACHED"}
+COUNTER_ELIGIBLE_STATUSES = {"PENDING", "NEGOTIATING"}
+TERMINAL_REQUEST_STATUSES = {
+    "ACCEPTED",
+    "REJECTED",
+    "WITHDRAWN",
+    "WITHDRAWN_BY_CLIENT",
+    "FREELANCER_CHANGED",
+    "EXPIRED",
+}
 
 
 def _now_utc() -> datetime:
@@ -493,6 +503,41 @@ def compute_proposal_workflow_state(
             resume_label = "Resume Negotiation"
             resume_desc = "Continue negotiating terms with the freelancer."
         path = f"{base_path}?step=negotiation"
+    elif status == "COUNTER_LIMIT_REACHED":
+        current_step = "negotiation"
+        active_section = None
+        if latest_offer is not None:
+            sender_role = str(latest_offer.get("sender_role") or "")
+            dec = str(latest_offer.get("decision_status") or "PENDING")
+            if sender_role == "FREELANCER" and dec == "PENDING":
+                workflow_status = "COUNTER_OFFER_RECEIVED"
+                negotiation_status = "COUNTER_LIMIT_REACHED"
+                client_decision = "PENDING"
+                freelancer_decision = "COUNTER_OFFERED"
+                next_action = "Accept or reject final counter-offer (2 of 2)"
+                resume_label = "Review Final Counter-Offer"
+                resume_desc = f"Final counter-offer v{latest_offer_version} reached the 2-counter-offer limit."
+            elif sender_role == "CLIENT" and dec == "PENDING":
+                workflow_status = "WAITING_FOR_FREELANCER"
+                negotiation_status = "COUNTER_LIMIT_REACHED"
+                client_decision = "COUNTER_OFFERED"
+                freelancer_decision = "PENDING"
+                next_action = "Waiting for freelancer decision on final counter-offer"
+                resume_label = "View Final Counter-Offer"
+                resume_desc = f"Awaiting freelancer decision on final counter-offer v{latest_offer_version}."
+            else:
+                workflow_status = "COUNTER_LIMIT_REACHED"
+                negotiation_status = "COUNTER_LIMIT_REACHED"
+                next_action = "Choose another freelancer or withdraw request"
+                resume_label = "Resolve Negotiation Limit"
+                resume_desc = "Maximum of 2 counter-offers reached without agreement."
+        else:
+            workflow_status = "COUNTER_LIMIT_REACHED"
+            negotiation_status = "COUNTER_LIMIT_REACHED"
+            next_action = "Choose another freelancer or withdraw request"
+            resume_label = "Resolve Negotiation Limit"
+            resume_desc = "Maximum of 2 counter-offers reached without agreement."
+        path = f"{base_path}?step=negotiation"
     elif status == "READY_FOR_AGREEMENT":
         client_decision = "ACCEPTED"
         freelancer_decision = "ACCEPTED"
@@ -599,6 +644,10 @@ def _build_summary(doc: dict[str, Any], actor: AuthUser) -> ProjectRequestSummar
         expires_at=doc.get("expires_at"),
         updated_at=doc["updated_at"],
         version=int(doc.get("version", 1)),
+        counter_offer_count=int(doc.get("counter_offer_count") or 0),
+        max_counter_offers=int(doc.get("max_counter_offers") or MAX_COUNTER_OFFERS),
+        negotiation_limit_reached=bool(doc.get("negotiation_limit_reached", False)),
+        final_decision=doc.get("final_decision"),
     )
 
 
@@ -1184,7 +1233,8 @@ async def withdraw_project_request(
         {"request_id": request_id, "status": {"$in": list(withdrawable)}, "version": expected_version},
         {
             "$set": {
-                "status": "WITHDRAWN",
+                "status": "WITHDRAWN_BY_CLIENT",
+                "final_decision": "WITHDRAWN_BY_CLIENT",
                 "decision_reason": payload.reason.strip() if payload.reason else None,
                 "responded_at": now,
                 "updated_at": now,
@@ -1229,8 +1279,18 @@ async def submit_project_request_offer(
         raise DatabaseError("Negotiation storage is unavailable")
 
     doc = _expire_if_needed(_load_authorized_request(request_id, actor))
-    if doc["status"] not in ACTIVE_REQUEST_STATUSES:
+    if doc["status"] not in COUNTER_ELIGIBLE_STATUSES:
+        if doc["status"] == "COUNTER_LIMIT_REACHED" or doc.get("negotiation_limit_reached") or int(doc.get("counter_offer_count") or 0) >= MAX_COUNTER_OFFERS:
+            raise ConflictError(
+                "Maximum of 2 counter-offers reached for this project request. Accept or reject the final offer, choose another freelancer, or withdraw."
+            )
         raise ConflictError(f"Cannot submit an offer when request is {doc['status']}")
+
+    current_counter_count = int(doc.get("counter_offer_count") or 0)
+    if current_counter_count >= MAX_COUNTER_OFFERS or doc.get("negotiation_limit_reached"):
+        raise ConflictError(
+            "Maximum of 2 counter-offers reached for this project request. Accept or reject the final offer, choose another freelancer, or withdraw."
+        )
 
     project = sessions.find_one({"_id": doc["session_id"]})
     if project is None:
@@ -1243,6 +1303,32 @@ async def submit_project_request_offer(
     latest_offer = offers_col.find_one({"request_id": request_id}, sort=[("version", -1)])
     next_version = int(latest_offer["version"]) + 1 if latest_offer else 1
     now = _now_utc()
+    next_counter_count = current_counter_count + 1
+    limit_reached = next_counter_count >= MAX_COUNTER_OFFERS
+    next_status = "COUNTER_LIMIT_REACHED" if limit_reached else "NEGOTIATING"
+
+    # Atomically claim the counter-offer slot before persisting the offer so concurrent requests cannot exceed 2.
+    updated_req = requests.find_one_and_update(
+        {
+            "request_id": request_id,
+            "status": {"$in": list(COUNTER_ELIGIBLE_STATUSES)},
+            "version": int(doc.get("version", 1)),
+        },
+        {
+            "$set": {
+                "status": next_status,
+                "current_offer_version": next_version,
+                "max_counter_offers": MAX_COUNTER_OFFERS,
+                "negotiation_limit_reached": limit_reached,
+                "updated_at": now,
+            },
+            "$inc": {"counter_offer_count": 1, "version": 1},
+        },
+        return_document=ReturnDocument.AFTER,
+    )
+    if updated_req is None:
+        raise ConflictError("Counter-offer limit reached or request state changed concurrently; reload and retry")
+
     offer_id = str(uuid4())
     offer_doc = {
         "_id": offer_id,
@@ -1278,18 +1364,6 @@ async def submit_project_request_offer(
     offers_col.update_many(
         {"request_id": request_id, "_id": {"$ne": offer_id}, "decision_status": "PENDING"},
         {"$set": {"decision_status": "SUPERSEDED", "decision_at": now}},
-    )
-
-    requests.update_one(
-        {"request_id": request_id, "status": {"$in": list(ACTIVE_REQUEST_STATUSES)}},
-        {
-            "$set": {
-                "status": "NEGOTIATING",
-                "current_offer_version": next_version,
-                "updated_at": now,
-            },
-            "$inc": {"version": 1},
-        },
     )
 
     recipient_id = str(doc["client_id"]) if actor.id == str(doc["freelancer_id"]) else str(doc["freelancer_id"])
@@ -1383,6 +1457,7 @@ async def decide_project_request_offer(
             {
                 "$set": {
                     "status": "READY_FOR_AGREEMENT",
+                    "final_decision": "AGREED",
                     "agreed_offer_id": str(offer_doc["_id"]),
                     "agreed_terms_snapshot": agreed_terms,
                     "responded_at": now,
@@ -1392,10 +1467,24 @@ async def decide_project_request_offer(
             },
         )
     else:
+        limit_reached = bool(doc.get("negotiation_limit_reached")) or int(doc.get("counter_offer_count") or 0) >= MAX_COUNTER_OFFERS
+        set_on_reject: dict[str, Any] = {"updated_at": now}
+        if limit_reached:
+            set_on_reject["status"] = "COUNTER_LIMIT_REACHED"
+            set_on_reject["final_decision"] = "FINAL_OFFER_REJECTED"
         requests.update_one(
             {"request_id": request_id},
-            {"$set": {"updated_at": now}, "$inc": {"version": 1}},
+            {"$set": set_on_reject, "$inc": {"version": 1}},
         )
+        if limit_reached:
+            create_notification(
+                recipient_id=str(doc["client_id"]),
+                notification_type="PROJECT_NEGOTIATION_LIMIT_REACHED",
+                title="Negotiation limit reached",
+                message=f"The final counter-offer for \"{doc.get('project_title')}\" was declined. Choose another freelancer or withdraw this request.",
+                related_session_id=str(doc["session_id"]),
+                link=f"/dashboard/clarification-sessions/{doc['session_id']}/proposal/{request_id}",
+            )
 
     notif_type = (
         "PROJECT_TERMS_AGREED"
@@ -1549,6 +1638,10 @@ def _build_workflow_response(doc: dict[str, Any], actor: AuthUser) -> ProposalWo
         resume_target=wf["resume_target"],
         unread_messages_count=unread_count,
         agreement_id=wf["agreement_id"],
+        counter_offer_count=int(doc.get("counter_offer_count") or 0),
+        max_counter_offers=int(doc.get("max_counter_offers") or MAX_COUNTER_OFFERS),
+        negotiation_limit_reached=bool(doc.get("negotiation_limit_reached", False)),
+        final_decision=doc.get("final_decision"),
         updated_at=doc["updated_at"],
         version=int(doc.get("version", 1)),
     )
@@ -1577,7 +1670,7 @@ async def create_or_resume_proposal_draft(
         {
             "session_id": str(session_id),
             "freelancer_id": freelancer_id,
-            "status": {"$in": ["DRAFT", "PENDING", "NEGOTIATING", "READY_FOR_AGREEMENT", "ACCEPTED"]},
+            "status": {"$in": ["DRAFT", "PENDING", "NEGOTIATING", "COUNTER_LIMIT_REACHED", "READY_FOR_AGREEMENT", "ACCEPTED"]},
         },
         sort=[("updated_at", -1)],
     )
@@ -1622,10 +1715,43 @@ async def create_or_resume_proposal_draft(
     now = _now_utc()
     request_id = str(uuid4())
 
-    initial_draft = (
-        payload.draft.model_dump(mode="json", exclude={"expected_version"})
-        if payload.draft is not None
-        else {
+    if payload.draft is not None:
+        initial_draft = payload.draft.model_dump(mode="json", exclude={"expected_version"})
+    elif payload.reuse_from_request_id:
+        prev_req = requests.find_one(
+            {
+                "request_id": payload.reuse_from_request_id.strip(),
+                "session_id": str(session_id),
+                "client_id": str(project.get("owner_id") or actor.id),
+            }
+        )
+        prev_draft = dict(prev_req.get("proposal_draft") or {}) if prev_req else {}
+        prev_budget = (prev_req.get("client_budget") or {}) if prev_req else {}
+        prev_tl = (prev_req.get("client_target_timeline") or {}) if prev_req else {}
+        prev_cond = (prev_req.get("conditions") or {}) if prev_req else {}
+        initial_draft = {
+            "selected_section": "scope",
+            "completed_sections": ["scope"] if prev_req else [],
+            "scope_reviewed": True if prev_req else False,
+            "budget_amount": prev_draft.get("budget_amount") or prev_budget.get("amount"),
+            "currency": prev_draft.get("currency") or prev_budget.get("currency") or "INR",
+            "payment_type": prev_draft.get("payment_type") or prev_cond.get("payment_type") or "FIXED",
+            "advance_terms": prev_draft.get("advance_terms") or prev_cond.get("advance_terms"),
+            "remaining_payment_conditions": prev_draft.get("remaining_payment_conditions") or prev_cond.get("remaining_payment_conditions"),
+            "proposed_start_date": prev_draft.get("proposed_start_date") or prev_cond.get("proposed_start_date"),
+            "target_completion_date": prev_draft.get("target_completion_date") or prev_tl.get("target_date"),
+            "estimated_duration": prev_draft.get("estimated_duration") or prev_tl.get("duration"),
+            "duration_unit": prev_draft.get("duration_unit") or prev_tl.get("unit") or "days",
+            "delivery_expectations": prev_draft.get("delivery_expectations") or prev_cond.get("delivery_expectations"),
+            "revision_rounds": prev_draft.get("revision_rounds") if prev_draft.get("revision_rounds") is not None else prev_cond.get("revision_rounds"),
+            "communication_expectations": prev_draft.get("communication_expectations") or prev_cond.get("communication_expectations"),
+            "meeting_expectations": prev_draft.get("meeting_expectations") or prev_cond.get("meeting_expectations"),
+            "support_requirements": prev_draft.get("support_requirements") or prev_cond.get("support_maintenance_conditions"),
+            "conditions_note": prev_draft.get("conditions_note") or prev_cond.get("other_conditions"),
+            "message": prev_draft.get("message"),
+        }
+    else:
+        initial_draft = {
             "selected_section": "scope",
             "completed_sections": [],
             "scope_reviewed": False,
@@ -1633,7 +1759,6 @@ async def create_or_resume_proposal_draft(
             "payment_type": "FIXED",
             "duration_unit": "days",
         }
-    )
 
     doc = {
         "_id": request_id,
@@ -1674,6 +1799,10 @@ async def create_or_resume_proposal_draft(
         "expires_at": None,
         "updated_at": now,
         "version": 1,
+        "counter_offer_count": 0,
+        "max_counter_offers": MAX_COUNTER_OFFERS,
+        "negotiation_limit_reached": False,
+        "final_decision": None,
     }
     requests.insert_one(doc)
     return await get_project_request_detail(request_id, actor)
@@ -2070,6 +2199,10 @@ def list_client_proposals(actor: AuthUser, session_id: UUID | None = None) -> Cl
                 unread_messages_count=unread,
                 needs_client_action=needs_action,
                 agreement_id=wf["agreement_id"],
+                counter_offer_count=int(doc.get("counter_offer_count") or 0),
+                max_counter_offers=int(doc.get("max_counter_offers") or MAX_COUNTER_OFFERS),
+                negotiation_limit_reached=bool(doc.get("negotiation_limit_reached", False)),
+                final_decision=doc.get("final_decision"),
                 last_activity_at=last_activity,
                 updated_at=doc["updated_at"],
             )
@@ -2081,3 +2214,54 @@ def list_client_proposals(actor: AuthUser, session_id: UUID | None = None) -> Cl
         total=len(items),
         action_required_count=action_required_count,
     )
+
+
+async def change_freelancer_for_request(
+    request_id: str,
+    payload: ChangeFreelancerPayload,
+    actor: AuthUser,
+) -> ProjectRequestDetailResponse:
+    """Close the current request as FREELANCER_CHANGED while preserving all offers, messages, brief, and feasibility."""
+    requests = project_assignment_requests_collection()
+    if requests is None:
+        raise DatabaseError("Project request storage is unavailable")
+    doc = _expire_if_needed(_load_authorized_request(request_id, actor))
+    if actor.role == "CLIENT" and str(doc["client_id"]) != actor.id:
+        raise NotFoundError("Project request was not found")
+    if actor.role not in {"CLIENT", "ADMIN"}:
+        raise InvalidInputError("Only the project client can change the freelancer")
+
+    changeable = ACTIVE_REQUEST_STATUSES | {"DRAFT"}
+    if doc["status"] not in changeable:
+        raise ConflictError(f"Cannot change freelancer for a request in {doc['status']} status")
+
+    was_draft = doc["status"] == "DRAFT"
+    now = _now_utc()
+    expected_version = int(doc.get("version", 1))
+    updated = requests.find_one_and_update(
+        {"request_id": request_id, "status": {"$in": list(changeable)}, "version": expected_version},
+        {
+            "$set": {
+                "status": "FREELANCER_CHANGED",
+                "final_decision": "FREELANCER_CHANGED",
+                "decision_reason": payload.reason.strip() if payload.reason else "Client chose to select another freelancer.",
+                "responded_at": now,
+                "updated_at": now,
+            },
+            "$inc": {"version": 1},
+        },
+        return_document=ReturnDocument.AFTER,
+    )
+    if updated is None:
+        raise ConflictError("Project request state changed concurrently; reload and retry")
+
+    if not was_draft:
+        create_notification(
+            recipient_id=str(doc["freelancer_id"]),
+            notification_type="PROJECT_FREELANCER_CHANGED",
+            title="Project engagement closed",
+            message=f"The client selected another collaborator for \"{doc.get('project_title')}\".",
+            related_session_id=str(doc["session_id"]),
+            link="/dashboard/project-requests",
+        )
+    return await get_project_request_detail(request_id, actor)

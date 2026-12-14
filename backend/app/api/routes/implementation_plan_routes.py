@@ -14,17 +14,23 @@ from app.schemas.implementation_plan_schema import (
     ImplementationPlanApprovalRequest,
     ImplementationPlanFeedbackRequest,
     ImplementationPlanResponse,
+    PhaseRevisionRequest,
+    PhaseTransitionRequest,
     ProjectReviewRequest,
     ProjectReviewResponse,
 )
 from app.security.resource_access import SessionIdentifier
 from app.services.implementation_plan_service import (
     approve_implementation_plan,
+    approve_phase_deliverables,
     complete_implementation_phase,
     generate_initial_implementation_plan,
     get_project_review,
     get_current_implementation_plan,
     request_implementation_plan_adjustment,
+    request_phase_revision,
+    start_implementation_phase,
+    submit_phase_for_review,
     submit_project_review,
 )
 
@@ -92,6 +98,62 @@ def complete_implementation_phase_route(
     _: None = Depends(require_csrf),
 ) -> ImplementationPlanResponse:
     return complete_implementation_phase(session_id, phase_id, request, actor)
+
+
+@router.post(
+    "/{session_id}/implementation-plan/phases/{phase_id}/start",
+    response_model=ImplementationPlanResponse,
+)
+def start_implementation_phase_route(
+    session_id: SessionIdentifier,
+    phase_id: str,
+    request: PhaseTransitionRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    return start_implementation_phase(session_id, phase_id, request, actor)
+
+
+@router.post(
+    "/{session_id}/implementation-plan/phases/{phase_id}/submit-review",
+    response_model=ImplementationPlanResponse,
+)
+def submit_phase_for_review_route(
+    session_id: SessionIdentifier,
+    phase_id: str,
+    request: PhaseTransitionRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    return submit_phase_for_review(session_id, phase_id, request, actor)
+
+
+@router.post(
+    "/{session_id}/implementation-plan/phases/{phase_id}/client-approve",
+    response_model=ImplementationPlanResponse,
+)
+def approve_phase_deliverables_route(
+    session_id: SessionIdentifier,
+    phase_id: str,
+    request: PhaseTransitionRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    return approve_phase_deliverables(session_id, phase_id, request, actor)
+
+
+@router.post(
+    "/{session_id}/implementation-plan/phases/{phase_id}/request-revision",
+    response_model=ImplementationPlanResponse,
+)
+def request_phase_revision_route(
+    session_id: SessionIdentifier,
+    phase_id: str,
+    request: PhaseRevisionRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    return request_phase_revision(session_id, phase_id, request, actor)
 
 
 @router.get(
