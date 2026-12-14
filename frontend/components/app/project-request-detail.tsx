@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from '@/components/navigation/link'
+import { MilestoneProposalPanel } from '@/components/app/milestone-proposal-panel'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -291,7 +292,18 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
   }
 
   const badge = requestStatusBadge(detail.status)
-  const canRespond = detail.status === 'PENDING' || detail.status === 'NEGOTIATING'
+  const counterOfferCount = detail.counter_offer_count ?? 0
+  const maxCounterOffers = detail.max_counter_offers ?? 2
+  const negotiationLimitReached = Boolean(
+    detail.negotiation_limit_reached ||
+      detail.status === 'COUNTER_LIMIT_REACHED' ||
+      counterOfferCount >= maxCounterOffers,
+  )
+  const canRespond =
+    detail.status === 'PENDING' ||
+    detail.status === 'NEGOTIATING' ||
+    detail.status === 'COUNTER_LIMIT_REACHED'
+  const canCounterOffer = canRespond && !negotiationLimitReached
   const feas = detail.feasibility_summary
   const latestOffer = detail.latest_offer
 
@@ -603,16 +615,24 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
         ) : null}
       </section>
 
+      {/* G2. Mutual Milestone Structure Negotiation */}
+      <MilestoneProposalPanel
+        requestId={detail.request_id}
+        defaultTotal={detail.latest_offer?.proposed_budget ?? detail.client_budget?.amount ?? null}
+        defaultCurrency={detail.latest_offer?.currency ?? detail.client_budget?.currency ?? 'INR'}
+        onUpdated={() => void loadDetail()}
+      />
+
       {/* H. Negotiation & Offer History */}
       <section id="negotiate" className="glass-panel rounded-2xl border p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-foreground">Negotiation &amp; Counter-Offers</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Propose revised budget, timeline, milestones, or scope assumptions. Rejecting an offer keeps the request open for further negotiation.
+              Propose revised budget, timeline, milestones, or scope assumptions. Counter-offers used: {counterOfferCount} of {maxCounterOffers}.
             </p>
           </div>
-          {canRespond ? (
+          {canCounterOffer ? (
             <button
               type="button"
               onClick={() => setShowNegotiateForm((prev) => !prev)}
@@ -620,13 +640,17 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
             >
               {showNegotiateForm ? 'Close Counter-Offer Form' : 'Negotiate Proposal'}
             </button>
+          ) : negotiationLimitReached ? (
+            <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+              Counter-offer limit ({counterOfferCount}/{maxCounterOffers}) reached
+            </span>
           ) : null}
         </div>
 
         {offerError ? <p role="alert" className="mt-3 text-xs font-medium text-rose-700">{offerError}</p> : null}
         {offerSuccess ? <p role="status" className="mt-3 text-xs font-medium text-emerald-800">{offerSuccess}</p> : null}
 
-        {showNegotiateForm && canRespond ? (
+        {showNegotiateForm && canCounterOffer ? (
           <form onSubmit={handleSubmitOffer} className="mt-4 space-y-4 rounded-xl border border-border bg-white/85 p-4">
             <div className="grid gap-3 md:grid-cols-4">
               <div>

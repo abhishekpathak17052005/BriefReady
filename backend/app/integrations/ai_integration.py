@@ -77,7 +77,7 @@ async def generate_clarification_followups(context: dict) -> Any:
 
 async def recommend_clarification_decision(context: dict) -> Any:
     return await _invoke_configured_ai(
-        "ai_engine.app.services.ai_service:recommend_clarification_decision",
+        "recommend_clarification_decision",
         context,
     )
 

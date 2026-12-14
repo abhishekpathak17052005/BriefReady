@@ -1,4 +1,5 @@
 import {
+  Activity,
   CheckCircle2,
   ClipboardCheck,
   FolderKanban,
@@ -46,12 +47,14 @@ export const ROLE_NAV: Record<AuthRole, NavItem[]> = {
     { href: '/dashboard/projects', label: 'My Projects', icon: FolderKanban },
     { href: '/dashboard/new', label: 'Create Project', icon: PlusSquare },
     { href: '/dashboard/briefs', label: 'Project Briefs', icon: ClipboardCheck },
+    { href: '/dashboard/project-progress', label: 'Project Progress', icon: Activity },
     { href: '/dashboard/profile', label: 'My Profile', icon: UserCircle2 },
   ],
   FREELANCER: [
     { href: '/dashboard', label: 'Overview', icon: LayoutGrid },
     { href: '/dashboard/project-requests', label: 'Project Requests', icon: Inbox, count: 'pendingRequests' },
     { href: '/dashboard/assigned', label: 'Assigned Projects', icon: FolderKanban },
+    { href: '/dashboard/project-progress', label: 'Project Progress', icon: Activity },
     { href: '/dashboard/profile', label: 'My Profile', icon: UserCircle2 },
     { href: '/dashboard/availability', label: 'Availability', icon: ToggleRight },
   ],
@@ -74,6 +77,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/dashboard/projects': 'My Projects',
   '/dashboard/project-requests': 'Project Requests',
   '/dashboard/assigned': 'Assigned Projects',
+  '/dashboard/project-progress': 'Project Progress',
   '/dashboard/profile': 'My Profile',
   '/dashboard/availability': 'Availability',
   '/dashboard/admin': 'Platform Administration',

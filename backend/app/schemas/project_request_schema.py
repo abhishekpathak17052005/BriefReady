@@ -6,14 +6,19 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+MAX_COUNTER_OFFERS = 2
+
 ProjectRequestStatus = Literal[
     "DRAFT",
     "PENDING",
     "NEGOTIATING",
+    "COUNTER_LIMIT_REACHED",
     "READY_FOR_AGREEMENT",
     "ACCEPTED",
     "REJECTED",
     "WITHDRAWN",
+    "WITHDRAWN_BY_CLIENT",
+    "FREELANCER_CHANGED",
     "EXPIRED",
 ]
 
@@ -91,6 +96,10 @@ class RejectProjectRequestPayload(BaseModel):
 
 
 class WithdrawProjectRequestPayload(BaseModel):
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class ChangeFreelancerPayload(BaseModel):
     reason: str | None = Field(default=None, max_length=1000)
 
 
@@ -226,6 +235,10 @@ class ProjectRequestSummary(BaseModel):
     expires_at: datetime | None = None
     updated_at: datetime
     version: int = 1
+    counter_offer_count: int = 0
+    max_counter_offers: int = MAX_COUNTER_OFFERS
+    negotiation_limit_reached: bool = False
+    final_decision: str | None = None
 
 
 class ProjectRequestDetailResponse(ProjectRequestSummary):
@@ -290,6 +303,7 @@ class ProposalDraftPayload(BaseModel):
 class CreateProposalDraftPayload(BaseModel):
     freelancer_id: str = Field(min_length=1, max_length=128)
     draft: ProposalDraftPayload | None = None
+    reuse_from_request_id: str | None = Field(default=None, max_length=128)
 
 
 class WorkflowStateUpdatePayload(BaseModel):
@@ -328,6 +342,10 @@ class ProposalWorkflowStateResponse(BaseModel):
     resume_target: ProposalResumeTarget
     unread_messages_count: int = 0
     agreement_id: str | None = None
+    counter_offer_count: int = 0
+    max_counter_offers: int = MAX_COUNTER_OFFERS
+    negotiation_limit_reached: bool = False
+    final_decision: str | None = None
     updated_at: datetime
     version: int = 1
 
@@ -353,6 +371,10 @@ class ClientProposalSummaryItem(BaseModel):
     unread_messages_count: int = 0
     needs_client_action: bool = False
     agreement_id: str | None = None
+    counter_offer_count: int = 0
+    max_counter_offers: int = MAX_COUNTER_OFFERS
+    negotiation_limit_reached: bool = False
+    final_decision: str | None = None
     last_activity_at: datetime
     updated_at: datetime
 

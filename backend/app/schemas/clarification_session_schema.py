@@ -329,9 +329,13 @@ class RequirementsOutputContract(BaseModel):
 
 class DiscoveryRecommendationResponse(BaseModel):
     question_id: str
+    recommended_decision: str = ""
+    explanation: str = ""
+    alternative_options: list[str] = Field(default_factory=list)
     recommendation: str
     advantages: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
+    project_impact: str = ""
     suggested_answer: str
     status: Literal["pending_review", "accepted", "rejected"] = "pending_review"
 

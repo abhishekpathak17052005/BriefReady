@@ -464,6 +464,7 @@ def list_clarification_sessions(
     if collection is None:
         raise DatabaseError("Clarification sessions are unavailable because MongoDB is disconnected")
     query = project_list_query(actor, scope)  # owner/assignment always comes from the session actor
+    query["deletion_status"] = {"$ne": "DELETION_PENDING"}
     if status_filter is not None:
         query["status"] = status_filter
     try:
@@ -1190,9 +1191,30 @@ async def request_ai_decision_recommendation(
         for item in document.get("requirements", [])
         if item.get("active", True) and item.get("status") == "confirmed"
     ]
+    previous_answers = [
+        {
+            "question": item.get("question"),
+            "answer": item.get("answer"),
+        }
+        for item in document.get("questions", [])
+        if item.get("active", True) and item.get("id") != question_id and item.get("answer")
+    ]
+    parent_question = None
+    if question.get("parent_question_id"):
+        parent_q = next(
+            (item for item in document.get("questions", []) if item.get("id") == question.get("parent_question_id")),
+            None,
+        )
+        if parent_q:
+            parent_question = {
+                "question": parent_q.get("question"),
+                "answer": parent_q.get("answer"),
+            }
     context = {
         "original_request": document.get("original_request", ""),
         "confirmed_requirements": confirmed,
+        "previous_answers": previous_answers,
+        "parent_question": parent_question,
         "question": question.get("question"),
         "why_needed": question.get("why_needed"),
         "category": question.get("category", "Core Functionality"),
@@ -1201,18 +1223,40 @@ async def request_ai_decision_recommendation(
     try:
         raw = await asyncio.wait_for(
             recommend_clarification_decision(context),
-            timeout=CLARIFICATION_FOLLOWUP_TIMEOUT_SECONDS,
+            timeout=22.0,
         )
     except IntegrationUnavailable as exc:
-        raise AIProviderError("AI decision assistant is currently unavailable") from exc
+        logger.warning("AI decision assistant provider unavailable for session %s: %s", session_id, exc)
+        raise AIProviderError(
+            "AI assistance is temporarily unavailable. You can still answer the question manually or try again."
+        ) from exc
     except Exception as exc:
-        raise AIProcessingError("Unable to generate a decision recommendation right now") from exc
+        logger.warning(
+            "AI decision recommendation failed for session %s question %s: %s",
+            session_id,
+            question_id,
+            type(exc).__name__,
+        )
+        raise AIProcessingError(
+            "AI assistance is temporarily unavailable. You can still answer the question manually or try again."
+        ) from exc
+
+    suggested_ans = str(raw.get("suggested_answer") or "").strip()
+    rec_text = str(raw.get("recommendation") or "").strip()
+    if not suggested_ans or not rec_text:
+        raise AIProcessingError(
+            "AI assistance is temporarily unavailable. You can still answer the question manually or try again."
+        )
 
     rec_payload = {
-        "recommendation": str(raw.get("recommendation") or ""),
+        "recommended_decision": str(raw.get("recommended_decision") or suggested_ans),
+        "explanation": str(raw.get("explanation") or rec_text),
+        "alternative_options": list(raw.get("alternative_options") or []),
+        "recommendation": rec_text,
         "advantages": list(raw.get("advantages") or []),
         "limitations": list(raw.get("limitations") or []),
-        "suggested_answer": str(raw.get("suggested_answer") or ""),
+        "project_impact": str(raw.get("project_impact") or ""),
+        "suggested_answer": suggested_ans,
         "status": "pending_review",
     }
     question["ai_recommendation"] = rec_payload

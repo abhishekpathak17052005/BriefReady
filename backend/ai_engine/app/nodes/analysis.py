@@ -416,19 +416,29 @@ Context (JSON): {context}""".format(
 async def generate_decision_recommendation(context: dict) -> dict:
     """Generate an AI-assisted recommendation when the client selects 'Not sure — help me decide'."""
     prompt = """The client is unsure how to answer a project discovery question and asked for guidance.
-Based on the project description and confirmed requirements, recommend the most practical option for their first release.
-Return:
-- recommendation: clear, plain-English recommendation tailored to their project
+Based on the project description, confirmed requirements, previous client answers, and parent question context, recommend the most practical option for their first release.
+Use simple, non-technical language. Do NOT introduce budget, pricing, or commercial delivery commitments.
+Return JSON matching DiscoveryRecommendationResult:
+- recommended_decision: the specific recommended decision/choice
+- explanation: clear, plain-English explanation of why this option is recommended for this project
+- alternative_options: 1-3 other reasonable choices the client could consider
+- recommendation: concise 1-2 sentence summary recommendation
 - advantages: 2-3 concise benefits of this choice
-- limitations: 1-3 concise trade-offs or limitations to be aware of
-- suggested_answer: exact concise answer text the client can accept or modify (if choices were provided, align with the best option)
+- limitations: 1-3 concise disadvantages or trade-offs to be aware of
+- project_impact: how this decision affects functionality, user experience, complexity, and dependencies
+- suggested_answer: exact concise answer text the client can accept or edit (if suggested_options were provided, align with the best option)
 
 Do not treat this as confirmed; present it as advisory guidance only.
 Context (JSON): {context}""".format(
         context=json.dumps(context, ensure_ascii=False),
     )
     result = await structured_model(DiscoveryRecommendationResult).ainvoke(prompt)
-    return result.model_dump()
+    data = result.model_dump()
+    if not data.get("recommended_decision"):
+        data["recommended_decision"] = data.get("suggested_answer", "")
+    if not data.get("explanation"):
+        data["explanation"] = data.get("recommendation", "")
+    return data
 
 
 async def generate_clarification_project_plan(context: dict) -> dict:

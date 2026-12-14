@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowLeft,
@@ -103,6 +103,8 @@ function initials(name: string) {
 
 export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const reuseRequestId = new URLSearchParams(location.search).get('reuse_request_id')?.trim() || null
   const [projectSummary, setProjectSummary] = useState('')
   const [assignments, setAssignments] = useState<ProjectAssignmentsResponse | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -250,6 +252,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
     try {
       const detail = await createOrResumeProposalDraft(sessionId, {
         freelancer_id: selectedIds[0],
+        reuse_from_request_id: reuseRequestId,
       })
       const target = getClientProposalResumeTarget(detail)
       navigate(target.path)

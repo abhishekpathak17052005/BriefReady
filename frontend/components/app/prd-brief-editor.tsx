@@ -272,6 +272,7 @@ export function PrdBriefEditor({
       problemStatement: problemStatementText,
       objectivesText,
       targetUsersText,
+      userRolesText: (brief.user_roles_and_permissions ?? []).join('\n'),
       userRoles: userRolesDirty || Array.isArray(brief.user_roles) ? userRoles : undefined,
       featuresText,
       nfrText,
@@ -373,8 +374,16 @@ export function PrdBriefEditor({
         setDeliverablesText((updated.deliverables ?? []).join('\n'))
         setCriteriaText((updated.brief?.acceptance_criteria ?? []).join('\n'))
         setOutOfScopeText((updated.out_of_scope ?? []).join('\n'))
+        setProblemStatementText(updated.problem_statement ?? '')
+        setObjectivesText((updated.objectives ?? []).join('\n'))
+        setTargetUsersText((updated.target_users ?? []).join('\n'))
         setUserRoles(updated.user_roles ?? [])
         setUserRolesDirty(false)
+        setFeaturesText((updated.features_and_modules ?? []).join('\n'))
+        setNfrText((updated.non_functional_requirements ?? []).join('\n'))
+        setTechReqText((updated.technical_requirements ?? []).join('\n'))
+        setDependenciesText((updated.dependencies ?? []).join('\n'))
+        setAssumptionsText((updated.assumptions ?? []).join('\n'))
         onSaved(updated)
         setEditing(false)
       },

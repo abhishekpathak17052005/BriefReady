@@ -76,6 +76,8 @@ def require_project_document(
     session_id: SessionIdentifier,
     actor: AuthUser,
     access: ProjectAccess = "read",
+    *,
+    allow_deleting: bool = False,
 ) -> dict:
     from app.database.mongodb import clarification_sessions_collection
 
@@ -85,4 +87,6 @@ def require_project_document(
     document = find_project_session_document(collection, session_id, actor, access)
     if document is None:
         raise HTTPException(status_code=404, detail="Project was not found")
+    if not allow_deleting and document.get("deletion_status") == "DELETION_PENDING":
+        raise HTTPException(status_code=404, detail="Project is being deleted and is no longer available")
     return document

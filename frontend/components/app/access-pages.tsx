@@ -3,12 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Activity,
+  AlertTriangle,
   CheckCircle2,
   FileCheck2,
   FolderKanban,
   Hourglass,
+  Loader2,
   MessageSquareCheck,
+  MoreVertical,
   RefreshCw,
+  Trash2,
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { EASE_OUT, SkeletonGlassCard, staggerContainer, staggerItem } from '@/components/motion/primitives'
@@ -20,6 +24,7 @@ import {
 } from '@/components/app/admin-console'
 import {
   ApiRequestError,
+  deleteClarificationSession,
   listClarificationSessions,
   listClientProposals,
   getClarificationSession,
@@ -53,6 +58,7 @@ function ProjectCard({
   activeClients = [],
   onAdopted,
   onOpen,
+  onRequestDelete,
   opening = false,
 }: {
   project: ProjectListItem
@@ -60,18 +66,67 @@ function ProjectCard({
   activeClients?: AdminUserItem[]
   onAdopted?: () => void
   onOpen?: () => void
+  onRequestDelete?: () => void
   opening?: boolean
 }) {
+  const [menuOpen, setMenuOpen] = useState(false)
   const updated = new Date(project.updated_at).toLocaleDateString()
   return (
     <motion.article
       variants={staggerItem}
       whileHover={{ y: -2, transition: { duration: 0.18, ease: EASE_OUT } }}
-      className="glass-panel rounded-2xl border p-5 transition-shadow hover:shadow-sm"
+      className="glass-panel relative rounded-2xl border p-5 transition-shadow hover:shadow-sm"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-muted-foreground">Updated {updated}</span>
-        <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold capitalize text-primary">{project.status.replace('_', ' ')}</span>
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold capitalize text-primary">{project.status.replace('_', ' ')}</span>
+          {onRequestDelete && (
+            <div className="relative">
+              <button
+                type="button"
+                aria-label={`Actions for project ${project.original_request}`}
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+              >
+                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+              </button>
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-8 z-20 w-44 rounded-xl border bg-white p-1.5 shadow-lg"
+                >
+                  {onOpen && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onOpen()
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-800 hover:bg-neutral-100"
+                    >
+                      Open Project
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onRequestDelete()
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Delete Project
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       <h2 className="mt-3 line-clamp-3 font-semibold">{project.original_request}</h2>
       <p className="mt-2 text-sm text-muted-foreground">
@@ -98,6 +153,43 @@ function ProjectList({ role }: { role: AuthRole }) {
   const navigate = useNavigate()
   const [openingProjectId, setOpeningProjectId] = useState('')
   const [openProjectError, setOpenProjectError] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<ProjectListItem | null>(null)
+  const [deletingProject, setDeletingProject] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleteSuccess, setDeleteSuccess] = useState('')
+
+  async function confirmDeleteProject() {
+    if (!deleteTarget || deletingProject) return
+    setDeletingProject(true)
+    setDeleteError('')
+    setDeleteSuccess('')
+    try {
+      const targetId = deleteTarget.session_id
+      const res = await deleteClarificationSession(targetId)
+      clearMyProjectsReturn()
+      setResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.filter((item) => item.session_id !== targetId),
+              total: Math.max(0, prev.total - 1),
+            }
+          : prev,
+      )
+      if (result && result.items.length <= 1 && offset > 0) {
+        setOffset(Math.max(0, offset - PAGE_SIZE))
+      }
+      setDeleteTarget(null)
+      setDeleteSuccess(res.message || 'Project and associated records deleted.')
+      setReloadTick((t) => t + 1)
+    } catch (cause) {
+      const base = cause instanceof Error ? cause.message : 'Unable to delete this project right now.'
+      const reqSuffix = cause instanceof ApiRequestError && cause.requestId ? ` (Request ID: ${cause.requestId})` : ''
+      setDeleteError(`${base}${reqSuffix}`)
+    } finally {
+      setDeletingProject(false)
+    }
+  }
 
   async function openClientProject(sessionId: string) {
     if (openingProjectId) return
@@ -115,7 +207,13 @@ function ProjectList({ role }: { role: AuthRole }) {
         navigate(`${base}/brief`)
         return
       }
-      const brief = await getClarificationBrief(sessionId)
+      let brief
+      try {
+        brief = await getClarificationBrief(sessionId)
+      } catch {
+        navigate(`${base}/brief`)
+        return
+      }
       if (brief.draft_status !== 'approved') {
         navigate(`${base}/brief`)
         return
@@ -220,6 +318,7 @@ function ProjectList({ role }: { role: AuthRole }) {
 
       <div id="project-review" className="scroll-mt-24 flex flex-col gap-4">
         {openProjectError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{openProjectError}</p>}
+        {deleteSuccess && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{deleteSuccess}</p>}
         <div className="glass-panel flex flex-wrap items-end gap-3 rounded-2xl border p-3">
           <label className="flex flex-col gap-1 text-xs font-medium">Project status
             <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-white/80 px-2.5 text-sm">
@@ -247,6 +346,15 @@ function ProjectList({ role }: { role: AuthRole }) {
                     key={project.session_id}
                     project={project}
                     onOpen={role === 'CLIENT' ? () => void openClientProject(project.session_id) : undefined}
+                    onRequestDelete={
+                      role === 'CLIENT' || admin
+                        ? () => {
+                            setDeleteError('')
+                            setDeleteSuccess('')
+                            setDeleteTarget(project)
+                          }
+                        : undefined
+                    }
                     opening={openingProjectId === project.session_id}
                     showLegacyAdoption={admin && scope === 'legacy'}
                     activeClients={activeClients}
@@ -262,6 +370,67 @@ function ProjectList({ role }: { role: AuthRole }) {
           <button type="button" disabled={pageLoading || !currentResult || offset + PAGE_SIZE >= currentResult.total} onClick={() => setOffset(offset + PAGE_SIZE)} className="rounded-lg border bg-white/80 px-3 py-2 text-sm disabled:opacity-40">Next</button>
         </nav>
       </div>
+
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-project-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-xl">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-700">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="delete-project-title" className="text-base font-bold text-neutral-900">
+                  Delete Project?
+                </h2>
+                <p className="mt-1 line-clamp-2 text-sm font-medium text-neutral-800">
+                  {deleteTarget.original_request}
+                </p>
+                <p className="mt-1 text-xs text-neutral-500">
+                  Project ID: <code>{deleteTarget.session_id}</code>
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs leading-relaxed text-rose-900">
+              Deleting this project will remove its project workspace, clarification history, draft information, associated requests and related uploaded files. This action cannot be undone.
+            </p>
+
+            {deleteError && (
+              <div role="alert" className="mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-800">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingProject}
+                onClick={() => {
+                  setDeleteTarget(null)
+                  setDeleteError('')
+                }}
+                className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingProject}
+                onClick={() => void confirmDeleteProject()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-60"
+              >
+                {deletingProject && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                {deletingProject ? 'Deleting...' : deleteError ? 'Retry Delete' : 'Delete Project'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

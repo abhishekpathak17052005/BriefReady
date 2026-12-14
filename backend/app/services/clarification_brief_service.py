@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
-from app.core.encryption import decrypt_brief_document, encrypt_brief_document
+from app.core.encryption import EncryptionError, decrypt_brief_document, encrypt_brief_document
 from app.database.mongodb import briefs_collection, clarification_sessions_collection
 from ai_engine.app.nodes.analysis import PRD_PROMPT_VERSION
 from ai_engine.app.schemas import ClarificationProjectPlan, TechnologySuggestionResult
@@ -117,7 +117,15 @@ async def _existing_brief(
         if existing is None:
             return None
         return ClarificationBriefResponse.model_validate(_without_mongo_id(existing))
+    except EncryptionError:
+        logger.warning(
+            "Brief %s for session %s could not be decrypted with the current key; treating as missing.",
+            brief_id,
+            session_id,
+        )
+        return None
     except Exception as exc:
+        logger.warning("Failed to retrieve generated brief %s for session %s: %s", brief_id, session_id, type(exc).__name__)
         raise DatabaseError("Generated brief could not be retrieved") from exc
 
 
@@ -535,7 +543,15 @@ async def generate_brief_technology_suggestions(
         raise NotFoundError("No generated brief is linked to this clarification session")
     try:
         existing = briefs.find_one({"brief_id": brief_id, "clarification_session_id": str(session_id)})
+    except EncryptionError:
+        logger.warning(
+            "Brief %s for session %s could not be decrypted with the current key; treating as missing.",
+            brief_id,
+            session_id,
+        )
+        return None
     except Exception as exc:
+        logger.warning("Failed to retrieve generated brief %s for session %s: %s", brief_id, session_id, type(exc).__name__)
         raise DatabaseError("Generated brief could not be retrieved") from exc
     if existing is None:
         raise NotFoundError("Generated brief was not found")

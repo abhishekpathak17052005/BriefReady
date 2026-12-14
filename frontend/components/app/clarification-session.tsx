@@ -2,21 +2,26 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, CircleHelp, FileText, ListChecks, Loader2, MessageCircle, Quote, Sparkles } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CircleHelp, FileText, ListChecks, Loader2, MessageCircle, PlayCircle, Quote, RefreshCw, Sparkles } from 'lucide-react'
 import { RequirementExplanationPopover } from '@/components/ui/ai-explanation-popover'
 import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
 import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
 import {
+  ApiRequestError,
   explainClarificationTerm,
+  forgetClarificationSession,
   generateClarificationBrief,
   getClarificationBrief,
   getClarificationSession,
   getDiscoverySummary,
+  getProjectActivationStatus,
   getSessionClientProfile,
   getSessionFeasibility,
   rememberClarificationSession,
   requestDecisionRecommendation,
+  retryProjectTimeline,
+  startWorkingOnProject,
   submitClarificationAnswer,
   type ClarificationGeneratedBrief,
   type ClarificationQuestion,
@@ -26,6 +31,7 @@ import {
   type DiscoverySummaryResponse,
   type FeasibilityReport,
   type PlainLanguageExplanation,
+  type ProjectActivationStatusResponse,
   type RequirementStatus,
 } from '@/lib/clarification-api'
 import { Link } from '@/components/navigation/link'
@@ -237,6 +243,7 @@ export function ClarificationSessionPage() {
   const [additionalContext, setAdditionalContext] = useState('')
   const [showAdditionalContext, setShowAdditionalContext] = useState(false)
   const [recommending, setRecommending] = useState(false)
+  const [recommendError, setRecommendError] = useState('')
   const [activeRecommendation, setActiveRecommendation] = useState<DiscoveryRecommendationResponse | null>(null)
   const [recommendationAccepted, setRecommendationAccepted] = useState(false)
   const [discoverySummary, setDiscoverySummary] = useState<DiscoverySummaryResponse | null>(null)
@@ -248,7 +255,110 @@ export function ClarificationSessionPage() {
   const [lastFailedSkipped, setLastFailedSkipped] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const [briefError, setBriefError] = useState('')
+  const navigate = useNavigate()
   const [generatingBrief, setGeneratingBrief] = useState(false)
+  const [startingWork, setStartingWork] = useState(false)
+  const [startWorkError, setStartWorkError] = useState('')
+  const [startWorkRequestId, setStartWorkRequestId] = useState('')
+  const [activationStatus, setActivationStatus] = useState<ProjectActivationStatusResponse | null>(null)
+  const [executionUiState, setExecutionUiState] = useState<
+    'IDLE' | 'ACTIVATING' | 'GENERATING_TIMELINE' | 'AWAITING_REVIEW' | 'COMPLETED' | 'FAILED'
+  >('IDLE')
+
+  function applyActivationSnapshot(snapshot: ProjectActivationStatusResponse) {
+    setActivationStatus(snapshot)
+    if (snapshot.timeline_operation_status === 'FAILED') {
+      setExecutionUiState('FAILED')
+      setStartWorkError(snapshot.safe_error || 'Timeline generation failed. You can retry safely below.')
+      setStartWorkRequestId(snapshot.request_id || '')
+      return
+    }
+    if (snapshot.timeline_operation_status === 'QUEUED' || snapshot.timeline_operation_status === 'PROCESSING') {
+      setExecutionUiState('GENERATING_TIMELINE')
+      setStartWorkError('')
+      setStartWorkRequestId('')
+      return
+    }
+    if (snapshot.execution_status === 'TIMELINE_READY_FOR_REVIEW') {
+      setExecutionUiState('AWAITING_REVIEW')
+      setStartWorkError('')
+      setStartWorkRequestId('')
+      return
+    }
+    if (
+      snapshot.project_activated ||
+      snapshot.execution_status === 'IN_PROGRESS' ||
+      snapshot.execution_status === 'PLAN_APPROVED' ||
+      snapshot.execution_status === 'COMPLETED'
+    ) {
+      setExecutionUiState('COMPLETED')
+      setStartWorkError('')
+      setStartWorkRequestId('')
+      return
+    }
+    setExecutionUiState('IDLE')
+  }
+
+  useEffect(() => {
+    const sessionId = session?.session_id
+    if (!sessionId || user?.role !== 'FREELANCER') return
+    let cancelled = false
+
+    const checkInitialStatus = async () => {
+      try {
+        const snapshot = await getProjectActivationStatus(sessionId)
+        if (!cancelled) applyActivationSnapshot(snapshot)
+      } catch {
+        // Non-executed sessions may not yet have an execution record; keep IDLE cleanly.
+      }
+    }
+
+    void checkInitialStatus()
+    return () => {
+      cancelled = true
+    }
+  }, [session?.session_id, user?.role])
+
+  useEffect(() => {
+    const sessionId = session?.session_id
+    if (!sessionId || user?.role !== 'FREELANCER' || executionUiState !== 'GENERATING_TIMELINE') return
+    let cancelled = false
+    let timerId: number | null = null
+    let attempts = 0
+    const MAX_POLLS = 12
+
+    const pollStatus = async () => {
+      if (cancelled) return
+      attempts += 1
+      try {
+        const snapshot = await getProjectActivationStatus(sessionId)
+        if (cancelled) return
+        applyActivationSnapshot(snapshot)
+        const pending =
+          snapshot.timeline_operation_status === 'QUEUED' ||
+          snapshot.timeline_operation_status === 'PROCESSING'
+        if (pending && attempts < MAX_POLLS) {
+          timerId = window.setTimeout(() => void pollStatus(), Math.min(2000 + attempts * 500, 5000))
+        } else if (pending && attempts >= MAX_POLLS) {
+          setExecutionUiState('FAILED')
+          setStartWorkError('Timeline generation is taking longer than expected. Retry or refresh to check status.')
+        }
+      } catch {
+        if (!cancelled && attempts < MAX_POLLS) {
+          timerId = window.setTimeout(() => void pollStatus(), 2500)
+        } else if (!cancelled) {
+          setExecutionUiState('FAILED')
+          setStartWorkError('Unable to verify timeline status. Retry below.')
+        }
+      }
+    }
+
+    timerId = window.setTimeout(() => void pollStatus(), 2000)
+    return () => {
+      cancelled = true
+      if (timerId !== null) window.clearTimeout(timerId)
+    }
+  }, [session?.session_id, user?.role, executionUiState])
   const [generatedBrief, setGeneratedBrief] = useState<ClarificationGeneratedBrief | null>(null)
   const [feasibilityReport, setFeasibilityReport] = useState<FeasibilityReport | null>(null)
   const [feasibilityLoading, setFeasibilityLoading] = useState(false)
@@ -303,7 +413,13 @@ export function ClarificationSessionPage() {
         setLoading(false)
       })
       .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'This session could not be loaded.')
+        if (!active) return
+        if (cause instanceof ApiRequestError && (cause.status === 404 || cause.status === 403)) {
+          forgetClarificationSession(sessionId)
+        }
+        const msg = cause instanceof Error ? cause.message : 'This session could not be loaded.'
+        const reqSuffix = cause instanceof ApiRequestError && cause.requestId ? ` (Request ID: ${cause.requestId})` : ''
+        setError(`${msg}${reqSuffix}`)
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -390,6 +506,7 @@ export function ClarificationSessionPage() {
       setAdditionalContext('')
       setShowAdditionalContext(false)
       setActiveRecommendation(null)
+      setRecommendError('')
       setRecommendationAccepted(false)
       return
     }
@@ -485,13 +602,17 @@ export function ClarificationSessionPage() {
   async function handleRequestRecommendation() {
     if (!session || !question || recommending) return
     setRecommending(true)
-    setError('')
+    setRecommendError('')
     try {
       const rec = await requestDecisionRecommendation(session.session_id, question.id)
       setActiveRecommendation(rec)
       setRecommendationAccepted(false)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to generate recommendation right now.')
+      setRecommendError(
+        cause instanceof Error && cause.message.includes('temporarily unavailable')
+          ? cause.message
+          : 'AI assistance is temporarily unavailable. You can still answer the question manually or try again.',
+      )
     } finally {
       setRecommending(false)
     }
@@ -702,10 +823,10 @@ export function ClarificationSessionPage() {
         <div className="mt-2 flex gap-2">
           <button type="button" onClick={() => window.location.reload()} className="rounded-lg border px-4 py-2 text-sm font-semibold">Try again</button>
           <Link
-            href={user?.role === 'FREELANCER' ? '/dashboard/assigned' : '/dashboard/new'}
+            href={user?.role === 'FREELANCER' ? '/dashboard/assigned' : '/dashboard/projects'}
             className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
           >
-            {user?.role === 'FREELANCER' ? 'Assigned projects' : 'New project'}
+            {user?.role === 'FREELANCER' ? 'Assigned projects' : 'My Projects'}
           </Link>
         </div>
       </section>
@@ -1122,19 +1243,58 @@ export function ClarificationSessionPage() {
                 </button>
               </div>
 
+              {recommendError && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900">
+                  <span>{recommendError}</span>
+                  <button
+                    type="button"
+                    disabled={recommending}
+                    onClick={() => void handleRequestRecommendation()}
+                    className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-900 hover:bg-rose-100"
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+
               {activeRecommendation && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-emerald-950">AI Advisory Recommendation (Not Confirmed Yet)</span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveRecommendation(null)}
-                      className="text-emerald-800 underline"
-                    >
-                      Dismiss
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={recommending}
+                        onClick={() => void handleRequestRecommendation()}
+                        className="text-emerald-800 underline"
+                      >
+                        Ask again
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveRecommendation(null)
+                          setRecommendationAccepted(false)
+                        }}
+                        className="text-emerald-800 underline"
+                      >
+                        Reject
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-emerald-950 leading-relaxed">{activeRecommendation.recommendation}</p>
+                  <div className="rounded-lg border border-emerald-200 bg-white/80 p-2.5">
+                    <p className="font-semibold text-emerald-950">
+                      Recommended decision: {activeRecommendation.recommended_decision || activeRecommendation.suggested_answer}
+                    </p>
+                    <p className="mt-1 text-emerald-900 leading-relaxed">
+                      {activeRecommendation.explanation || activeRecommendation.recommendation}
+                    </p>
+                  </div>
+                  {activeRecommendation.project_impact && (
+                    <p className="text-emerald-950">
+                      <span className="font-semibold">Project impact:</span> {activeRecommendation.project_impact}
+                    </p>
+                  )}
                   {activeRecommendation.advantages.length > 0 && (
                     <div>
                       <span className="font-semibold text-emerald-900">Advantages:</span>
@@ -1145,10 +1305,31 @@ export function ClarificationSessionPage() {
                   )}
                   {activeRecommendation.limitations.length > 0 && (
                     <div>
-                      <span className="font-semibold text-amber-900">Limitations:</span>
+                      <span className="font-semibold text-amber-900">Disadvantages &amp; trade-offs:</span>
                       <ul className="mt-1 list-disc pl-4 space-y-0.5 text-amber-900">
                         {activeRecommendation.limitations.map((lim, idx) => <li key={idx}>{lim}</li>)}
                       </ul>
+                    </div>
+                  )}
+                  {activeRecommendation.alternative_options && activeRecommendation.alternative_options.length > 0 && (
+                    <div>
+                      <span className="font-semibold text-emerald-900">Alternative options (click to select):</span>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {activeRecommendation.alternative_options.map((alt) => (
+                          <button
+                            key={alt}
+                            type="button"
+                            onClick={() => {
+                              setSelectedOption('Other')
+                              setCustomAnswer(alt)
+                              setRecommendationAccepted(false)
+                            }}
+                            className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100"
+                          >
+                            {alt}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1157,10 +1338,21 @@ export function ClarificationSessionPage() {
                       onClick={() => applyRecommendedAnswer(true)}
                       className="rounded-lg bg-emerald-800 px-3 py-1.5 font-semibold text-white hover:bg-emerald-900"
                     >
-                      Use Suggested Answer
+                      Accept Recommendation
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedOption('Other')
+                        setCustomAnswer(activeRecommendation.suggested_answer)
+                        setRecommendationAccepted(false)
+                      }}
+                      className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-50"
+                    >
+                      Edit Answer
                     </button>
                     <span className="text-[11px] text-emerald-800">
-                      Suggested: &ldquo;{activeRecommendation.suggested_answer}&rdquo; (click Save answer to confirm)
+                      (Click Save answer below to confirm)
                     </span>
                   </div>
                 </div>
@@ -1305,6 +1497,146 @@ export function ClarificationSessionPage() {
             <h1 className={`mt-1 font-bold tracking-tight ${user?.role === 'FREELANCER' ? 'text-lg md:text-xl' : 'text-xl md:text-2xl'}`}>Client Scope &amp; Selected Decisions</h1>
             <p className={`mt-1.5 max-w-3xl leading-relaxed text-muted-foreground ${user?.role === 'FREELANCER' ? 'text-xs' : 'text-sm'}`}>{session.original_request}</p>
           </motion.header>
+
+          {user?.role === 'FREELANCER' && (
+            <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-800">Project execution</p>
+                <h2 className="mt-1 text-base font-semibold text-neutral-900">
+                  {executionUiState === 'ACTIVATING'
+                    ? 'Verifying agreement & activating project...'
+                    : executionUiState === 'GENERATING_TIMELINE'
+                      ? 'Generating project timeline...'
+                      : executionUiState === 'AWAITING_REVIEW'
+                        ? 'Timeline ready for review'
+                        : executionUiState === 'COMPLETED'
+                          ? 'Project execution active'
+                          : executionUiState === 'FAILED'
+                            ? 'Project activation needs attention'
+                            : 'Ready to start working?'}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {executionUiState === 'ACTIVATING'
+                    ? 'Recording execution status and preparing your Project Progress workspace.'
+                    : executionUiState === 'GENERATING_TIMELINE'
+                      ? 'Building your phase-wise schedule. You can open Project Progress as soon as this completes.'
+                      : executionUiState === 'AWAITING_REVIEW'
+                        ? 'Review your timeline phases before beginning milestone delivery in Project Progress.'
+                        : executionUiState === 'COMPLETED'
+                          ? 'Your phase-wise timeline is active in Project Progress.'
+                          : executionUiState === 'FAILED'
+                            ? 'Activation paused or timed out before completing. Retry safely without creating duplicate records.'
+                            : 'Activate your phase-wise timeline and move this project into your Project Progress workspace.'}
+                </p>
+                {startWorkError && (
+                  <div role="alert" className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                    <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {startWorkError}
+                      {startWorkRequestId ? ` (Request ID: ${startWorkRequestId})` : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {(executionUiState === 'COMPLETED' || executionUiState === 'AWAITING_REVIEW' || activationStatus?.project_activated) && (
+                  <>
+                    {executionUiState === 'AWAITING_REVIEW' && (
+                      <Link
+                        href={`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/implementation-plan`}
+                        className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-50"
+                      >
+                        <ListChecks className="size-4" aria-hidden="true" />
+                        Review Timeline
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/dashboard/project-progress/${encodeURIComponent(session.session_id)}?tab=timeline`)}
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900"
+                    >
+                      <PlayCircle className="size-4" aria-hidden="true" />
+                      Open Project Progress
+                    </button>
+                  </>
+                )}
+
+                {executionUiState === 'FAILED' && (
+                  <button
+                    type="button"
+                    disabled={startingWork}
+                    onClick={async () => {
+                      if (startingWork) return
+                      setStartingWork(true)
+                      setExecutionUiState('GENERATING_TIMELINE')
+                      setStartWorkError('')
+                      setStartWorkRequestId('')
+                      try {
+                        const updated = await retryProjectTimeline(session.session_id)
+                        applyActivationSnapshot(updated)
+                        if (updated.project_activated && updated.timeline_operation_status === 'COMPLETED') {
+                          navigate(`/dashboard/project-progress/${encodeURIComponent(session.session_id)}?tab=timeline`)
+                        }
+                      } catch (err) {
+                        setExecutionUiState('FAILED')
+                        setStartWorkError(err instanceof Error ? err.message : 'Unable to retry timeline generation.')
+                        setStartWorkRequestId(err instanceof ApiRequestError && err.requestId ? err.requestId : '')
+                      } finally {
+                        setStartingWork(false)
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-60"
+                  >
+                    {startingWork ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-4" aria-hidden="true" />}
+                    {startingWork ? 'Retrying timeline...' : 'Retry Timeline Generation'}
+                  </button>
+                )}
+
+                {(executionUiState === 'IDLE' || executionUiState === 'ACTIVATING' || executionUiState === 'GENERATING_TIMELINE') && (
+                  <button
+                    type="button"
+                    disabled={startingWork || executionUiState === 'ACTIVATING' || executionUiState === 'GENERATING_TIMELINE'}
+                    onClick={async () => {
+                      if (startingWork) return
+                      setStartingWork(true)
+                      setExecutionUiState('ACTIVATING')
+                      setStartWorkError('')
+                      setStartWorkRequestId('')
+                      try {
+                        await startWorkingOnProject(session.session_id)
+                        const snapshot = await getProjectActivationStatus(session.session_id).catch(() => null)
+                        if (snapshot) {
+                          applyActivationSnapshot(snapshot)
+                        }
+                        if (!snapshot || snapshot.timeline_operation_status === 'COMPLETED') {
+                          setExecutionUiState('COMPLETED')
+                          navigate(`/dashboard/project-progress/${encodeURIComponent(session.session_id)}?tab=timeline`)
+                        }
+                      } catch (err) {
+                        setExecutionUiState('FAILED')
+                        setStartWorkError(err instanceof Error ? err.message : 'Unable to start working on this project.')
+                        setStartWorkRequestId(err instanceof ApiRequestError && err.requestId ? err.requestId : '')
+                      } finally {
+                        setStartingWork(false)
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                  >
+                    {startingWork || executionUiState === 'ACTIVATING' || executionUiState === 'GENERATING_TIMELINE' ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <PlayCircle className="size-4" aria-hidden="true" />
+                    )}
+                    {executionUiState === 'ACTIVATING'
+                      ? 'Activating project...'
+                      : executionUiState === 'GENERATING_TIMELINE'
+                        ? 'Generating project timeline...'
+                        : 'Start Working & Move to Project Progress'}
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
 
           {user?.role === 'FREELANCER' && (
             <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4">

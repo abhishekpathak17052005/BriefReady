@@ -166,7 +166,12 @@ class AdvisoryRecommendation(BaseModel):
 class FeasibilityAssessment(BaseModel):
     """Deterministically validated feasibility output without mutating confirmed requirements."""
 
-    model_config = ConfigDict(extra="forbid")
+    # extra="ignore" on the base class: FeasibilityReportResponse (which extends
+    # this for DB reads) needs to tolerate unknown fields from older stored
+    # documents.  The AI-output validation layer (FeasibilityDraft /
+    # GeminiFeasibilityDraft) uses its own strict schemas before data ever reaches
+    # this model, so relaxing here does not weaken write-path validation.
+    model_config = ConfigDict(extra="ignore")
     overall_verdict: FeasibilityVerdict
     verdict_summary: str
     information_gaps: list[str] = Field(default_factory=list)
@@ -415,7 +420,12 @@ class FeasibilityRevisionResolveRequest(BaseModel):
 class FeasibilityReportResponse(FeasibilityAssessment):
     """Persisted feasibility and Project Intelligence report anchored to a clarification revision."""
 
-    model_config = ConfigDict(extra="forbid")
+    # extra="ignore" so that documents stored under an older schema version
+    # (which may contain fields that were later removed or renamed) can still be
+    # read back without raising a 503 validation error.  Writes go through the
+    # stricter AI-output schemas before reaching this model, so relaxing the read
+    # path is safe.
+    model_config = ConfigDict(extra="ignore")
     report_id: str
     report_version: int = Field(ge=1)
     session_id: str

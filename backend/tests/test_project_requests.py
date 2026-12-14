@@ -474,7 +474,7 @@ def test_stale_feasibility_and_withdraw_and_reject_guards():
             json={"reason": "Scope postponed"},
         )
         assert withdrawn.status_code == 200
-        assert withdrawn.json()["status"] == "WITHDRAWN"
+        assert withdrawn.json()["status"] == "WITHDRAWN_BY_CLIENT"
         assert env2["sessions"].documents[SESSION_ID]["assigned_freelancer_ids"] == []
 
         fl_http = _client_for(TEST_FREELANCER, env2)

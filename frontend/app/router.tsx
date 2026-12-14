@@ -40,6 +40,9 @@ const ProjectRequestDetailPage = lazyPage(() => import('@/components/app/project
 const FreelancerAvailabilityPage = lazyPage(() => import('@/components/app/profile-pages'), 'FreelancerAvailabilityPage')
 const MyProfilePage = lazyPage(() => import('@/components/app/profile-pages'), 'MyProfilePage')
 const PublicProfileRoutePage = lazyPage(() => import('@/components/app/profile-pages'), 'PublicProfileRoutePage')
+const ProjectProgressOverviewPage = lazyPage(() => import('@/components/app/project-progress-overview'), 'ProjectProgressOverview')
+const ProjectProgressWorkspacePage = lazyPage(() => import('@/components/app/project-progress-workspace'), 'ProjectProgressWorkspace')
+const ProjectMilestoneDashboardPage = lazyPage(() => import('@/components/app/project-milestone-dashboard'), 'ProjectMilestoneDashboard')
 
 function RoleGate({ allowed }: { allowed: AuthRole[] }) {
   const { status, user, error } = useAuth()
@@ -267,6 +270,8 @@ export default function AppRouter() {
             <Route path="clients/:clientId" element={<PublicProfileRoutePage targetRole="CLIENT" />} />
           </Route>
           <Route element={<RoleGate allowed={['CLIENT', 'FREELANCER', 'ADMIN']} />}>
+            <Route path="project-progress" element={<ProjectProgressOverviewPage />} />
+            <Route path="project-progress/:sessionId" element={<ProjectProgressWorkspacePage />} />
             <Route path="project-requests/:requestId/agreement" element={<RequestAgreementRoute />} />
             <Route path="agreements/:agreementId" element={<AgreementByIdRoute />} />
             <Route path="agreements/:agreementId/review" element={<AgreementByIdRoute />} />
@@ -275,6 +280,7 @@ export default function AppRouter() {
             <Route path="clarification-sessions/:sessionId/feasibility" element={<ClarificationFeasibility />} />
             <Route path="clarification-sessions/:sessionId/cost-estimate" element={<ProjectCostEstimate />} />
             <Route path="clarification-sessions/:sessionId/implementation-plan" element={<ClarificationImplementationPlan />} />
+            <Route path="clarification-sessions/:sessionId/milestones" element={<ProjectMilestoneDashboardPage />} />
             <Route path="settings" element={<Settings />} />
             <Route path="help" element={<Help />} />
           </Route>

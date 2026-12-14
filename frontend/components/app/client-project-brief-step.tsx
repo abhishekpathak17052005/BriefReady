@@ -8,6 +8,7 @@ const PrdBriefEditor = lazy(() => import('@/components/app/prd-brief-editor').th
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { cameFromMyProjects, clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 import {
+  ApiRequestError,
   generateClarificationBrief,
   getClarificationBrief,
   getClarificationSession,
@@ -42,7 +43,16 @@ export default function ClientProjectBriefStep() {
       }
       setContinuedWithOpenDecisions(continued)
       if (loadedSession.generated_brief_id) {
-        setBrief(await getClarificationBrief(loadedSession.session_id))
+        try {
+          setBrief(await getClarificationBrief(loadedSession.session_id))
+        } catch (briefCause) {
+          if (briefCause instanceof ApiRequestError && briefCause.status === 404) {
+            setBrief(null)
+            setSession({ ...loadedSession, generated_brief_id: null })
+          } else {
+            throw briefCause
+          }
+        }
       } else {
         setBrief(null)
       }
@@ -137,8 +147,14 @@ export default function ClientProjectBriefStep() {
               {session.generated_brief_id ? (
                 <>
                   <h2 className="font-semibold">The saved brief could not be loaded</h2>
-                  <p className="text-sm text-muted-foreground">Retry loading the existing saved draft before creating another one.</p>
-                  <button type="button" onClick={() => void load()} className="inline-flex w-fit items-center gap-2 rounded-lg border bg-white px-4 py-2.5 text-sm font-semibold"><RotateCw className="size-4" aria-hidden="true" /> Retry loading brief</button>
+                  <p className="text-sm text-muted-foreground">Retry loading the existing saved draft, or generate a fresh project brief.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void load()} className="inline-flex w-fit items-center gap-2 rounded-lg border bg-white px-4 py-2.5 text-sm font-semibold"><RotateCw className="size-4" aria-hidden="true" /> Retry loading brief</button>
+                    <button type="button" disabled={generating} onClick={() => void createBrief()} className="inline-flex w-fit items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                      {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FileText className="size-4" aria-hidden="true" />}
+                      {generating ? 'Creating brief…' : 'Regenerate project brief'}
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>

@@ -12,6 +12,7 @@ from app.api.dependencies import (
 )
 from app.schemas.auth_schema import AuthUser
 from app.schemas.project_request_schema import (
+    ChangeFreelancerPayload,
     ClientProjectRequestListResponse,
     ClientProposalListResponse,
     CreateProjectRequestOfferPayload,
@@ -34,6 +35,7 @@ from app.schemas.project_request_schema import (
 from app.security.rate_limit import enforce_messaging_rate_limit
 from app.services.project_request_service import (
     accept_project_request,
+    change_freelancer_for_request,
     create_or_resume_proposal_draft,
     create_project_request,
     decide_project_request_offer,
@@ -160,6 +162,21 @@ async def withdraw_project_request_endpoint(
 ) -> ProjectRequestDetailResponse:
     enforce_messaging_rate_limit(request, actor.id)
     return await withdraw_project_request(str(request_id), payload or WithdrawProjectRequestPayload(), actor)
+
+
+@router.post(
+    "/project-requests/{request_id}/change-freelancer",
+    response_model=ProjectRequestDetailResponse,
+)
+async def change_freelancer_endpoint(
+    request_id: UUID,
+    request: Request,
+    payload: ChangeFreelancerPayload | None = None,
+    actor: AuthUser = Depends(require_client_or_admin),
+    _: None = Depends(require_csrf),
+) -> ProjectRequestDetailResponse:
+    enforce_messaging_rate_limit(request, actor.id)
+    return await change_freelancer_for_request(str(request_id), payload or ChangeFreelancerPayload(), actor)
 
 
 @router.get(
