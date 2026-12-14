@@ -25,6 +25,7 @@ from app.database.mongodb import (
     freelancer_profiles_collection,
     users_collection,
 )
+from app.core.encryption import decrypt_brief_document
 from app.core.stage_timing import trace_stage
 from app.core.request_context import current_request_id
 from app.core.config import get_settings
@@ -35,8 +36,17 @@ from app.integrations.ai_integration import (
     recommend_clarification_decision,
 )
 from app.integrations.evidence_integration import validate_requirements
+from app.integrations.email_integration import build_safe_action_url
+from app.integrations.email_templates import (
+    render_project_assignment_email,
+    render_requirements_or_prd_ready_email,
+)
 from app.services.knowledge_retrieval_service import retrieve_knowledge
-from app.services.notification_service import create_notification, notify_project_participants
+from app.services.notification_service import (
+    create_notification,
+    notify_project_participants,
+    send_templated_notification_email,
+)
 from app.schemas.brief_schema import Requirement
 from app.schemas.auth_schema import (
     AuthUser,
@@ -698,6 +708,8 @@ async def submit_clarification_answer(
         raise SessionConflictError("Clarification session changed; retrieve it and retry")
     if original_document.get("status") != "complete" and document.get("status") == "complete":
         project_title = str(document.get("original_request") or "Your project")[:120]
+        req_link = f"/dashboard/clarification-sessions/{session_id}"
+        req_url = build_safe_action_url(req_link)
         notify_project_participants(
             document,
             actor_id=actor.id,
@@ -705,7 +717,14 @@ async def submit_clarification_answer(
             title="Project requirements are ready",
             message=f"Clarifications are complete for \"{project_title}\". Review the confirmed project scope.",
             related_session_id=str(session_id),
-            link=f"/dashboard/clarification-sessions/{session_id}",
+            link=req_link,
+            email_renderer=lambda _rid: render_requirements_or_prd_ready_email(
+                kind="requirements",
+                project_title=project_title,
+                action_url=req_url,
+            ),
+            email_idempotency_prefix=f"requirements-ready:{session_id}:rev{document.get('revision', 0)}",
+            email_event_type="requirements_ready",
         )
     return session_response_from_document(document)
 
@@ -967,16 +986,66 @@ def update_session_freelancer_assignments(
         validate_fn=validate_active_freelancers,
     )
     project_title = str(project.get("original_request") or "Your project")[:120]
+    updated_project = {**project, "assigned_freelancer_ids": normalized_ids}
+    workspace_link = f"/dashboard/clarification-sessions/{session_id}"
+    workspace_url = build_safe_action_url(workspace_link)
+    next_auth_rev = authorization_revision + 1
+    owner_id = str(project.get("owner_id") or "")
+    participant_names: dict[str, str] = {}
+    lookup_ids = [uid for uid in (*normalized_ids, owner_id) if uid]
+    if lookup_ids:
+        for udoc in users.find({"_id": {"$in": lookup_ids}}, {"full_name": 1}):
+            participant_names[str(udoc["_id"])] = str(udoc.get("full_name") or "")
+    owner_name = participant_names.get(owner_id) or None
+
     for freelancer_id in normalized_ids:
         if freelancer_id not in previous_ids:
+            freelancer_name = participant_names.get(freelancer_id) or None
             create_notification(
                 recipient_id=freelancer_id,
                 notification_type="PROJECT_ASSIGNED",
                 title="You were assigned to a project",
                 message=f"You can now access \"{project_title}\" in your assigned projects.",
                 related_session_id=str(session_id),
-                link=f"/dashboard/clarification-sessions/{session_id}",
+                link=workspace_link,
+                session_document=updated_project,
+                rendered_email=render_project_assignment_email(
+                    project_title=project_title,
+                    recipient_role="FREELANCER",
+                    counterpart_name=owner_name,
+                    workspace_url=workspace_url,
+                ),
+                email_idempotency_key=f"project-assigned:{session_id}:{freelancer_id}:authrev{next_auth_rev}",
+                email_event_type="project_assigned",
             )
+            if owner_id and owner_id != freelancer_id:
+                client_email = render_project_assignment_email(
+                    project_title=project_title,
+                    recipient_role="CLIENT",
+                    counterpart_name=freelancer_name,
+                    workspace_url=workspace_url,
+                )
+                if actor.id != owner_id:
+                    create_notification(
+                        recipient_id=owner_id,
+                        notification_type="PROJECT_ASSIGNED",
+                        title="Freelancer assigned to your project",
+                        message=f"{freelancer_name or 'A freelancer'} now has access to \"{project_title}\".",
+                        related_session_id=str(session_id),
+                        link=workspace_link,
+                        session_document=updated_project,
+                        rendered_email=client_email,
+                        email_idempotency_key=f"project-assigned-client:{session_id}:{owner_id}:{freelancer_id}:authrev{next_auth_rev}",
+                        email_event_type="project_assigned_client",
+                    )
+                else:
+                    send_templated_notification_email(
+                        recipient_id=owner_id,
+                        rendered_email=client_email,
+                        event_type="project_assigned_client",
+                        idempotency_key=f"project-assigned-client:{session_id}:{owner_id}:{freelancer_id}:authrev{next_auth_rev}",
+                        session_document=updated_project,
+                    )
     for freelancer_id in previous_ids:
         if freelancer_id not in normalized_ids:
             create_notification(
@@ -1061,8 +1130,10 @@ async def get_requirements_output_contract(
     if session.generated_brief_id:
         briefs = briefs_collection()
         if briefs is not None:
-            brief_doc = briefs.find_one(
-                {"brief_id": session.generated_brief_id, "clarification_session_id": session.session_id}
+            brief_doc = decrypt_brief_document(
+                briefs.find_one(
+                    {"brief_id": session.generated_brief_id, "clarification_session_id": session.session_id}
+                )
             )
             if isinstance(brief_doc, dict):
                 narrative = brief_doc.get("brief") or {}

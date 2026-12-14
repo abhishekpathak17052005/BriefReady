@@ -19,6 +19,7 @@ import zipfile
 import httpx
 
 from app.core.config import get_settings
+from app.core.encryption import decrypt_text, encrypt_text, optimize_document_text
 from app.database.mongodb import project_input_files_collection
 from app.schemas.auth_schema import AuthUser
 from app.schemas.project_input_schema import (
@@ -192,8 +193,16 @@ async def process_and_store_file(
         else:
             extraction_note = "Audio stored; speech-to-text unavailable — you can edit the transcript manually."
 
+    if extracted_text:
+        extracted_text = optimize_document_text(extracted_text, max_length=12000)
+
     now = datetime.now(timezone.utc)
     collection = project_input_files_collection()
+    stored_extracted_text = (
+        encrypt_text(extracted_text, aad=f"input-file:{file_id}", max_length=12000)
+        if extracted_text
+        else None
+    )
     doc = {
         "_id": file_id,
         "file_id": file_id,
@@ -203,7 +212,7 @@ async def process_and_store_file(
         "category": payload.category,
         "size_bytes": len(raw),
         "storage_path": str(disk_path),
-        "extracted_text": extracted_text,
+        "extracted_text": stored_extracted_text,
         "extraction_status": extraction_status,
         "extraction_note": extraction_note,
         "created_at": now,
@@ -238,6 +247,9 @@ def get_authorized_file_record(file_id: str, actor: AuthUser) -> tuple[dict, Pat
     path = Path(str(doc["storage_path"])).resolve()
     if not path.is_relative_to(UPLOAD_ROOT.resolve()) or not path.is_file():
         raise NotFoundError("File was not found")
+    doc = dict(doc)
+    if isinstance(doc.get("extracted_text"), str):
+        doc["extracted_text"] = decrypt_text(doc["extracted_text"], aad=f"input-file:{file_id}")
     return doc, path
 
 

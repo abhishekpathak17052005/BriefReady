@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from app.core.encryption import encrypt_brief_document
 from app.database.mongodb import briefs_collection
 from app.integrations.ai_integration import generate_brief
 from app.integrations.evidence_integration import validate_requirements
@@ -32,7 +33,7 @@ async def create_brief(project_description: str, actor: AuthUser) -> BriefRespon
     collection = briefs_collection()
     if collection is not None:
         try:
-            stored = response.model_dump()
+            stored = encrypt_brief_document(response.model_dump())
             stored["owner_id"] = actor.id
             collection.insert_one(stored)
         except Exception as exc:

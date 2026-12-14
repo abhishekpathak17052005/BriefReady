@@ -7,6 +7,9 @@ from uuid import uuid4
 
 from pymongo import ReturnDocument
 
+from app.core.encryption import decrypt_agreement_document, encrypt_agreement_document
+from app.integrations.email_integration import build_safe_action_url
+from app.integrations.email_templates import render_approval_or_revision_email
 from app.database.mongodb import (
     clarification_sessions_collection,
     project_agreements_collection,
@@ -130,6 +133,7 @@ def _compute_status(
 
 
 def _to_response(doc: dict, session_doc: dict) -> ProjectAgreementResponse:
+    doc = decrypt_agreement_document(doc) or doc
     client_name, freelancer_names = _party_names(session_doc)
     assigned_ids = [str(fid) for fid in (session_doc.get("assigned_freelancer_ids") or []) if fid]
     client_acc = doc.get("client_acceptance")
@@ -180,7 +184,7 @@ def get_project_agreement(session_id: SessionIdentifier, actor: AuthUser) -> Pro
 
     session_doc = require_project_document(session_id, actor, access="read")
     canonical_id = _canonical_session_id(session_doc)
-    existing = agreements.find_one({"session_id": canonical_id})
+    existing = decrypt_agreement_document(agreements.find_one({"session_id": canonical_id}))
     if existing is not None:
         return _to_response(existing, session_doc)
 
@@ -225,7 +229,7 @@ def update_project_agreement(
 
     session_doc = require_project_document(session_id, actor, access="read")
     canonical_id = _canonical_session_id(session_doc)
-    existing = agreements.find_one({"session_id": canonical_id})
+    existing = decrypt_agreement_document(agreements.find_one({"session_id": canonical_id}))
 
     now = datetime.now(timezone.utc)
     next_version = int(existing.get("version") or 1) + 1 if existing is not None else 1
@@ -261,9 +265,12 @@ def update_project_agreement(
         "updated_at": now,
     }
     document["document_hash"] = _compute_document_hash(document)
-    agreements.update_one({"session_id": canonical_id}, {"$set": document}, upsert=True)
+    encrypted_doc = encrypt_agreement_document(document)
+    agreements.update_one({"session_id": canonical_id}, {"$set": encrypted_doc}, upsert=True)
 
     project_title, _ = _extract_project_context(session_doc)
+    agr_link = f"/dashboard/clarification-sessions/{canonical_id}"
+    agr_url = build_safe_action_url(agr_link)
     notify_project_participants(
         session_doc,
         actor_id=actor.id,
@@ -271,7 +278,20 @@ def update_project_agreement(
         title=f"Agreement updated (v{next_version}): {project_title}",
         message=f"{actor.full_name} updated the Project Services Agreement draft (v{next_version}). Review and accept when ready.",
         related_session_id=canonical_id,
-        link=f"/dashboard/clarification-sessions/{canonical_id}",
+        link=agr_link,
+        email_renderer=lambda _rid: render_approval_or_revision_email(
+            subject=f"Agreement draft v{next_version} updated: {project_title}",
+            heading=f"Project Services Agreement v{next_version} updated",
+            summary=f"{actor.full_name} updated the agreement draft. Both parties must sign in to review and accept the latest version.",
+            project_title=project_title,
+            who_needs_to_act="Client and assigned freelancer",
+            approval_state=f"Draft v{next_version} — pending acceptance",
+            version_label=f"v{next_version}",
+            action_url=agr_url,
+            cta_label="Review agreement draft",
+        ),
+        email_idempotency_prefix=f"agreement-updated:{canonical_id}:v{next_version}",
+        email_event_type="agreement_updated",
     )
     return _to_response(document, session_doc)
 
@@ -300,7 +320,7 @@ def accept_project_agreement(
         raise ForbiddenError("Only the project client or an assigned freelancer can electronically accept this agreement")
 
     canonical_id = _canonical_session_id(session_doc)
-    existing = agreements.find_one({"session_id": canonical_id})
+    existing = decrypt_agreement_document(agreements.find_one({"session_id": canonical_id}))
     now = datetime.now(timezone.utc)
     if existing is None:
         initial = get_project_agreement(session_id, actor)
@@ -330,12 +350,14 @@ def accept_project_agreement(
 
     doc_hash = existing.get("document_hash") or _compute_document_hash(existing)
     if agreements.find_one({"session_id": canonical_id}) is None:
-        base_insert = {
-            **existing,
-            acceptance_field: acceptance_record,
-            "document_hash": doc_hash,
-            "updated_at": now,
-        }
+        base_insert = encrypt_agreement_document(
+            {
+                **existing,
+                acceptance_field: acceptance_record,
+                "document_hash": doc_hash,
+                "updated_at": now,
+            }
+        )
         agreements.update_one({"session_id": canonical_id}, {"$set": base_insert}, upsert=True)
         updated_doc = agreements.find_one({"session_id": canonical_id}) or base_insert
     else:
@@ -372,6 +394,19 @@ def accept_project_agreement(
         session_doc["execution_locked"] = True
 
     project_title, _ = _extract_project_context(session_doc)
+    agr_link = f"/dashboard/clarification-sessions/{canonical_id}"
+    agr_url = build_safe_action_url(agr_link)
+    agr_ver = int(updated_doc["version"])
+    if new_status == "FULLY_EXECUTED":
+        approval_state = "Fully executed by client and freelancer"
+        who_acts = "No pending signature — project active"
+    else:
+        approval_state = (
+            "Client signed — awaiting freelancer signature"
+            if party_role == "CLIENT"
+            else "Freelancer signed — awaiting client signature"
+        )
+        who_acts = "Assigned freelancer" if party_role == "CLIENT" else "Project owner (client)"
     notify_project_participants(
         session_doc,
         actor_id=actor.id,
@@ -382,11 +417,36 @@ def accept_project_agreement(
             else f"Agreement accepted by {actor.full_name}: {project_title}"
         ),
         message=(
-            f"Both parties have signed Agreement v{updated_doc['version']} for \"{project_title}\". The project is now locked for execution."
+            f"Both parties have signed Agreement v{agr_ver} for \"{project_title}\". The project is now locked for execution."
             if new_status == "FULLY_EXECUTED"
-            else f"{actor.full_name} accepted Agreement v{updated_doc['version']} for \"{project_title}\"."
+            else f"{actor.full_name} accepted Agreement v{agr_ver} for \"{project_title}\"."
         ),
         related_session_id=canonical_id,
-        link=f"/dashboard/clarification-sessions/{canonical_id}",
+        link=agr_link,
+        email_renderer=lambda _rid: render_approval_or_revision_email(
+            subject=(
+                f"Agreement executed (v{agr_ver}): {project_title}"
+                if new_status == "FULLY_EXECUTED"
+                else f"Agreement signed by {actor.full_name} (v{agr_ver}): {project_title}"
+            ),
+            heading=(
+                f"Project Agreement v{agr_ver} fully executed"
+                if new_status == "FULLY_EXECUTED"
+                else f"Agreement v{agr_ver} accepted by {actor.full_name}"
+            ),
+            summary=(
+                f"Both parties signed Agreement v{agr_ver} for \"{project_title}\"."
+                if new_status == "FULLY_EXECUTED"
+                else f"{actor.full_name} accepted Agreement v{agr_ver}. Waiting on counterpart signature."
+            ),
+            project_title=project_title,
+            who_needs_to_act=who_acts,
+            approval_state=approval_state,
+            version_label=f"v{agr_ver}",
+            action_url=agr_url,
+            cta_label="Open project agreement",
+        ),
+        email_idempotency_prefix=f"agreement-signed:{canonical_id}:v{agr_ver}:{party_role}:{new_status}",
+        email_event_type="agreement_signed",
     )
     return _to_response(updated_doc, session_doc)

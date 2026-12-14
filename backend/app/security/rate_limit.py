@@ -82,6 +82,7 @@ _AI_USER_LIMITER = SlidingWindowLimiter(max_attempts=30, window_seconds=60)
 _MESSAGING_USER_LIMITER = SlidingWindowLimiter(max_attempts=60, window_seconds=60)
 _PASSWORD_RESET_IP_LIMITER = SlidingWindowLimiter(max_attempts=10, window_seconds=3600)
 _PASSWORD_RESET_EMAIL_LIMITER = SlidingWindowLimiter(max_attempts=3, window_seconds=3600)
+_MFA_ATTEMPT_LIMITER = SlidingWindowLimiter(max_attempts=5, window_seconds=600)
 
 
 def client_identifier(request: Request) -> str:
@@ -175,6 +176,17 @@ def enforce_password_reset_rate_limit(request: Request, email: str) -> None:
         )
 
 
+def enforce_mfa_rate_limit(request: Request, challenge_key: str) -> None:
+    ip = client_identifier(request)
+    limited, retry_after = _MFA_ATTEMPT_LIMITER.record(f"mfa:{ip}:{challenge_key}")
+    if limited:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many verification attempts. Please request a new code later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def reset_rate_limiters() -> None:
     _REGISTER_IP_LIMITER.clear_all()
     _LOGIN_IP_LIMITER.clear_all()
@@ -183,3 +195,4 @@ def reset_rate_limiters() -> None:
     _MESSAGING_USER_LIMITER.clear_all()
     _PASSWORD_RESET_IP_LIMITER.clear_all()
     _PASSWORD_RESET_EMAIL_LIMITER.clear_all()
+    _MFA_ATTEMPT_LIMITER.clear_all()

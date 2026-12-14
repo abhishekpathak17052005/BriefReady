@@ -71,10 +71,65 @@ class AuthUser(BaseModel):
     email: EmailStr
     role: UserRole
     status: Literal["ACTIVE"]
+    mfa_enabled: bool = False
 
 
 class AuthUserResponse(BaseModel):
     user: AuthUser
+
+
+class AuthLoginResponse(BaseModel):
+    user: AuthUser | None = None
+    mfa_required: bool = False
+    challenge_token: str | None = None
+    masked_email: str | None = None
+    expires_in_seconds: int | None = None
+
+
+class MfaVerifyLoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    challenge_token: Annotated[str, StringConstraints(strip_whitespace=True, min_length=24, max_length=256)]
+    code: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")]
+
+
+class MfaChallengeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    challenge_token: Annotated[str, StringConstraints(strip_whitespace=True, min_length=24, max_length=256)]
+
+
+class MfaChallengeResponse(BaseModel):
+    challenge_token: str
+    masked_email: str
+    expires_in_seconds: int
+    message: str
+
+
+class MfaSetupConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    challenge_token: Annotated[str, StringConstraints(strip_whitespace=True, min_length=24, max_length=256)]
+    code: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")]
+
+
+class MfaDisableRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=128)
+
+
+class AuthSessionItem(BaseModel):
+    session_id: str
+    created_at: datetime
+    expires_at: datetime
+    last_seen_at: datetime | None = None
+    device_label: str = "Web browser"
+    is_current: bool = False
+
+
+class AuthSessionListResponse(BaseModel):
+    items: list[AuthSessionItem] = Field(default_factory=list)
 
 
 class MessageResponse(BaseModel):
