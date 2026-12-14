@@ -7,6 +7,7 @@ import { defineConfig, loadEnv } from 'vite'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const apiBaseUrl = (process.env.VITE_API_BASE_URL || env.VITE_API_BASE_URL || '').trim()
+  const apiProxyTarget = (process.env.VITE_API_PROXY_TARGET || env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000').trim()
 
   // An empty value is valid for the combined Docker deployment, where the API
   // and SPA share an origin. Separate production frontends must use HTTPS.
@@ -54,6 +55,7 @@ export default defineConfig(({ mode }) => {
             'dashboard/pending',
             'dashboard/profile',
             'dashboard/project-requests',
+            'dashboard/project-progress',
             'dashboard/assigned',
             'dashboard/availability',
             'dashboard/admin',
@@ -68,6 +70,20 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
+    server: mode === 'production' ? undefined : {
+      proxy: {
+        '/api': {
+          target: apiProxyTarget,
+          configure(proxy) {
+            // The backend accepts this local development origin. Browser
+            // requests remain same-origin with the tunnel URL.
+            proxy.on('proxyReq', (proxyReq) => {
+              proxyReq.setHeader('origin', 'http://localhost:5173')
+            })
+          },
+        },
+      },
+    },
     resolve: {
       alias: { '@': fileURLToPath(new URL('.', import.meta.url)) },
     },

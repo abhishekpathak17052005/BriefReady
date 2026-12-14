@@ -101,12 +101,21 @@ export function getClientProposalResumeTarget(
     }
   }
 
-  if (status === 'NEGOTIATING') {
+  if (status === 'NEGOTIATING' || status === 'COUNTER_LIMIT_REACHED') {
     const latestOffer = detail.offers?.[0]
     const hasCounter =
       latestOffer &&
       latestOffer.sender_role === 'FREELANCER' &&
       latestOffer.decision_status === 'PENDING'
+    if (status === 'COUNTER_LIMIT_REACHED') {
+      return {
+        path: `${basePath}?step=negotiation`,
+        step: 'negotiation',
+        section: null,
+        label: 'Negotiation Limit Reached',
+        description: 'Maximum 2 counter-offers reached. Accept final offer, choose another freelancer, or withdraw.',
+      }
+    }
     return {
       path: `${basePath}?step=negotiation`,
       step: 'negotiation',
@@ -182,6 +191,8 @@ export function formatWorkflowStatusBadge(workflowStatus?: string | null): {
       return { label: 'Waiting for Freelancer', tone: 'neutral' }
     case 'NEGOTIATION_IN_PROGRESS':
       return { label: 'Negotiation In Progress', tone: 'amber' }
+    case 'COUNTER_LIMIT_REACHED':
+      return { label: 'Negotiation Limit Reached', tone: 'amber' }
     case 'READY_FOR_AGREEMENT':
       return { label: 'Ready for Agreement', tone: 'emerald' }
     case 'EXECUTED':
@@ -189,7 +200,10 @@ export function formatWorkflowStatusBadge(workflowStatus?: string | null): {
     case 'REJECTED':
       return { label: 'Rejected', tone: 'rose' }
     case 'WITHDRAWN':
-      return { label: 'Withdrawn', tone: 'neutral' }
+    case 'WITHDRAWN_BY_CLIENT':
+      return { label: 'Withdrawn by Client', tone: 'neutral' }
+    case 'FREELANCER_CHANGED':
+      return { label: 'Freelancer Changed', tone: 'neutral' }
     case 'EXPIRED':
       return { label: 'Expired', tone: 'rose' }
     default:
@@ -206,6 +220,7 @@ export function getAllowedStepsForStatus(
     case 'PENDING':
       return ['proposal_details', 'review_proposal', 'freelancer_response']
     case 'NEGOTIATING':
+    case 'COUNTER_LIMIT_REACHED':
       return ['proposal_details', 'review_proposal', 'freelancer_response', 'negotiation']
     case 'READY_FOR_AGREEMENT':
     case 'ACCEPTED':

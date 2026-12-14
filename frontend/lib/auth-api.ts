@@ -195,8 +195,8 @@ export async function revokeAllSessions(): Promise<{ message: string }> {
 }
 export function canShowDemoLogin(): boolean {
   return import.meta.env.DEV && typeof window !== 'undefined'
-    && isLoopbackHost(window.location.hostname) && URL.canParse(API_BASE)
-    && isLoopbackHost(new URL(API_BASE).hostname)
+    && isLoopbackHost(window.location.hostname)
+    && (!API_BASE || (URL.canParse(API_BASE) && isLoopbackHost(new URL(API_BASE).hostname)))
 }
 
 export function publicDemoLink(role: DemoRole): string | null {

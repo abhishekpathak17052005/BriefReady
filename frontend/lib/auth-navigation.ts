@@ -8,13 +8,14 @@ export function dashboardLandingPath(): string {
 
 export function roleCanAccessDashboardPath(role: AuthRole, path: string): boolean {
   if (path === '/dashboard' || path === '/dashboard/settings' || path === '/dashboard/help') return true
+  if (/^\/dashboard\/project-progress(?:\/[^/]+)?$/.test(path)) return true
   if (/^\/dashboard\/agreements\/[^/]+(?:\/(?:review|sign))?$/.test(path)) return true
   if (/^\/dashboard\/project-requests\/[^/]+\/agreement$/.test(path)) return true
   if (/^\/dashboard\/assigned\/[^/]+$/.test(path)) return role === 'FREELANCER' || role === 'ADMIN'
   if (/^\/dashboard\/clarification-sessions\/[^/]+\/(?:assign-freelancers|proposal\/[^/]+)$/.test(path)) {
     return role === 'CLIENT' || role === 'ADMIN'
   }
-  if (/^\/dashboard\/clarification-sessions\/[^/]+(?:\/(?:brief|feasibility|implementation-plan|cost-estimate))?$/.test(path)) return true
+  if (/^\/dashboard\/clarification-sessions\/[^/]+(?:\/(?:brief|feasibility|implementation-plan|cost-estimate|milestones))?$/.test(path)) return true
   if (role === 'CLIENT') {
     return (
       /^\/dashboard\/(?:projects|new|find-freelancers|approved|clarifications|pending|profile|briefs(?:\/[^/]+)?)$/.test(path)

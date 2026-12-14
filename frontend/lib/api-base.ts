@@ -8,14 +8,18 @@ export function isLoopbackHost(hostname: string): boolean {
 
 function apiBase(): string {
   if (import.meta.env.PROD) return configuredBase
+  // Route local development API calls through Vite. This works both on the
+  // developer's machine and when the frontend is opened through a dev tunnel.
+  // An explicitly configured non-loopback URL still supports a remote API.
+  const configuredUrl = URL.canParse(configuredBase) ? new URL(configuredBase) : null
+  if (!configuredBase || (configuredUrl && isLoopbackHost(configuredUrl.hostname))) return ''
+
   const browserHost = typeof window === 'undefined' ? 'localhost' : window.location.hostname
   const localBrowser = isLoopbackHost(browserHost)
   const privateBrowser = privateAddress.test(browserHost)
-
-  if (!configuredBase) return `http://${localBrowser || privateBrowser ? browserHost : 'localhost'}:8000`
   if (!localBrowser && !privateBrowser) return configuredBase
 
-  const url = URL.canParse(configuredBase) ? new URL(configuredBase) : null
+  const url = configuredUrl
   if (url?.protocol === 'http:' && url.port === '8000' && url.href === `${url.origin}/`) {
     // Use loopback on the PC and the Wi-Fi address on a phone for the same local API.
     if (isLoopbackHost(url.hostname) || (localBrowser && privateAddress.test(url.hostname))) {

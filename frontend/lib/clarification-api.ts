@@ -50,9 +50,13 @@ export interface StructuredFieldSpec {
 
 export interface DiscoveryRecommendationResponse {
   question_id: string
+  recommended_decision?: string
+  explanation?: string
+  alternative_options?: string[]
   recommendation: string
   advantages: string[]
   limitations: string[]
+  project_impact?: string
   suggested_answer: string
   status: 'pending_review' | 'accepted' | 'rejected'
 }
@@ -568,6 +572,14 @@ export interface TimelinePlan {
   payment_disclaimer: string
 }
 
+export type PhaseExecutionStatus =
+  | 'UPCOMING'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED_FOR_REVIEW'
+  | 'REVISION_REQUIRED'
+  | 'COMPLETED'
+  | 'BLOCKED'
+
 export interface ImplementationPhase {
   id: string
   order: number
@@ -580,6 +592,21 @@ export interface ImplementationPhase {
   related_requirement_ids: string[]
   completed_at: string | null
   completed_by: string | null
+  phase_id?: string | null
+  phase_number?: number | null
+  status?: PhaseExecutionStatus
+  duration_value?: number | null
+  duration_unit?: 'days' | 'weeks' | 'months'
+  start_date?: string | null
+  end_date?: string | null
+  progress_percentage?: number
+  submitted_at?: string | null
+  submitted_by?: string | null
+  submission_note?: string | null
+  approved_by?: string | null
+  approved_at?: string | null
+  revision_reason?: string | null
+  updated_at?: string | null
 }
 
 export type ImplementationPlanStatus = 'freelancer_review' | 'client_review' | 'approved'
@@ -605,6 +632,14 @@ export interface ImplementationPlan {
   revision_feedback: string | null
   freelancer_approved_at: string | null
   client_approved_at: string | null
+  agreement_id?: string | null
+  agreement_version?: number | null
+  total_duration?: string | null
+  planned_start_date?: string | null
+  planned_completion_date?: string | null
+  schedule_is_draft?: boolean
+  schedule_conflict_warning?: string | null
+  auto_generated_from_agreement?: boolean
   created_at: string
   updated_at: string
 }
@@ -1357,6 +1392,53 @@ export function completeImplementationPhase(
   )
 }
 
+export function startImplementationPhase(
+  sessionId: string,
+  phaseId: string,
+  expectedVersion: number,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/phases/${encodeURIComponent(phaseId)}/start`,
+    { method: 'POST', body: JSON.stringify({ expected_version: expectedVersion }) },
+  )
+}
+
+export function submitPhaseForReview(
+  sessionId: string,
+  phaseId: string,
+  expectedVersion: number,
+  note?: string,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/phases/${encodeURIComponent(phaseId)}/submit-review`,
+    { method: 'POST', body: JSON.stringify({ expected_version: expectedVersion, note: note?.trim() || null }) },
+  )
+}
+
+export function approvePhaseDeliverables(
+  sessionId: string,
+  phaseId: string,
+  expectedVersion: number,
+  note?: string,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/phases/${encodeURIComponent(phaseId)}/client-approve`,
+    { method: 'POST', body: JSON.stringify({ expected_version: expectedVersion, note: note?.trim() || null }) },
+  )
+}
+
+export function requestPhaseRevision(
+  sessionId: string,
+  phaseId: string,
+  expectedVersion: number,
+  reason: string,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/phases/${encodeURIComponent(phaseId)}/request-revision`,
+    { method: 'POST', body: JSON.stringify({ expected_version: expectedVersion, reason: reason.trim() }) },
+  )
+}
+
 export function getImplementationPlanReview(sessionId: string): Promise<ProjectReview | null> {
   return request<ProjectReview | null>(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/review`,
@@ -1531,6 +1613,21 @@ export function rememberClarificationSession(session: ClarificationSession): voi
     window.localStorage.setItem(RECENT_SESSIONS_KEY, JSON.stringify(recent.slice(0, 10)))
   } catch {
     // The URL still allows reopening the session if browser storage is unavailable.
+  }
+}
+
+export function forgetClarificationSession(sessionId: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    const recent = getRecentClarificationSessions().filter((item) => item.sessionId !== sessionId)
+    window.localStorage.setItem(RECENT_SESSIONS_KEY, JSON.stringify(recent.slice(0, 10)))
+  } catch {
+    // Ignore storage errors cleanly.
+  }
+  try {
+    window.sessionStorage.removeItem(`briefready:clarification-quiz-continued:${sessionId}`)
+  } catch {
+    // Ignore storage errors cleanly.
   }
 }
 
@@ -2271,10 +2368,13 @@ export type ProjectRequestStatus =
   | 'DRAFT'
   | 'PENDING'
   | 'NEGOTIATING'
+  | 'COUNTER_LIMIT_REACHED'
   | 'READY_FOR_AGREEMENT'
   | 'ACCEPTED'
   | 'REJECTED'
   | 'WITHDRAWN'
+  | 'WITHDRAWN_BY_CLIENT'
+  | 'FREELANCER_CHANGED'
   | 'EXPIRED'
 
 export type ProposalWorkflowStep =
@@ -2423,6 +2523,10 @@ export interface ProjectRequestSummary {
   feasibility_summary?: ProjectRequestFeasibilitySnapshot | null
   latest_offer?: ProjectRequestOffer | null
   unread_messages_count: number
+  counter_offer_count?: number
+  max_counter_offers?: number
+  negotiation_limit_reached?: boolean
+  final_decision?: string | null
   requested_at: string
   responded_at?: string | null
   expires_at?: string | null
@@ -2518,6 +2622,10 @@ export interface ProposalWorkflowStateResponse {
   next_action: string
   resume_target: ProposalResumeTarget
   unread_messages_count: number
+  counter_offer_count?: number
+  max_counter_offers?: number
+  negotiation_limit_reached?: boolean
+  final_decision?: string | null
   agreement_id?: string | null
   updated_at: string
   version: number
@@ -2543,6 +2651,10 @@ export interface ClientProposalSummaryItem {
   resume_target: ProposalResumeTarget
   unread_messages_count: number
   needs_client_action: boolean
+  counter_offer_count?: number
+  max_counter_offers?: number
+  negotiation_limit_reached?: boolean
+  final_decision?: string | null
   agreement_id?: string | null
   last_activity_at: string
   updated_at: string
@@ -2633,7 +2745,11 @@ export function listClientProposals(params?: {
 
 export function createOrResumeProposalDraft(
   sessionId: string,
-  input: { freelancer_id: string; draft?: ProposalDraftPayload | null },
+  input: {
+    freelancer_id: string
+    draft?: ProposalDraftPayload | null
+    reuse_from_request_id?: string | null
+  },
 ): Promise<ProjectRequestDetail> {
   return request<ProjectRequestDetail>(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/proposals/draft`,
@@ -2752,6 +2868,19 @@ export function withdrawProjectRequest(
   )
 }
 
+export function changeFreelancerForRequest(
+  requestId: string,
+  reason?: string,
+): Promise<ProjectRequestDetail> {
+  return request<ProjectRequestDetail>(
+    `/project-requests/${encodeURIComponent(requestId)}/change-freelancer`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason?.trim() || null }),
+    },
+  )
+}
+
 export function listProjectRequestOffers(
   requestId: string,
 ): Promise<{ request_id: string; items: ProjectRequestOffer[] }> {
@@ -2823,5 +2952,713 @@ export function markProjectRequestMessagesRead(requestId: string): Promise<{ upd
   return request<{ updated: number }>(
     `/project-requests/${encodeURIComponent(requestId)}/messages/read`,
     { method: 'POST' },
+  )
+}
+
+export type ProjectExecutionStatus =
+  | 'AWAITING_AGREEMENT'
+  | 'READY_FOR_ACTIVATION'
+  | 'ACTIVE'
+  | 'IN_PROGRESS'
+  | 'UNDER_REVIEW'
+  | 'BLOCKED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'DISPUTED'
+
+export type ClientPaymentStatus =
+  | 'NOT_DUE'
+  | 'DUE'
+  | 'CHECKOUT_CREATED'
+  | 'PROCESSING'
+  | 'PAID'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'REFUNDED'
+  | 'PARTIALLY_REFUNDED'
+  | 'DISPUTED'
+
+export type FreelancerTransferStatus =
+  | 'NOT_ELIGIBLE'
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'TRANSFERRED'
+  | 'FAILED'
+  | 'REVERSED'
+  | 'ON_HOLD'
+
+export interface ProjectMilestoneItem {
+  milestone_id: string
+  execution_id: string
+  session_id: string
+  order: number
+  phase_id?: string | null
+  title: string
+  description: string
+  agreed_amount: number
+  currency: string
+  payment_trigger: string
+  due_condition: string
+  due_date?: string | null
+  status: ClientPaymentStatus
+  agreement_version: number
+  payment_obligation_id?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface DeliverableFileRef {
+  name: string
+  url: string
+  content_type?: string | null
+  size_bytes?: number | null
+}
+
+export interface DeliverableSubmissionItem {
+  submission_id: string
+  execution_id: string
+  session_id: string
+  phase_id: string
+  freelancer_id: string
+  freelancer_name?: string | null
+  description: string
+  links: string[]
+  file_references: DeliverableFileRef[]
+  version: number
+  review_status: 'PENDING_REVIEW' | 'APPROVED' | 'REVISION_REQUIRED'
+  client_feedback?: string | null
+  submitted_at: string
+  reviewed_at?: string | null
+  reviewed_by?: string | null
+}
+
+export interface ProjectExecutionSummary {
+  execution_id: string
+  session_id: string
+  agreement_id: string
+  agreement_reference?: string | null
+  agreement_version: number
+  project_title: string
+  status: ProjectExecutionStatus
+  client_id: string
+  client_name?: string | null
+  freelancer_id: string
+  freelancer_name?: string | null
+  planned_start_date?: string | null
+  planned_completion_date?: string | null
+  total_progress: number
+  total_phases: number
+  completed_phases: number
+  current_active_phase?: string | null
+  upcoming_milestone?: string | null
+  next_deadline?: string | null
+  next_payment_milestone?: string | null
+  next_payment_amount?: number | null
+  next_payment_currency?: string | null
+  payment_status: string
+  unread_chat_count: number
+  last_activity_at: string
+  activated_at: string
+  completed_at?: string | null
+}
+
+export interface ProjectProgressListResponse {
+  items: ProjectExecutionSummary[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface ProjectExecutionDetail extends ProjectExecutionSummary {
+  total_agreed_amount: number
+  currency: string
+  amount_paid: number
+  amount_pending: number
+  phases: ImplementationPhase[]
+  milestones: ProjectMilestoneItem[]
+  submissions: DeliverableSubmissionItem[]
+  change_requests: Array<Record<string, unknown>>
+  timeline_summary: Record<string, unknown>
+}
+
+export interface PaymentTransactionItem {
+  internal_transaction_id: string
+  payment_obligation_id: string
+  gateway_name: string
+  gateway_order_id?: string | null
+  gateway_payment_id?: string | null
+  transaction_amount: number
+  currency: string
+  payment_status: ClientPaymentStatus
+  failure_reason?: string | null
+  provider_event_reference?: string | null
+  verified_at?: string | null
+  created_at: string
+}
+
+export interface PaymentTransferItem {
+  transfer_id: string
+  payment_transaction_id: string
+  payee_id: string
+  gateway_transfer_id?: string | null
+  amount: number
+  currency: string
+  transfer_status: FreelancerTransferStatus
+  settlement_reference?: string | null
+  failure_reason?: string | null
+  settled_at?: string | null
+  created_at: string
+}
+
+export interface PaymentObligationDetail {
+  payment_obligation_id: string
+  execution_id: string
+  session_id: string
+  milestone_id: string
+  milestone_title: string
+  linked_phase_id?: string | null
+  due_condition: string
+  due_date?: string | null
+  payer_id: string
+  payee_id: string
+  gross_amount: number
+  currency: string
+  platform_fee: number
+  net_amount: number
+  status: ClientPaymentStatus
+  transfer_status: FreelancerTransferStatus
+  agreement_reference?: string | null
+  latest_transaction?: PaymentTransactionItem | null
+  latest_transfer?: PaymentTransferItem | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ProjectPaymentsOverview {
+  session_id: string
+  execution_id: string
+  agreement_reference?: string | null
+  currency: string
+  total_agreed_amount: number
+  amount_paid: number
+  amount_pending: number
+  amount_refunded: number
+  failed_payments_count: number
+  total_transferred_to_freelancer: number
+  platform_fee_percent: number
+  payout_account_status: string
+  upcoming_milestone?: PaymentObligationDetail | null
+  obligations: PaymentObligationDetail[]
+  transactions: PaymentTransactionItem[]
+  transfers: PaymentTransferItem[]
+}
+
+export interface CheckoutSessionResponse {
+  internal_transaction_id: string
+  payment_obligation_id: string
+  milestone_id: string
+  milestone_title: string
+  gateway_name: string
+  gateway_key_id: string
+  gateway_order_id: string
+  amount_minor: number
+  amount: number
+  currency: string
+  status: ClientPaymentStatus
+}
+
+export interface FreelancerPayoutAccountResponse {
+  freelancer_id: string
+  provider: string
+  linked_account_id?: string | null
+  account_label?: string | null
+  kyc_status: 'NOT_CONFIGURED' | 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED'
+  updated_at?: string | null
+}
+
+export function listProjectProgress(params?: {
+  status?: string
+  search?: string
+  page?: number
+  page_size?: number
+}): Promise<ProjectProgressListResponse> {
+  const qs = new URLSearchParams()
+  if (params?.status) qs.set('status', params.status)
+  if (params?.search?.trim()) qs.set('search', params.search.trim())
+  if (params?.page) qs.set('page', String(params.page))
+  if (params?.page_size) qs.set('page_size', String(params.page_size))
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return request<ProjectProgressListResponse>(`/project-progress${suffix}`)
+}
+
+export function getProjectProgressDetail(sessionId: string): Promise<ProjectExecutionDetail> {
+  return request<ProjectExecutionDetail>(`/project-progress/${encodeURIComponent(sessionId)}`)
+}
+
+export function startWorkingOnProject(sessionId: string): Promise<ProjectExecutionSummary> {
+  return request<ProjectExecutionSummary>(
+    `/project-progress/${encodeURIComponent(sessionId)}/start-working`,
+    { method: 'POST', body: JSON.stringify({}) },
+  )
+}
+
+export function submitPhaseDeliverables(
+  sessionId: string,
+  phaseId: string,
+  payload: {
+    description: string
+    links?: string[]
+    file_references?: DeliverableFileRef[]
+    expected_plan_version?: number
+  },
+): Promise<DeliverableSubmissionItem> {
+  return request<DeliverableSubmissionItem>(
+    `/project-progress/${encodeURIComponent(sessionId)}/phases/${encodeURIComponent(phaseId)}/submissions`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function reviewDeliverableSubmission(
+  sessionId: string,
+  submissionId: string,
+  payload: { decision: 'APPROVED' | 'REVISION_REQUIRED'; feedback?: string },
+): Promise<DeliverableSubmissionItem> {
+  return request<DeliverableSubmissionItem>(
+    `/project-progress/${encodeURIComponent(sessionId)}/submissions/${encodeURIComponent(submissionId)}/review`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function createProjectChangeRequest(
+  sessionId: string,
+  payload: {
+    title: string
+    change_type: 'SCOPE' | 'TIMELINE' | 'MILESTONE' | 'COMMERCIAL'
+    description: string
+    proposed_impact?: string
+  },
+): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>(
+    `/project-progress/${encodeURIComponent(sessionId)}/change-requests`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function getProjectPayments(sessionId: string): Promise<ProjectPaymentsOverview> {
+  return request<ProjectPaymentsOverview>(
+    `/project-progress/${encodeURIComponent(sessionId)}/payments`,
+  )
+}
+
+export function createMilestoneCheckout(
+  sessionId: string,
+  milestoneId: string,
+): Promise<CheckoutSessionResponse> {
+  return request<CheckoutSessionResponse>(
+    `/project-progress/${encodeURIComponent(sessionId)}/milestones/${encodeURIComponent(milestoneId)}/checkout`,
+    { method: 'POST', body: JSON.stringify({}) },
+  )
+}
+
+export function verifyMilestonePayment(payload: {
+  internal_transaction_id: string
+  gateway_order_id: string
+  gateway_payment_id: string
+  gateway_signature: string
+}): Promise<PaymentTransactionItem> {
+  return request<PaymentTransactionItem>('/payments/verify', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function getPaymentStatusAndReceipt(paymentId: string): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>(`/payments/${encodeURIComponent(paymentId)}`)
+}
+
+export function refundMilestonePayment(
+  paymentId: string,
+  payload: { amount?: number; reason: string },
+): Promise<PaymentTransactionItem> {
+  return request<PaymentTransactionItem>(`/payments/${encodeURIComponent(paymentId)}/refund`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function getFreelancerPayoutAccount(): Promise<FreelancerPayoutAccountResponse> {
+  return request<FreelancerPayoutAccountResponse>('/payments/payout-account')
+}
+
+export function upsertFreelancerPayoutAccount(payload: {
+  linked_account_id: string
+  account_label?: string
+}): Promise<FreelancerPayoutAccountResponse> {
+  return request<FreelancerPayoutAccountResponse>('/payments/payout-account', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+// --- Phase 1-3 Milestone Proposals, Execution Lifecycle, Change Requests & Disputes ---
+
+export type MilestoneProposalStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'COUNTER_PROPOSED'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'SUPERSEDED'
+
+export interface MilestoneProposalItemInput {
+  milestone_id?: string
+  sequence?: number
+  title: string
+  description: string
+  deliverables: string[]
+  amount: string | number
+  start_date?: string | null
+  due_date?: string | null
+  acceptance_criteria?: string[]
+  dependencies?: string[]
+  revision_allowance?: number
+  notes?: string | null
+}
+
+export interface MilestoneProposalItem {
+  milestone_id: string
+  sequence: number
+  title: string
+  description: string
+  deliverables: string[]
+  amount: string
+  percentage: string
+  currency: string
+  start_date?: string | null
+  due_date?: string | null
+  acceptance_criteria: string[]
+  dependencies: string[]
+  revision_allowance: number
+  notes?: string | null
+}
+
+export interface MilestoneProposalResponse {
+  proposal_id: string
+  request_id: string
+  session_id: string
+  version: number
+  submitted_by: string
+  submitted_by_name?: string | null
+  submitted_by_role: string
+  total_amount: string
+  currency: string
+  milestones: MilestoneProposalItem[]
+  terms?: string | null
+  change_summary?: string | null
+  status: MilestoneProposalStatus
+  decision_by?: string | null
+  decision_comment?: string | null
+  decided_at?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type MilestoneExecutionStatus =
+  | 'UPCOMING'
+  | 'READY_TO_START'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'REVISION_REQUESTED'
+  | 'APPROVED'
+  | 'COMPLETED'
+  | 'DISPUTED'
+  | 'CANCELLED'
+
+export type MilestonePaymentState =
+  | 'NOT_DUE'
+  | 'PAYMENT_PENDING'
+  | 'PAYMENT_PROCESSING'
+  | 'FUNDED'
+  | 'RELEASE_PENDING'
+  | 'RELEASED'
+  | 'REFUND_PENDING'
+  | 'REFUNDED'
+  | 'FAILED'
+  | 'DISPUTED'
+
+export interface MilestoneSubmissionResponse {
+  submission_id: string
+  milestone_id: string
+  session_id: string
+  submitted_by: string
+  submitted_by_name?: string | null
+  description: string
+  files: Array<{ name: string; url: string; content_type?: string | null }>
+  links: string[]
+  notes?: string | null
+  version: number
+  review_status: 'PENDING_REVIEW' | 'APPROVED' | 'REVISION_REQUESTED'
+  review_comments?: string | null
+  submitted_at: string
+  reviewed_at?: string | null
+}
+
+export interface MilestoneExecutionItem {
+  milestone_id: string
+  session_id: string
+  execution_id?: string | null
+  agreement_id?: string | null
+  accepted_proposal_id?: string | null
+  sequence: number
+  title: string
+  description: string
+  deliverables: string[]
+  acceptance_criteria: string[]
+  amount: string
+  currency: string
+  percentage: string
+  start_date?: string | null
+  due_date?: string | null
+  dependencies: string[]
+  revision_allowance: number
+  revision_count: number
+  status: MilestoneExecutionStatus
+  payment_status: MilestonePaymentState
+  progress_percentage: number
+  progress_notes?: string | null
+  submissions: MilestoneSubmissionResponse[]
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface MilestoneChangeRequestResponse {
+  change_request_id: string
+  milestone_id: string
+  session_id: string
+  requested_by: string
+  requested_by_role: string
+  proposed_changes: Record<string, unknown>
+  reason: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  reviewed_by?: string | null
+  review_comment?: string | null
+  agreement_amendment_id?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface MilestoneDisputeResponse {
+  dispute_id: string
+  milestone_id: string
+  session_id: string
+  opened_by: string
+  opened_by_role: string
+  category: string
+  description: string
+  evidence_links: string[]
+  agreement_clause?: string | null
+  status: 'OPEN' | 'UNDER_REVIEW' | 'INFORMATION_REQUESTED' | 'RESOLVED' | 'CLOSED'
+  evidence_history: Array<Record<string, unknown>>
+  resolution_note?: string | null
+  resolved_by?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export function createMilestoneProposal(
+  requestId: string,
+  payload: {
+    total_amount: string | number
+    currency: string
+    milestones: MilestoneProposalItemInput[]
+    terms?: string
+    change_summary?: string
+    as_draft?: boolean
+  },
+): Promise<MilestoneProposalResponse> {
+  return request<MilestoneProposalResponse>(
+    `/project-requests/${encodeURIComponent(requestId)}/milestone-proposals`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function listMilestoneProposals(requestId: string): Promise<MilestoneProposalResponse[]> {
+  return request<MilestoneProposalResponse[]>(
+    `/project-requests/${encodeURIComponent(requestId)}/milestone-proposals`,
+  )
+}
+
+export function decideMilestoneProposal(
+  requestId: string,
+  proposalId: string,
+  payload: { decision: 'ACCEPT' | 'REJECT' | 'REQUEST_CHANGES'; comment?: string },
+): Promise<MilestoneProposalResponse> {
+  return request<MilestoneProposalResponse>(
+    `/project-requests/${encodeURIComponent(requestId)}/milestone-proposals/${encodeURIComponent(proposalId)}/decision`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function listSessionMilestones(sessionId: string): Promise<MilestoneExecutionItem[]> {
+  return request<MilestoneExecutionItem[]>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/milestones`,
+  )
+}
+
+export function startMilestoneWork(sessionId: string, milestoneId: string): Promise<MilestoneExecutionItem> {
+  return request<MilestoneExecutionItem>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/milestones/${encodeURIComponent(milestoneId)}/start`,
+    { method: 'POST', body: JSON.stringify({}) },
+  )
+}
+
+export function submitMilestoneWork(
+  sessionId: string,
+  milestoneId: string,
+  payload: { description: string; links?: string[]; notes?: string },
+): Promise<MilestoneExecutionItem> {
+  return request<MilestoneExecutionItem>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/milestones/${encodeURIComponent(milestoneId)}/submit`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function approveMilestoneWork(
+  sessionId: string,
+  milestoneId: string,
+  comment?: string,
+): Promise<MilestoneExecutionItem> {
+  return request<MilestoneExecutionItem>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/milestones/${encodeURIComponent(milestoneId)}/approve`,
+    { method: 'POST', body: JSON.stringify({ comment: comment?.trim() || null }) },
+  )
+}
+
+export function requestMilestoneRevision(
+  sessionId: string,
+  milestoneId: string,
+  reason: string,
+): Promise<MilestoneExecutionItem> {
+  return request<MilestoneExecutionItem>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/milestones/${encodeURIComponent(milestoneId)}/request-revision`,
+    { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) },
+  )
+}
+
+export function createMilestoneChangeRequest(
+  milestoneId: string,
+  payload: { proposed_changes: Record<string, unknown>; reason: string },
+): Promise<MilestoneChangeRequestResponse> {
+  return request<MilestoneChangeRequestResponse>(
+    `/milestones/${encodeURIComponent(milestoneId)}/change-requests`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function listMilestoneChangeRequests(milestoneId: string): Promise<MilestoneChangeRequestResponse[]> {
+  return request<MilestoneChangeRequestResponse[]>(
+    `/milestones/${encodeURIComponent(milestoneId)}/change-requests`,
+  )
+}
+
+export function decideMilestoneChangeRequest(
+  changeRequestId: string,
+  payload: { decision: 'APPROVE' | 'REJECT'; comment?: string },
+): Promise<MilestoneChangeRequestResponse> {
+  return request<MilestoneChangeRequestResponse>(
+    `/milestones/change-requests/${encodeURIComponent(changeRequestId)}/decision`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function openMilestoneDispute(
+  milestoneId: string,
+  payload: {
+    category: 'DELIVERABLE_QUALITY' | 'SCOPE_MISMATCH' | 'PAYMENT_ISSUE' | 'DEADLINE_BREACH' | 'OTHER'
+    description: string
+    evidence_links?: string[]
+    agreement_clause?: string
+  },
+): Promise<MilestoneDisputeResponse> {
+  return request<MilestoneDisputeResponse>(
+    `/milestones/${encodeURIComponent(milestoneId)}/disputes`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function listMilestoneDisputes(milestoneId: string): Promise<MilestoneDisputeResponse[]> {
+  return request<MilestoneDisputeResponse[]>(
+    `/milestones/${encodeURIComponent(milestoneId)}/disputes`,
+  )
+}
+
+export function addDisputeEvidence(
+  disputeId: string,
+  payload: { note: string; evidence_links?: string[] },
+): Promise<MilestoneDisputeResponse> {
+  return request<MilestoneDisputeResponse>(
+    `/milestones/disputes/${encodeURIComponent(disputeId)}/evidence`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export interface ProjectDeletionResponse {
+  session_id: string
+  job_id: string
+  status: string
+  deleted_counts: Record<string, number>
+  deleted_files_count: number
+  message: string
+}
+
+export async function deleteClarificationSession(sessionId: string): Promise<ProjectDeletionResponse> {
+  const result = await request<ProjectDeletionResponse>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}`,
+    { method: 'DELETE' },
+  )
+  forgetClarificationSession(sessionId)
+  return result
+}
+
+export type TimelineOperationStatus =
+  | 'NOT_STARTED'
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'FAILED'
+
+export interface ProjectActivationStatusResponse {
+  operation_id?: string | null
+  session_id: string
+  project_activated: boolean
+  execution_id?: string | null
+  execution_status: string
+  timeline_operation_status: TimelineOperationStatus
+  plan_id?: string | null
+  plan_version?: number | null
+  plan_status?: string | null
+  agreement_id?: string | null
+  agreement_reference?: string | null
+  agreement_version?: number | null
+  attempt_count: number
+  safe_error?: string | null
+  error_code?: string | null
+  request_id?: string | null
+  started_at?: string | null
+  updated_at?: string | null
+  completed_at?: string | null
+}
+
+export function getProjectActivationStatus(sessionId: string): Promise<ProjectActivationStatusResponse> {
+  return request<ProjectActivationStatusResponse>(
+    `/project-progress/${encodeURIComponent(sessionId)}/activation-status`,
+  )
+}
+
+export function retryProjectTimeline(sessionId: string): Promise<ProjectActivationStatusResponse> {
+  return request<ProjectActivationStatusResponse>(
+    `/project-progress/${encodeURIComponent(sessionId)}/retry-timeline`,
+    { method: 'POST', body: JSON.stringify({}) },
   )
 }

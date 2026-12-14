@@ -11,7 +11,7 @@ Vite serves the app at `http://localhost:5173`. Production assets are generated 
 
 ## Local environment
 
-Vite loads `frontend/.env.local` automatically. Set `VITE_API_BASE_URL` there to the backend API origin, for example `http://localhost:8000`. The API client reads this setting centrally, so all frontend API requests use the configured backend. Keep `.env.local` local; `.env*` files are ignored by Git except `.env.example`.
+Vite loads `frontend/.env.local` automatically. In development, API requests use Vite's same-origin `/api` proxy to `http://127.0.0.1:8000`, which also supports opening the frontend through a dev tunnel. Set `VITE_API_PROXY_TARGET` if the backend runs at another local address. Set `VITE_API_BASE_URL` only when intentionally connecting the frontend directly to a remote API. Keep `.env.local` local; `.env*` files are ignored by Git except `.env.example`.
 
 ## Production deployment on Render
 
