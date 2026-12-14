@@ -380,11 +380,6 @@ export function FeasibilityDashboard({
 
   async function runAssessment(forceRefresh: boolean) {
     if (inFlightRef.current || assessing || !sessionId) return
-    if (userRole === 'CLIENT' && (!Number.isFinite(Number(budgetInput)) || Number(budgetInput) <= 0 || !deadlineInput.trim())) {
-      setActionError('Enter both a project budget and expected completion date or duration before generating the feasibility report.')
-      setShowConstraintInputs(true)
-      return
-    }
     inFlightRef.current = true
     setAssessing(true)
     setActionError('')
@@ -523,11 +518,8 @@ export function FeasibilityDashboard({
     }
   }
 
-  const budgetMissing = !report?.budget_feasibility?.budget_provided || report?.budget_feasibility?.status === 'insufficient_information'
-  const deadlineMissing = !report?.timeline_feasibility?.deadline_provided || report?.timeline_feasibility?.status === 'insufficient_information'
   const reportHasRequiredConstraints = Boolean(report?.budget_feasibility?.budget_provided && report?.timeline_feasibility?.deadline_provided)
-  const requiredInputsProvided = Number.isFinite(Number(budgetInput)) && Number(budgetInput) > 0 && Boolean(deadlineInput.trim())
-  const shouldShowConstraintInputs = showConstraintInputs || (userRole === 'CLIENT' && (!report || budgetMissing || deadlineMissing))
+  const shouldShowConstraintInputs = showConstraintInputs
   const currentUserPlanApproval = userRole === 'CLIENT'
     ? report?.plan_approval?.client_approved
     : userRole === 'FREELANCER'
@@ -546,12 +538,12 @@ export function FeasibilityDashboard({
       <div className="flex items-center gap-2 border-b border-emerald-200 pb-2 sm:col-span-2">
         <CircleDollarSign className="size-4 text-emerald-700" aria-hidden="true" />
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-900">
-          Project budget, timeline &amp; rate configuration
+          Optional planning inputs (commercial budget &amp; deadlines are finalized in Phase 2)
         </p>
       </div>
       <div>
-        <label htmlFor="feasibility-budget-input" className="block text-xs font-bold text-emerald-950">
-          Project budget <span className="text-rose-700">(required)</span>
+        <label htmlFor="feasibility-budget-input" className="block text-xs font-semibold text-emerald-950">
+          Reference budget <span className="font-normal text-slate-500">(optional)</span>
         </label>
         <div className="mt-1 grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
           <input
@@ -559,7 +551,6 @@ export function FeasibilityDashboard({
             type="number"
             min="0.01"
             step="any"
-            required
             disabled={assessing}
             value={budgetInput}
             onChange={(event) => setBudgetInput(event.target.value)}
@@ -580,13 +571,12 @@ export function FeasibilityDashboard({
       </div>
       <div>
         <label htmlFor="feasibility-deadline-input" className="block text-xs font-semibold text-slate-700">
-          Expected completion date or duration <span className="text-rose-700">(required)</span>
+          Target timeline or duration <span className="font-normal text-slate-500">(optional)</span>
         </label>
         <input
           id="feasibility-deadline-input"
           type="text"
           maxLength={200}
-          required
           disabled={assessing}
           value={deadlineInput}
           onChange={(event) => setDeadlineInput(event.target.value)}
@@ -611,12 +601,12 @@ export function FeasibilityDashboard({
         />
       </div>
       <p className="text-xs text-slate-500 sm:col-span-2">
-        Provide a budget and an expected completion date or duration so the feasibility analysis can assess both constraints. The hourly rate is optional; cloud, AI usage, and third-party charges remain quote-required.
+        Commercial budget and delivery commitments belong in Phase 2 after selecting a freelancer. You can generate technical feasibility without entering them here.
       </p>
       <div className="flex justify-end sm:col-span-2">
         <button
           type="button"
-          disabled={assessing || readOnly || (userRole === 'CLIENT' && !requiredInputsProvided)}
+          disabled={assessing || readOnly}
           onClick={() => void runAssessment(Boolean(report))}
           className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -661,17 +651,11 @@ export function FeasibilityDashboard({
             <button
               type="button"
               onClick={() => setShowConstraintInputs((prev) => !prev)}
-              disabled={assessing || (userRole === 'CLIENT' && (budgetMissing || deadlineMissing))}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border px-3 text-xs font-semibold leading-none whitespace-nowrap transition disabled:opacity-50 ${
-                budgetMissing
-                  ? 'border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100'
-                  : 'border-emerald-200 bg-emerald-50/70 text-emerald-950 hover:bg-emerald-100'
-              }`}
+              disabled={assessing}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border border-emerald-200 bg-emerald-50/70 px-3 text-xs font-semibold leading-none whitespace-nowrap text-emerald-950 transition hover:bg-emerald-100 disabled:opacity-50"
             >
-              <CircleDollarSign className={`size-3.5 shrink-0 ${budgetMissing ? 'text-amber-700' : 'text-emerald-700'}`} aria-hidden="true" />
-              {userRole === 'CLIENT' && (budgetMissing || deadlineMissing)
-                ? 'Budget & timeline required'
-                : showConstraintInputs ? 'Hide constraints' : 'Edit budget / deadline'}
+              <CircleDollarSign className="size-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+              {showConstraintInputs ? 'Hide planning inputs' : 'Optional planning inputs'}
             </button>
             <button
               type="button"
@@ -896,11 +880,6 @@ export function FeasibilityDashboard({
             Run a feasibility check to review technical complexity, measurable budget/timeline constraints, dependencies, conflicts, and open information gaps grounded in this session.
           </p>
           {!readOnly ? (
-            userRole === 'CLIENT' ? (
-              <p className="mt-5 text-xs font-medium text-emerald-900">
-                Complete the required project budget and expected completion details above to generate the report.
-              </p>
-            ) : (
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
@@ -915,13 +894,12 @@ export function FeasibilityDashboard({
                   type="button"
                   disabled={assessing}
                   onClick={() => setShowConstraintInputs((prev) => !prev)}
-                  className="inline-flex items-center gap-2 rounded-md border-2 border-emerald-600 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-950 shadow-sm ring-2 ring-emerald-500/20 transition hover:bg-emerald-100 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-md border border-emerald-300 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50 disabled:opacity-50"
                 >
                   <CircleDollarSign className="size-4 text-emerald-700" aria-hidden="true" />
-                  {showConstraintInputs ? 'Hide budget / deadline inputs' : 'Provide budget / deadline'}
+                  {showConstraintInputs ? 'Hide optional planning inputs' : 'Optional planning inputs'}
                 </button>
               </div>
-            )
           ) : (
             <p className="mt-4 text-xs font-medium text-slate-500">
               Only the project owner or an admin can generate or refresh a feasibility assessment.

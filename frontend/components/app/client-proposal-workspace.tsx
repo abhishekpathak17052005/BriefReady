@@ -20,9 +20,11 @@ import {
   XCircle,
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
+import { MilestoneProposalPanel } from '@/components/app/milestone-proposal-panel'
 import { RequestMeetingsPanel } from '@/components/app/request-meetings-panel'
 import { parseServerDate } from '@/lib/utils'
 import {
+  changeFreelancerForRequest,
   decideProjectRequestOffer,
   getFreelancerPublicProfile,
   getProjectRequest,
@@ -524,6 +526,26 @@ export function ClientProposalWorkspace() {
       setSearchParams(next, { replace: true })
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to withdraw project request.')
+    } finally {
+      setDecidingOffer(false)
+    }
+  }
+
+  const handleChangeFreelancer = async () => {
+    if (decidingOffer || !detail) return
+    setDecidingOffer(true)
+    setActionError(null)
+    try {
+      await changeFreelancerForRequest(
+        proposalId,
+        'Client opted to select another freelancer after reaching the counter-offer limit.',
+      )
+      notifyProjectRequestsUpdated()
+      navigate(
+        `/dashboard/clarification-sessions/${encodeURIComponent(detail.session_id)}/assign?reuse_request_id=${encodeURIComponent(proposalId)}`,
+      )
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to switch freelancer.')
     } finally {
       setDecidingOffer(false)
     }
@@ -1647,8 +1669,77 @@ export function ClientProposalWorkspace() {
           )}
 
           {/* STEP 4: NEGOTIATION & COUNTER-OFFER REVIEW */}
-          {currentStep === 'negotiation' && (
+          {currentStep === 'negotiation' && (() => {
+            const counterOfferCount = detail.counter_offer_count ?? 0
+            const maxCounterOffers = detail.max_counter_offers ?? 2
+            const negotiationLimitReached = Boolean(
+              detail.negotiation_limit_reached ||
+                detail.status === 'COUNTER_LIMIT_REACHED' ||
+                counterOfferCount >= maxCounterOffers,
+            )
+            return (
             <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-white px-4 py-3 shadow-sm">
+                <span className="text-xs font-medium text-neutral-700">
+                  Counter-offers used: <strong className="text-neutral-900">{counterOfferCount} of {maxCounterOffers}</strong>
+                </span>
+                {negotiationLimitReached && (
+                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                    Negotiation Limit Reached
+                  </span>
+                )}
+              </div>
+
+              {negotiationLimitReached && (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-5 shadow-sm space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-800" />
+                    <div>
+                      <h3 className="text-sm font-semibold text-amber-950">
+                        Negotiation Limit Reached
+                      </h3>
+                      <p className="mt-1 text-xs text-amber-900">
+                        Both parties have reached the maximum of {maxCounterOffers} counter-offers for this request. No further counter-offers can be sent.
+                        {hasPendingFreelancerCounter && latestOffer
+                          ? ' You can still accept the final pending offer below, choose another freelancer, or withdraw this request.'
+                          : ' You can choose another freelancer (optionally reusing your proposal terms) or withdraw this project request.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    {hasPendingFreelancerCounter && latestOffer && (
+                      <button
+                        type="button"
+                        disabled={decidingOffer}
+                        onClick={() => void handleAcceptCounterOffer(latestOffer)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Accept Final Offer
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={decidingOffer}
+                      onClick={() => void handleChangeFreelancer()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      Choose Another Freelancer
+                    </button>
+                    <button
+                      type="button"
+                      disabled={decidingOffer}
+                      onClick={() => setConfirmWithdraw(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Withdraw Project Request
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {hasPendingFreelancerCounter && latestOffer ? (
                 <div className="rounded-2xl border border-amber-300 bg-white p-5 shadow-sm space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1734,14 +1825,16 @@ export function ClientProposalWorkspace() {
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Accept Counter-Offer
                     </button>
-                    <button
-                      type="button"
-                      disabled={decidingOffer}
-                      onClick={() => setShowCounterForm((v) => !v)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
-                    >
-                      Send a Counter-Offer
-                    </button>
+                    {!negotiationLimitReached && (
+                      <button
+                        type="button"
+                        disabled={decidingOffer}
+                        onClick={() => setShowCounterForm((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
+                      >
+                        Send a Counter-Offer
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={decidingOffer}
@@ -1764,7 +1857,7 @@ export function ClientProposalWorkspace() {
                         {workflow.next_action}. Your full offer history is preserved below.
                       </p>
                     </div>
-                    {detail.status === 'NEGOTIATING' && (
+                    {detail.status === 'NEGOTIATING' && !negotiationLimitReached && (
                       <button
                         type="button"
                         onClick={() => setShowCounterForm((v) => !v)}
@@ -1778,7 +1871,7 @@ export function ClientProposalWorkspace() {
               )}
 
               {/* Counter-offer composer */}
-              {showCounterForm && (
+              {showCounterForm && !negotiationLimitReached && (
                 <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-4">
                   <h3 className="text-sm font-semibold text-neutral-900">
                     Submit Client Counter-Offer
@@ -1902,8 +1995,15 @@ export function ClientProposalWorkspace() {
                   ))}
                 </div>
               </div>
+              <MilestoneProposalPanel
+                requestId={detail.request_id}
+                defaultTotal={latestOffer?.proposed_budget ?? detail.proposal_draft?.budget_amount ?? null}
+                defaultCurrency={latestOffer?.currency ?? detail.proposal_draft?.currency ?? 'INR'}
+                onUpdated={() => void loadWorkspace({ silent: true })}
+              />
             </div>
-          )}
+            )
+          })()}
 
           {/* STEP 5: FINAL TERMS & PHASE 3 */}
           {currentStep === 'final_terms' && (
