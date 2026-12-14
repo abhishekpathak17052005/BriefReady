@@ -534,6 +534,8 @@ def initiate_signing_session(
         raise ForbiddenError("Only the project client or selected freelancer can sign this agreement.")
 
     version = int(doc.get("version") or 1)
+    if version != payload.expected_version:
+        raise ConflictError("Agreement version changed; reload and sign the latest version.")
     doc_hash = str(doc.get("document_hash") or _compute_document_hash(doc))
     sig_result = create_signing_request(
         agreement_id=str(doc["_id"]),

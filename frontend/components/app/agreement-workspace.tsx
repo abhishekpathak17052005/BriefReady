@@ -140,7 +140,7 @@ export function AgreementWorkspacePage({
     e.preventDefault()
     if (!agreement || !declaredAccepted || signatureName.trim().length < 2) return
     await runAction(async () => {
-      await initiateAgreementSigning(agreement.agreement_id, signatureName.trim())
+      await initiateAgreementSigning(agreement.agreement_id, signatureName.trim(), agreement.version)
     }, 'Acceptance recorded for this agreement version.')
   }
 

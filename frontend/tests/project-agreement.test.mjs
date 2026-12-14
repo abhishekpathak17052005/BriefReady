@@ -80,8 +80,9 @@ test('Project agreement API client helpers send expected endpoints and CSRF head
   try {
     await api.getProjectAgreement('session-abc')
     await api.acceptProjectAgreement('session-abc', 'Rai Patil')
+    await api.initiateAgreementSigning('AGR-1', 'Rai Patil', 2)
 
-    assert.equal(calls.length, 2)
+    assert.equal(calls.length, 3)
     assert.ok(calls[0].url.endsWith('/clarification-sessions/session-abc/agreement'))
     assert.equal(calls[0].method, 'GET')
 
@@ -89,6 +90,12 @@ test('Project agreement API client helpers send expected endpoints and CSRF head
     assert.equal(calls[1].method, 'POST')
     assert.equal(calls[1].headers['X-CSRF-Token'], 'test-csrf-token')
     assert.equal(calls[1].body, JSON.stringify({ signature_name: 'Rai Patil', declared_accepted: true }))
+
+    assert.ok(calls[2].url.endsWith('/agreements/AGR-1/signing-session'))
+    assert.equal(calls[2].method, 'POST')
+    assert.deepEqual(JSON.parse(calls[2].body), {
+      signature_name: 'Rai Patil', declared_accepted: true, expected_version: 2,
+    })
   } finally {
     globalThis.fetch = originalFetch
     globalThis.document = originalDocument
