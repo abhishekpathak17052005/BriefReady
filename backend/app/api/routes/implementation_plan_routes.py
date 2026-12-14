@@ -22,17 +22,15 @@ from app.schemas.implementation_plan_schema import (
 from app.security.resource_access import SessionIdentifier
 from app.services.implementation_plan_service import (
     approve_implementation_plan,
-    approve_phase_deliverables,
     complete_implementation_phase,
     generate_initial_implementation_plan,
     get_project_review,
     get_current_implementation_plan,
     request_implementation_plan_adjustment,
-    request_phase_revision,
     start_implementation_phase,
-    submit_phase_for_review,
     submit_project_review,
 )
+from app.services.project_progress_service import review_timeline_phase, submit_timeline_phase
 
 router = APIRouter(prefix="/clarification-sessions", tags=["implementation plans"])
 
@@ -125,7 +123,7 @@ def submit_phase_for_review_route(
     actor: AuthUser = Depends(require_project_read_access),
     _: None = Depends(require_csrf),
 ) -> ImplementationPlanResponse:
-    return submit_phase_for_review(session_id, phase_id, request, actor)
+    return submit_timeline_phase(session_id, phase_id, request, actor)
 
 
 @router.post(
@@ -139,7 +137,7 @@ def approve_phase_deliverables_route(
     actor: AuthUser = Depends(require_project_read_access),
     _: None = Depends(require_csrf),
 ) -> ImplementationPlanResponse:
-    return approve_phase_deliverables(session_id, phase_id, request, actor)
+    return review_timeline_phase(session_id, phase_id, request, actor)
 
 
 @router.post(
@@ -153,7 +151,7 @@ def request_phase_revision_route(
     actor: AuthUser = Depends(require_project_read_access),
     _: None = Depends(require_csrf),
 ) -> ImplementationPlanResponse:
-    return request_phase_revision(session_id, phase_id, request, actor)
+    return review_timeline_phase(session_id, phase_id, request, actor)
 
 
 @router.get(

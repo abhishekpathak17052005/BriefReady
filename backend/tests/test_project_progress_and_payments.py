@@ -1,6 +1,7 @@
 """Tests for Project Progress Dashboard, Deliverable Submissions, and Milestone-Based Payments."""
 
 from datetime import datetime, timezone
+from contextlib import ExitStack
 import hashlib
 import hmac
 import json
@@ -9,16 +10,20 @@ import sys
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.integrations.ai_integration import IntegrationUnavailable
+from app.database import mongodb
+from app.main import app
 from app.integrations.payment_gateway import (
     GatewayOrderResult,
     GatewayRefundResult,
     GatewayTransferResult,
     PaymentGatewayAdapter,
 )
+from app.schemas.implementation_plan_schema import ProjectReviewRequest
 from app.schemas.project_progress_schema import (
     DeliverableReviewRequest,
     DeliverableSubmissionRequest,
@@ -29,6 +34,7 @@ from app.schemas.project_progress_schema import (
 from app.services import implementation_plan_service as plan_service
 from app.services import payment_service as pay_service
 from app.services import project_progress_service as prog_service
+from app.security.authentication import current_user
 from app.utils.exceptions import ConflictError, ForbiddenError
 from tests.auth_test_helpers import TEST_CLIENT, TEST_FREELANCER, TEST_OTHER_CLIENT
 from tests.test_project_requests import MemoryCollection, SESSION_ID
@@ -362,6 +368,14 @@ def test_project_progress_lifecycle_deliverables_and_milestone_payments():
         assert final_detail.status == "COMPLETED"
         assert final_detail.total_progress == 100
         assert final_detail.milestones[1].status == "DUE"
+
+        reviews = _SortLimitCollection()
+        with patch.object(plan_service, "project_reviews_collection", return_value=reviews):
+            rating = plan_service.submit_project_review(
+                SESSION_ID, ProjectReviewRequest(rating=5), TEST_CLIENT
+            )
+            assert rating.freelancer_id == TEST_FREELANCER.id
+            assert plan_service.get_project_review(SESSION_ID, TEST_FREELANCER).rating == 5
     finally:
         for p in patches:
             p.stop()
@@ -394,3 +408,73 @@ def test_start_working_on_assigned_project_activates_timeline_and_progress():
     finally:
         for p in patches:
             p.stop()
+
+
+def test_timeline_review_routes_share_deliverables_and_project_progress(monkeypatch):
+    env = _setup_env()
+    actors = {"freelancer": TEST_FREELANCER, "client": TEST_CLIENT}
+    monkeypatch.setattr(mongodb, "clarification_sessions_collection", lambda: env["sessions"])
+    with ExitStack() as stack:
+        for patcher in _apply_patches(env, _TestGatewayAdapter()):
+            stack.enter_context(patcher)
+        timeline = plan_service.generate_timeline_from_executed_agreement(
+            env["agreement_doc"], env["session_doc"], TEST_CLIENT,
+        )
+        prog_service.initialize_project_execution_from_agreement(
+            env["agreement_doc"], env["session_doc"], TEST_CLIENT,
+            plan_doc={"phases": [phase.model_dump() for phase in timeline.phases]},
+        )
+        browser = TestClient(app)
+        csrf = browser.get("/api/v1/auth/csrf").json()["csrf_token"]
+        monkeypatch.setitem(app.dependency_overrides, current_user, lambda: actors[role])
+        role = "freelancer"
+
+        headers = {"X-CSRF-Token": csrf}
+        timeline_url = f"/api/v1/clarification-sessions/{SESSION_ID}/implementation-plan/phases"
+        progress_url = f"/api/v1/project-progress/{SESSION_ID}"
+        payload = {"expected_version": timeline.version}
+
+        first = f"{timeline_url}/PHASE-01"
+        assert browser.post(f"{first}/submit-review", json=payload).status_code == 403
+        assert browser.post(
+            f"{first}/submit-review", headers=headers, json={**payload, "note": "v1"},
+        ).status_code == 200
+        assert browser.post(f"{first}/submit-review", headers=headers, json=payload).status_code == 409
+        assert browser.post(f"{first}/client-approve", headers=headers, json=payload).status_code == 403
+
+        role = "client"
+        detail = browser.get(progress_url).json()
+        assert detail["status"] == "UNDER_REVIEW"
+        submission, = detail["submissions"]
+        assert submission["description"] == "v1"
+        assert submission["review_status"] == "PENDING_REVIEW"
+        assert browser.post(
+            f"{first}/request-revision", headers=headers,
+            json={**payload, "reason": "Please include the handoff notes."},
+        ).status_code == 200
+        assert browser.get(progress_url).json()["submissions"][0]["review_status"] == "REVISION_REQUIRED"
+
+        role = "freelancer"
+        assert browser.post(f"{first}/submit-review", headers=headers, json=payload).status_code == 200
+        role = "client"
+        submissions = browser.get(progress_url).json()["submissions"]
+        assert [item["version"] for item in submissions] == [2, 1]
+        old_review = browser.post(
+            f"{progress_url}/submissions/{submission['submission_id']}/review",
+            headers=headers, json={"decision": "APPROVED"},
+        )
+        assert old_review.status_code == 409
+        assert browser.post(f"{first}/client-approve", headers=headers, json=payload).status_code == 200
+
+        second = f"{timeline_url}/PHASE-02"
+        role = "freelancer"
+        assert browser.post(f"{second}/submit-review", headers=headers, json=payload).status_code == 200
+        role = "client"
+        assert browser.post(f"{second}/client-approve", headers=headers, json=payload).status_code == 200
+        detail = browser.get(progress_url).json()
+        assert detail["status"] == "COMPLETED"
+        assert detail["total_progress"] == 100
+        assert detail["milestones"][1]["status"] == "DUE"
+        assert [item["review_status"] for item in detail["submissions"]] == [
+            "APPROVED", "APPROVED", "REVISION_REQUIRED",
+        ]

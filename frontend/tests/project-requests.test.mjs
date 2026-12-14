@@ -27,6 +27,7 @@ test('Freelancer navigation and RBAC include Project Requests before Assigned Pr
     '/dashboard',
     '/dashboard/project-requests',
     '/dashboard/assigned',
+    '/dashboard/project-progress',
     '/dashboard/profile',
     '/dashboard/availability',
   ])

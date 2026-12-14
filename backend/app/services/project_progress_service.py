@@ -27,7 +27,11 @@ from app.database.mongodb import (
     users_collection,
 )
 from app.schemas.auth_schema import AuthUser
-from app.schemas.implementation_plan_schema import PhaseRevisionRequest, PhaseTransitionRequest
+from app.schemas.implementation_plan_schema import (
+    ImplementationPlanResponse,
+    PhaseRevisionRequest,
+    PhaseTransitionRequest,
+)
 from app.schemas.project_progress_schema import (
     DeliverableSubmissionItem,
     DeliverableSubmissionRequest,
@@ -881,6 +885,16 @@ def submit_phase_deliverables(
     actor: AuthUser,
 ) -> DeliverableSubmissionItem:
     exec_doc, _ = _load_authorized_execution(session_id, actor)
+    _, submission = _submit_phase_delivery(exec_doc, phase_id, payload, actor)
+    return submission
+
+
+def _submit_phase_delivery(
+    exec_doc: dict,
+    phase_id: str,
+    payload: DeliverableSubmissionRequest | PhaseTransitionRequest,
+    actor: AuthUser,
+) -> tuple[ImplementationPlanResponse, DeliverableSubmissionItem]:
     if actor.role != "FREELANCER" or str(exec_doc.get("freelancer_id")) != actor.id:
         raise ForbiddenError("Only the assigned freelancer can submit phase deliverables.")
 
@@ -895,12 +909,24 @@ def submit_phase_deliverables(
     if not latest_plans:
         raise NotFoundError("Implementation timeline was not found")
     plan_doc = latest_plans[0]
-    plan_version = payload.expected_plan_version or int(plan_doc.get("version") or 1)
+    if isinstance(payload, PhaseTransitionRequest):
+        request = payload
+        description = request.note or "Phase deliverables are ready for client review."
+        links = []
+        file_references = []
+    else:
+        request = PhaseTransitionRequest(
+            expected_version=payload.expected_plan_version or int(plan_doc.get("version") or 1),
+            note=payload.description[:500],
+        )
+        description = payload.description
+        links = list(payload.links)
+        file_references = [file.model_dump() for file in payload.file_references]
 
     updated_plan = submit_phase_for_review(
-        session_id,
+        sid,
         phase_id,
-        PhaseTransitionRequest(expected_version=plan_version, note=payload.description[:500]),
+        request,
         actor,
     )
 
@@ -915,9 +941,9 @@ def submit_phase_deliverables(
         "session_id": sid,
         "phase_id": phase_id,
         "freelancer_id": actor.id,
-        "description": payload.description,
-        "links": list(payload.links),
-        "file_references": [f.model_dump() for f in payload.file_references],
+        "description": description,
+        "links": links,
+        "file_references": file_references,
         "version": next_ver,
         "review_status": "PENDING_REVIEW",
         "client_feedback": None,
@@ -934,16 +960,18 @@ def submit_phase_deliverables(
 
     _trigger_milestones_for_phase(sid, phase_id, trigger_types=("PHASE_SUBMITTED",))
 
-    create_notification(
-        recipient_id=str(exec_doc["client_id"]),
-        notification_type="PROJECT_DELIVERABLE_SUBMITTED",
-        title=f"Deliverables submitted for {phase_id}",
-        message=f"The freelancer submitted deliverables (v{next_ver}) for {phase_id}. Review and approve or request revisions.",
-        related_session_id=sid,
-        link=f"/dashboard/project-progress/{sid}?tab=deliverables",
-    )
+    # A timeline action already notified the client through the phase transition.
+    if isinstance(payload, DeliverableSubmissionRequest):
+        create_notification(
+            recipient_id=str(exec_doc["client_id"]),
+            notification_type="PROJECT_DELIVERABLE_SUBMITTED",
+            title=f"Deliverables submitted for {phase_id}",
+            message=f"The freelancer submitted deliverables (v{next_ver}) for {phase_id}. Review and approve or request revisions.",
+            related_session_id=sid,
+            link=f"/dashboard/project-progress/{sid}?tab=deliverables",
+        )
 
-    return DeliverableSubmissionItem(
+    return updated_plan, DeliverableSubmissionItem(
         **{k: v for k, v in sub_doc.items() if k != "_id"},
         freelancer_name=actor.full_name,
     )
@@ -956,15 +984,10 @@ def review_deliverable_submission(
     actor: AuthUser,
 ) -> DeliverableSubmissionItem:
     exec_doc, _ = _load_authorized_execution(session_id, actor)
-    if actor.role not in {"CLIENT", "ADMIN"}:
-        raise ForbiddenError("Only the client can review and approve phase deliverables.")
-    if actor.role == "CLIENT" and str(exec_doc.get("client_id")) != actor.id:
-        raise ForbiddenError("Only the project client can review deliverables.")
-
+    _require_delivery_reviewer(exec_doc, actor)
     sub_col = project_deliverable_submissions_collection()
     plans_col = implementation_plans_collection()
-    exec_col = project_execution_records_collection()
-    if sub_col is None or plans_col is None or exec_col is None:
+    if sub_col is None or plans_col is None:
         raise DatabaseError("Deliverable storage is unavailable")
 
     sid = str(exec_doc["session_id"])
@@ -976,13 +999,42 @@ def review_deliverable_submission(
     if not latest_plans:
         raise NotFoundError("Implementation timeline was not found")
     plan_version = int(latest_plans[0].get("version") or 1)
-    phase_id = str(sub_doc["phase_id"])
+    _, reviewed = _review_phase_delivery(
+        exec_doc, str(sub_doc["phase_id"]), plan_version, payload, actor, submission=sub_doc,
+    )
+    assert reviewed is not None
+    return reviewed
 
+
+def _require_delivery_reviewer(exec_doc: dict, actor: AuthUser) -> None:
+    if actor.role not in {"CLIENT", "ADMIN"}:
+        raise ForbiddenError("Only the client can review and approve phase deliverables.")
+    if actor.role == "CLIENT" and str(exec_doc.get("client_id")) != actor.id:
+        raise ForbiddenError("Only the project client can review deliverables.")
+
+
+def _review_phase_delivery(
+    exec_doc: dict,
+    phase_id: str,
+    expected_version: int,
+    payload: DeliverableReviewRequest,
+    actor: AuthUser,
+    *,
+    submission: dict | None,
+) -> tuple[ImplementationPlanResponse, DeliverableSubmissionItem | None]:
+    if submission is not None and submission.get("review_status") != "PENDING_REVIEW":
+        raise ConflictError("This submission has already been reviewed. Reload to review the latest delivery.")
+    sub_col = project_deliverable_submissions_collection()
+    exec_col = project_execution_records_collection()
+    if sub_col is None or exec_col is None:
+        raise DatabaseError("Deliverable storage is unavailable")
+
+    sid = str(exec_doc["session_id"])
     if payload.decision == "APPROVED":
         updated_plan = approve_phase_deliverables(
-            session_id,
+            sid,
             phase_id,
-            PhaseTransitionRequest(expected_version=plan_version, note=payload.feedback),
+            PhaseTransitionRequest(expected_version=expected_version, note=payload.feedback),
             actor,
         )
         all_done = all(
@@ -1010,10 +1062,10 @@ def review_deliverable_submission(
         reason = (payload.feedback or "").strip()
         if len(reason) < 5:
             raise InvalidInputError("Provide revision feedback (at least 5 characters) when requesting revisions.")
-        request_phase_revision(
-            session_id,
+        updated_plan = request_phase_revision(
+            sid,
             phase_id,
-            PhaseRevisionRequest(expected_version=plan_version, reason=reason),
+            PhaseRevisionRequest(expected_version=expected_version, reason=reason),
             actor,
         )
         now = _now()
@@ -1022,9 +1074,11 @@ def review_deliverable_submission(
             {"$set": {"status": "IN_PROGRESS", "last_activity_at": now, "updated_at": now}},
         )
 
-    now = _now()
+    if submission is None:
+        return updated_plan, None
+
     updated_sub = sub_col.find_one_and_update(
-        {"submission_id": submission_id, "session_id": sid},
+        {"submission_id": submission["submission_id"], "session_id": sid, "review_status": "PENDING_REVIEW"},
         {
             "$set": {
                 "review_status": payload.decision,
@@ -1035,7 +1089,64 @@ def review_deliverable_submission(
         },
         return_document=ReturnDocument.AFTER,
     )
-    return DeliverableSubmissionItem(**{k: v for k, v in (updated_sub or sub_doc).items() if k != "_id"})
+    return updated_plan, DeliverableSubmissionItem(
+        **{k: v for k, v in (updated_sub or submission).items() if k != "_id"}
+    )
+
+
+def _timeline_execution(session_id: SessionIdentifier, actor: AuthUser) -> dict | None:
+    project = require_project_document(session_id, actor, access="read")
+    collection = project_execution_records_collection()
+    if collection is None:
+        raise DatabaseError("Project execution storage is unavailable")
+    return collection.find_one({"session_id": str(project["_id"])})
+
+
+def submit_timeline_phase(
+    session_id: SessionIdentifier,
+    phase_id: str,
+    request: PhaseTransitionRequest,
+    actor: AuthUser,
+) -> ImplementationPlanResponse:
+    execution = _timeline_execution(session_id, actor)
+    if execution is None:
+        return submit_phase_for_review(session_id, phase_id, request, actor)
+    plan, _ = _submit_phase_delivery(execution, phase_id, request, actor)
+    return plan
+
+
+def review_timeline_phase(
+    session_id: SessionIdentifier,
+    phase_id: str,
+    request: PhaseTransitionRequest | PhaseRevisionRequest,
+    actor: AuthUser,
+) -> ImplementationPlanResponse:
+    execution = _timeline_execution(session_id, actor)
+    if execution is None:
+        if isinstance(request, PhaseRevisionRequest):
+            return request_phase_revision(session_id, phase_id, request, actor)
+        return approve_phase_deliverables(session_id, phase_id, request, actor)
+
+    _require_delivery_reviewer(execution, actor)
+    submissions = project_deliverable_submissions_collection()
+    if submissions is None:
+        raise DatabaseError("Deliverable storage is unavailable")
+    pending = submissions.find_one(
+        {
+            "session_id": execution["session_id"],
+            "phase_id": phase_id,
+            "review_status": "PENDING_REVIEW",
+        },
+        sort=[("version", -1)],
+    )
+    # Older timeline submissions recorded the phase transition without a deliverable row.
+    payload = (
+        DeliverableReviewRequest(decision="REVISION_REQUIRED", feedback=request.reason)
+        if isinstance(request, PhaseRevisionRequest)
+        else DeliverableReviewRequest(decision="APPROVED", feedback=request.note)
+    )
+    plan, _ = _review_phase_delivery(execution, phase_id, request.expected_version, payload, actor, submission=pending)
+    return plan
 
 
 def create_project_change_request(

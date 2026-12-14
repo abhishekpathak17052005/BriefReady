@@ -2,7 +2,9 @@ from copy import deepcopy
 
 from fastapi.testclient import TestClient
 
+from app.api import dependencies
 from app.api.routes import auth_routes
+from app.core import config
 from app.core.config import Settings
 from app.data import public_demo
 from app.main import app
@@ -42,13 +44,19 @@ def test_public_demo_requires_an_explicit_separate_environment(monkeypatch):
 
 
 def test_public_demo_pairs_roles_and_isolates_visitors(monkeypatch):
-    settings = Settings(
+    demo_origin = "https://demo.example.com"
+    other_frontend = "https://app.example.com"
+    monkeypatch.setattr(config, "Settings", lambda: Settings(
         _env_file=None, app_env="production", enable_public_demo=True,
         mongodb_database="briefready_public_demo", auth_cookie_secure=True,
         auth_cookie_domain=None, resend_api_key=None,
-    )
+        cors_origins=other_frontend, render_external_url=f"{demo_origin}/",
+    ))
+    settings = config.get_settings.__wrapped__()
+    assert settings.frontend_origins == [other_frontend, demo_origin]
     users, sessions, projects = DemoCollection(), DemoCollection(), DemoCollection()
     monkeypatch.setattr(auth_routes, "get_settings", lambda: settings)
+    monkeypatch.setattr(dependencies, "get_settings", lambda: settings)
     monkeypatch.setattr(public_demo.mongodb, "users_collection", lambda: users)
     monkeypatch.setattr(public_demo.mongodb, "auth_sessions_collection", lambda: sessions)
     monkeypatch.setattr(public_demo.mongodb, "clarification_sessions_collection", lambda: projects)
@@ -56,18 +64,26 @@ def test_public_demo_pairs_roles_and_isolates_visitors(monkeypatch):
 
     def sign_in(client, role):
         csrf = client.get("/api/v1/auth/csrf").json()["csrf_token"]
-        response = client.post(f"/api/v1/auth/public-demo/{role}", headers={"X-CSRF-Token": csrf})
+        response = client.post(
+            f"/api/v1/auth/public-demo/{role}",
+            headers={"X-CSRF-Token": csrf, "Origin": demo_origin},
+        )
         assert response.status_code == 200, response.json()
         user = response.json()["user"]
         assert user["role"] == role.upper()
         assert client.get("/api/v1/auth/me").json()["user"] == user
         return user["id"]
 
-    browser = TestClient(app, base_url="https://demo.example.com")
+    browser = TestClient(app, base_url=demo_origin)
     availability = browser.get("/api/v1/auth/public-demo", headers={"Origin": "https://briefready-1-fa52.onrender.com"})
     assert availability.json() == {"enabled": True}
     assert availability.headers["Access-Control-Allow-Origin"] == "*"
     assert browser.post("/api/v1/auth/public-demo/client").status_code == 403
+    csrf = browser.get("/api/v1/auth/csrf").json()["csrf_token"]
+    assert browser.post(
+        "/api/v1/auth/public-demo/client",
+        headers={"X-CSRF-Token": csrf, "Origin": "https://unlisted.example.com"},
+    ).status_code == 403
     owner = sign_in(browser, "client")
     freelancer = sign_in(browser, "freelancer")
     assert sign_in(browser, "client") == owner
@@ -77,6 +93,6 @@ def test_public_demo_pairs_roles_and_isolates_visitors(monkeypatch):
     assert sample["assigned_freelancer_ids"] == [freelancer]
     assert session_response_from_document(sample).progress.completion_status == "complete"
 
-    visitor = TestClient(app, base_url="https://demo.example.com")
+    visitor = TestClient(app, base_url=demo_origin)
     assert sign_in(visitor, "client") != owner
     assert len(projects.records) == 2

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, Loader2, ListChecks, PlayCircle, RefreshCw, RotateCcw, Send, Star } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import {
+  ApiRequestError,
   approvePhaseDeliverables,
   completeImplementationPhase,
   generateImplementationPlan,
@@ -28,9 +29,10 @@ type ProjectPhaseTimelineProps = {
   role: 'CLIENT' | 'FREELANCER' | 'ADMIN'
   currentUserId?: string
   currentUserName?: string
+  onPhaseChange?: () => void
 }
 
-export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUserName }: ProjectPhaseTimelineProps) {
+export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUserName, onPhaseChange }: ProjectPhaseTimelineProps) {
   const [plan, setPlan] = useState<ImplementationPlan | null>(null)
   const [feasibility, setFeasibility] = useState<FeasibilityReport | null>(null)
   const [review, setReview] = useState<ProjectReview | null>(null)
@@ -47,6 +49,7 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
   const [comment, setComment] = useState('')
   const [submittingReview, setSubmittingReview] = useState(false)
   const [error, setError] = useState('')
+  const [phaseError, setPhaseError] = useState<{ phaseId: string; message: string } | null>(null)
   const [notice, setNotice] = useState('')
 
   const load = useCallback(async (quiet = false) => {
@@ -119,7 +122,7 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
   ) {
     if (!plan || busyPhaseId) return
     setBusyPhaseId(phase.id)
-    setError('')
+    setPhaseError(null)
     setNotice('')
     try {
       const updated = await action()
@@ -128,8 +131,12 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
       setRevisionReason('')
       setSubmissionNote('')
       setNotice(successMsg)
+      onPhaseChange?.()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Phase timeline update failed.')
+      const message = cause instanceof ApiRequestError && cause.status === 401
+        ? 'Your session has ended. Sign in again, then return to this project.'
+        : cause instanceof Error ? cause.message : 'Phase timeline update failed.'
+      setPhaseError({ phaseId: phase.id, message })
     } finally {
       setBusyPhaseId('')
     }
@@ -411,6 +418,7 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
                                     <input
                                       type="text"
                                       value={submissionNote}
+                                      maxLength={1000}
                                       onChange={(e) => setSubmissionNote(e.target.value)}
                                       placeholder="Optional delivery note..."
                                       className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
@@ -470,6 +478,10 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
                               <span className="text-xs font-medium text-muted-foreground">Awaiting plan approval</span>
                             )}
                           </div>
+
+                          {phaseError?.phaseId === phase.id && (
+                            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{phaseError.message}</p>
+                          )}
 
                           {role === 'CLIENT' && revisionPhaseId === phase.id && (
                             <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/50 p-2.5">
