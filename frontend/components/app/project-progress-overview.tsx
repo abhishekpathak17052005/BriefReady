@@ -3,16 +3,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Activity,
+  AlertCircle,
   ArrowRight,
   Calendar,
   CreditCard,
   Loader2,
   MessageSquare,
+  RefreshCw,
   Search,
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { useAuth } from '@/components/auth/auth-provider'
 import {
+  ApiRequestError,
   listProjectProgress,
   type ProjectExecutionSummary,
 } from '@/lib/clarification-api'
@@ -65,7 +68,11 @@ export function ProjectProgressOverview() {
       setItems(res.items)
       setTotal(res.total)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to load active projects.')
+      if (cause instanceof ApiRequestError && cause.status === 404) {
+        setError('Project Progress could not be reached on the active backend (404 Not Found). If a backend deploy or local server restart is in progress, wait a moment and retry.')
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Unable to load active projects.')
+      }
     } finally {
       setLoading(false)
     }
@@ -133,16 +140,31 @@ export function ProjectProgressOverview() {
         </div>
       </div>
 
-      {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          {error}
-        </div>
-      )}
-
       {loading ? (
         <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-8 text-sm text-neutral-600">
           <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
           Loading executed project workspaces...
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-8 text-center"
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+            <AlertCircle className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="max-w-lg space-y-1">
+            <h2 className="text-sm font-semibold text-rose-950">Unable to load Project Progress</h2>
+            <p className="text-xs leading-relaxed text-rose-800">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadProjects()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-semibold text-rose-900 shadow-xs transition hover:bg-rose-50"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Retry
+          </button>
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-10 text-center">

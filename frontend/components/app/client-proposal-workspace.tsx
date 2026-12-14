@@ -191,8 +191,11 @@ export function ClientProposalWorkspace() {
         setDraft(hydratedDraft)
         setIsDirty(false)
 
-        if (reqDetail.last_saved_at || reqDetail.status !== 'DRAFT') {
+        const isTerminalOrExecuted = ['WITHDRAWN', 'REJECTED', 'EXPIRED', 'ACCEPTED'].includes(reqDetail.status)
+        if (!isTerminalOrExecuted && (reqDetail.last_saved_at || reqDetail.status !== 'DRAFT')) {
           setWelcomeBackVisible(true)
+        } else {
+          setWelcomeBackVisible(false)
         }
 
         // Pre-fill counter form from latest offer if negotiating
@@ -775,15 +778,18 @@ export function ClientProposalWorkspace() {
       {welcomeBackVisible && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-emerald-700" />
+            <Sparkles className="h-4 w-4 shrink-0 text-emerald-700" />
             <span>
-              <strong>Welcome back.</strong> Your proposal is saved. Continue where you left off.
+              <strong>Welcome back.</strong>{' '}
+              {detail.status === 'DRAFT'
+                ? 'Your proposal draft is saved. Continue where you left off.'
+                : 'Continue reviewing your active proposal.'}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setWelcomeBackVisible(false)}
-            className="text-emerald-800 underline hover:text-emerald-950"
+            className="shrink-0 font-medium text-emerald-800 underline hover:text-emerald-950"
           >
             Dismiss
           </button>
@@ -2061,26 +2067,126 @@ export function ClientProposalWorkspace() {
 
           {/* TERMINAL SUMMARY */}
           {currentStep === 'summary' && (
-            <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm space-y-4">
-              <div className="flex items-start gap-3">
-                <Info className="mt-0.5 h-5 w-5 text-neutral-600" />
-                <div>
-                  <h2 className="text-base font-semibold text-neutral-900">
-                    Project Request {detail.status}
-                  </h2>
-                  <p className="mt-1 text-xs text-neutral-600">
-                    This request is in a terminal state and is read-only.
-                    {detail.decision_reason ? ` Reason: ${detail.decision_reason}` : ''}
+            <div className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      detail.status === 'REJECTED'
+                        ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
+                        : detail.status === 'EXPIRED'
+                          ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
+                          : 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200'
+                    }`}
+                  >
+                    {detail.status === 'REJECTED' ? (
+                      <XCircle className="h-5 w-5" />
+                    ) : detail.status === 'EXPIRED' ? (
+                      <Clock className="h-5 w-5" />
+                    ) : (
+                      <Info className="h-5 w-5" />
+                    )}
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-neutral-900">
+                      {detail.status === 'WITHDRAWN'
+                        ? 'Proposal Withdrawn'
+                        : detail.status === 'REJECTED'
+                          ? 'Invitation Declined'
+                          : detail.status === 'EXPIRED'
+                            ? 'Proposal Expired'
+                            : `Project Request ${detail.status}`}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-neutral-600">
+                      This proposal thread is closed and preserved as a read-only record.
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-semibold text-neutral-600">
+                  Read-only archive
+                </span>
+              </div>
+
+              {detail.decision_reason && (
+                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/80 px-4 py-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                    {detail.status === 'WITHDRAWN' ? 'Withdrawal Reason' : 'Decision Note'}
+                  </p>
+                  <p className="mt-1 text-sm text-neutral-800">{detail.decision_reason}</p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+                    Freelancer
+                  </p>
+                  <p className="mt-1 truncate text-sm font-semibold text-neutral-900">
+                    {detail.freelancer_name || 'Assigned collaborator'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+                    Proposed Budget
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-neutral-900">
+                    {latestOffer
+                      ? formatCurrency(latestOffer.proposed_budget, latestOffer.currency)
+                      : detail.client_budget?.amount
+                        ? formatCurrency(detail.client_budget.amount, detail.client_budget.currency)
+                        : 'Not specified'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+                    Closed On
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-neutral-900">
+                    {formatDateTime(detail.responded_at || detail.updated_at)}
                   </p>
                 </div>
               </div>
-              <Link
-                href={`/dashboard/clarification-sessions/${encodeURIComponent(detail.session_id)}/assign-freelancers`}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
-              >
-                Browse Other Freelancers
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+
+              {detail.offers.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-neutral-800">
+                    Recorded Offers ({detail.offers.length})
+                  </p>
+                  <div className="space-y-1.5">
+                    {detail.offers.slice(0, 3).map((offer) => (
+                      <div
+                        key={offer.offer_id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200/80 bg-white px-3.5 py-2 text-xs"
+                      >
+                        <span className="font-medium text-neutral-800">
+                          v{offer.version} · {offer.sender_name} ({offer.sender_role})
+                        </span>
+                        <span className="text-neutral-600">
+                          {formatCurrency(offer.proposed_budget, offer.currency)} · {offer.proposed_duration}{' '}
+                          {offer.proposed_duration_unit}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  href={`/dashboard/clarification-sessions/${encodeURIComponent(detail.session_id)}/assign-freelancers`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-900"
+                >
+                  Browse Other Freelancers
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href={`/dashboard/clarification-sessions/${encodeURIComponent(detail.session_id)}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Back to Project
+                </Link>
+              </div>
             </div>
           )}
 
@@ -2119,9 +2225,9 @@ export function ClientProposalWorkspace() {
         </div>
 
         {/* Secondary Persistent Panel: Private Chat, Meetings, and Context */}
-        <div className="lg:col-span-5 xl:col-span-4">
+        <div className="min-w-0 lg:col-span-5 xl:col-span-4">
           <div className="sticky top-4 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
-            <div className="flex gap-1.5 border-b border-neutral-100 pb-3">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-neutral-100/90 p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -2132,14 +2238,14 @@ export function ClientProposalWorkspace() {
                       .catch(() => {})
                   }
                 }}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:text-xs ${
                   secondaryTab === 'chat'
-                    ? 'bg-emerald-800 text-white'
-                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                    ? 'bg-emerald-800 text-white shadow-sm'
+                    : 'text-neutral-700 hover:bg-white/70 hover:text-neutral-900'
                 }`}
               >
-                <MessageSquare className="h-3.5 w-3.5" />
-                Chat
+                <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                <span>Chat</span>
                 {unreadCount > 0 && (
                   <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-neutral-950">
                     {unreadCount}
@@ -2149,35 +2255,38 @@ export function ClientProposalWorkspace() {
               <button
                 type="button"
                 onClick={() => setSecondaryTab('meetings')}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:text-xs ${
                   secondaryTab === 'meetings'
-                    ? 'bg-emerald-800 text-white'
-                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                    ? 'bg-emerald-800 text-white shadow-sm'
+                    : 'text-neutral-700 hover:bg-white/70 hover:text-neutral-900'
                 }`}
               >
-                <Calendar className="h-3.5 w-3.5" />
-                Meetings
+                <Calendar className="h-3.5 w-3.5 shrink-0" />
+                <span>Meetings</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSecondaryTab('context')}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:text-xs ${
                   secondaryTab === 'context'
-                    ? 'bg-emerald-800 text-white'
-                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                    ? 'bg-emerald-800 text-white shadow-sm'
+                    : 'text-neutral-700 hover:bg-white/70 hover:text-neutral-900'
                 }`}
               >
-                <FileText className="h-3.5 w-3.5" />
-                Context
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+                <span>Context</span>
               </button>
             </div>
 
             {secondaryTab === 'chat' && (
               <div className="mt-3 flex flex-col">
-                <div className="max-h-96 min-h-[240px] space-y-2.5 overflow-y-auto pr-1">
+                <div className="max-h-96 min-h-[180px] space-y-2.5 overflow-y-auto pr-1">
                   {messages.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-neutral-200 p-4 text-center text-xs text-neutral-500">
-                      Private request chat with {detail.freelancer_name}. Messages are saved automatically across sessions.
+                    <div className="flex min-h-[180px] flex-col items-center justify-center rounded-xl border border-dashed border-neutral-200/90 bg-neutral-50/50 p-5 text-center text-xs text-neutral-500">
+                      <MessageSquare className="mb-2 h-5 w-5 text-neutral-400" />
+                      {['WITHDRAWN', 'REJECTED', 'EXPIRED'].includes(detail.status)
+                        ? `No messages were exchanged before this request was ${detail.status.toLowerCase()}.`
+                        : `Private request chat with ${detail.freelancer_name}. Messages are saved automatically across sessions.`}
                     </div>
                   ) : (
                     messages.map((msg) => (
@@ -2201,29 +2310,36 @@ export function ClientProposalWorkspace() {
                   )}
                 </div>
 
-                <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
-                  <input
-                    type="text"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault()
-                        void handleSendChat()
-                      }
-                    }}
-                    placeholder={`Message ${detail.freelancer_name || 'freelancer'}...`}
-                    className="flex-1 rounded-xl border border-neutral-200 px-3 py-2 text-xs focus:border-emerald-700 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={sendingChat || !chatInput.trim()}
-                    onClick={() => void handleSendChat()}
-                    className="inline-flex items-center justify-center rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                {['WITHDRAWN', 'REJECTED', 'EXPIRED'].includes(detail.status) ? (
+                  <div className="mt-3 border-t border-neutral-100 pt-3 text-center text-[11px] font-medium text-neutral-500">
+                    Messaging is closed because this request is {detail.status.toLowerCase()}.
+                  </div>
+                ) : (
+                  <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault()
+                          void handleSendChat()
+                        }
+                      }}
+                      placeholder={`Message ${detail.freelancer_name || 'freelancer'}...`}
+                      className="min-w-0 flex-1 rounded-xl border border-neutral-200 px-3 py-2 text-xs focus:border-emerald-700 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={sendingChat || !chatInput.trim()}
+                      onClick={() => void handleSendChat()}
+                      aria-label="Send message"
+                      className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

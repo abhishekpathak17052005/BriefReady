@@ -140,6 +140,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   const [aiRecommendations, setAiRecommendations] = useState<FreelancerRecommendationResult[]>([])
   const [aiRecLoading, setAiRecLoading] = useState(false)
   const [aiRecError, setAiRecError] = useState('')
+  const [showComingSoonModal, setShowComingSoonModal] = useState(false)
   const [activeMeetingRequestId, setActiveMeetingRequestId] = useState<string | null>(null)
   const [requestBusyId, setRequestBusyId] = useState<string | null>(null)
   const [activeChatRequestId, setActiveChatRequestId] = useState<string | null>(null)
@@ -481,23 +482,12 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               </div>
               <button
                 type="button"
-                disabled={aiRecLoading || !fullRequestText}
-                onClick={async () => {
-                  setAiRecLoading(true)
-                  setAiRecError('')
-                  try {
-                    const res = await getFreelancerRecommendations(fullRequestText)
-                    setAiRecommendations(res.recommendations)
-                  } catch (cause) {
-                    setAiRecError(requestError(cause))
-                  } finally {
-                    setAiRecLoading(false)
-                  }
-                }}
+                disabled={false}
+                onClick={() => setShowComingSoonModal(true)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50"
               >
-                {aiRecLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
-                {aiRecLoading ? 'Matching…' : 'Recommend Freelancers with AI'}
+                <Sparkles className="size-3.5" aria-hidden="true" />
+                Recommend Freelancers with AI
               </button>
             </div>
             {aiRecError ? <p role="alert" className="mt-2 text-xs text-destructive">{aiRecError}</p> : null}
@@ -1085,6 +1075,43 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </button>
           </footer>
         </>
+      )}
+
+      {/* Coming Soon Modal */}
+      {showComingSoonModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setShowComingSoonModal(false)}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex flex-col items-center text-center">
+              <div className="flex size-16 items-center justify-center rounded-full bg-brand/10">
+                <Sparkles className="size-8 text-brand" aria-hidden="true" />
+              </div>
+              <h2 className="mt-4 text-xl font-bold text-slate-900">Coming Soon!</h2>
+              <p className="mt-2 text-sm text-slate-600">
+                AI-powered freelancer recommendations are currently under development.
+                This feature will intelligently match freelancers to your project based on skills, experience, and availability.
+              </p>
+              <p className="mt-3 text-xs text-slate-500">
+                For now, please browse the freelancer directory below to find the perfect match for your project.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowComingSoonModal(false)}
+                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-brand px-6 py-2.5 text-sm font-semibold text-brand-foreground transition hover:opacity-90"
+              >
+                Got it
+              </button>
+            </div>
+          </motion.div>
+        </div>
       )}
     </main>
   )
