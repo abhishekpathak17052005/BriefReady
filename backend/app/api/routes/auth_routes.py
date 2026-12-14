@@ -11,7 +11,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.api.dependencies import require_csrf
-from app.core.config import get_settings
+from app.core.config import get_settings, public_demo_enabled
 from app.core.encryption import encrypt_text
 from app.core.security import (
     create_csrf_token,
@@ -21,6 +21,7 @@ from app.core.security import (
     verify_password,
 )
 from app.database import mongodb
+from app.data.public_demo import PUBLIC_DEMO_COOKIE, PUBLIC_DEMO_TTL_SECONDS, provision_public_demo
 from app.integrations.email_integration import (
     email_delivery_configured,
     public_app_url,
@@ -365,6 +366,8 @@ def csrf(request: Request, response: Response) -> CsrfResponse:
 
 @router.post("/register", response_model=AuthUserResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, request: Request, response: Response) -> AuthUserResponse:
+    if public_demo_enabled(get_settings()):
+        raise HTTPException(status_code=403, detail="Use Quick demo access to enter this workspace.")
     require_csrf(request)
     enforce_register_rate_limit(request)
     users, _ = _collections()
@@ -749,6 +752,36 @@ def demo_login(
     clear_failed_login(request, demo_email)
     session_token = _new_session(user, response, request)
     _issue_csrf_cookie(response, session_token=session_token)
+    return AuthUserResponse(user=_public_user(user))
+
+
+@router.get("/public-demo")
+def public_demo_status() -> dict[str, bool]:
+    return {"enabled": public_demo_enabled(get_settings())}
+
+
+@router.post("/public-demo/{demo_role}", response_model=AuthUserResponse)
+def public_demo_login(
+    demo_role: Literal["client", "freelancer"],
+    request: Request,
+    response: Response,
+) -> AuthUserResponse:
+    if not public_demo_enabled(get_settings()):
+        raise HTTPException(status_code=404, detail="The public demo is not enabled.")
+    require_csrf(request)
+    enforce_login_rate_limit(request, "public-demo")
+    user, browser_token = provision_public_demo(request.cookies.get(PUBLIC_DEMO_COOKIE), demo_role)
+    token = _new_session(user, response, request)
+    _issue_csrf_cookie(response, session_token=token)
+    response.set_cookie(
+        PUBLIC_DEMO_COOKIE,
+        browser_token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+        max_age=PUBLIC_DEMO_TTL_SECONDS,
+    )
     return AuthUserResponse(user=_public_user(user))
 
 

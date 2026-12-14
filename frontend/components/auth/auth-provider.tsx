@@ -7,7 +7,7 @@ import { actions, migratePersistedWorkspace } from '@/lib/store'
 type AuthState = { status: 'loading' | 'authenticated' | 'unauthenticated' | 'error'; user: AuthUser | null; error: string | null;
   signIn: (email: string, password: string) => Promise<AuthLoginResult>;
   completeMfaSignIn: (challengeToken: string, code: string) => Promise<AuthUser>;
-  signInDemo: (role: 'client' | 'freelancer') => Promise<AuthUser>;
+  signInDemo: (role: api.DemoRole, publicDemo?: boolean) => Promise<AuthUser>;
   signUp: (input: { full_name: string; email: string; password: string; account_type: 'CLIENT' | 'FREELANCER' }) => Promise<AuthUser>;
   signOut: () => Promise<void>; refreshSession: () => Promise<void>; syncUser: (nextUser: AuthUser | null) => void }
 const AuthContext = createContext<AuthState | null>(null)
@@ -59,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       applyUser(nextUser)
       setStatus(nextUser ? 'authenticated' : 'unauthenticated')
     },
-    async signInDemo(role) { const result = await api.demoLogin(role); setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated'); return result.user },
+    async signInDemo(role, publicDemo) { const result = await api.demoLogin(role, publicDemo); setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated'); return result.user },
     async signUp(input) { const result = await api.register(input); setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated'); return result.user },
     async signOut() {
       try { await api.logout(); setUser(null); setError(null); setStatus('unauthenticated') }

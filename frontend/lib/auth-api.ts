@@ -1,4 +1,7 @@
+import { API_BASE_URL as API_BASE, isLoopbackHost } from './api-base'
+
 export type AuthRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
+export type DemoRole = 'client' | 'freelancer'
 export interface AuthUser { id: string; full_name: string; email: string; role: AuthRole; status: 'ACTIVE'; mfa_enabled?: boolean }
 export interface AuthResult { user: AuthUser }
 export interface AuthLoginResult {
@@ -25,8 +28,6 @@ export interface AuthSessionItem {
 export interface AuthSessionListResult {
   items: AuthSessionItem[]
 }
-const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
-const API_BASE = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 let csrfToken: string | null = null
 let csrfFetchedAt = 0
 let csrfInFlight: Promise<string | null> | null = null
@@ -42,7 +43,9 @@ async function request(input: RequestInfo | URL, init?: RequestInit): Promise<Re
   } catch (cause) {
     if (cause instanceof TypeError) {
       throw new Error(
-        `Cannot reach the BriefReady API at ${API_BASE || window.location.origin}. Check the deployed VITE_API_BASE_URL and backend CORS_ORIGINS settings, then redeploy the frontend.`,
+        import.meta.env.DEV
+          ? 'Could not reach the local BriefReady API. Check that the backend is running and allows this page address.'
+          : 'Could not reach BriefReady. Check your connection and try again.',
       )
     }
     throw cause
@@ -67,9 +70,15 @@ async function decode(response: Response) {
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
     const detail = body?.error?.message ?? body?.detail
-    throw new Error(typeof detail === 'string' ? detail : `Request failed (${response.status})`)
+    throw new AuthRequestError(typeof detail === 'string' ? detail : `Request failed (${response.status})`, response.status)
   }
   return body
+}
+
+class AuthRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
 }
 async function csrf(forceRefresh = false): Promise<string | null> {
   if (!forceRefresh) {
@@ -184,8 +193,39 @@ export async function revokeAllSessions(): Promise<{ message: string }> {
   clearUserCache()
   return result
 }
-export async function demoLogin(role: 'client' | 'freelancer'): Promise<AuthResult> {
-  const result = await mutate(`demo-login/${role}`)
+export function canShowDemoLogin(): boolean {
+  return import.meta.env.DEV && typeof window !== 'undefined'
+    && isLoopbackHost(window.location.hostname) && URL.canParse(API_BASE)
+    && isLoopbackHost(new URL(API_BASE).hostname)
+}
+
+export function publicDemoLink(role: DemoRole): string | null {
+  const configuredUrl = import.meta.env.VITE_PUBLIC_DEMO_URL?.trim()
+  if (!configuredUrl || !URL.canParse(configuredUrl)) return null
+  const url = new URL(configuredUrl)
+  if (url.protocol !== 'https:' || url.username || url.password) return null
+  const link = new URL('/sign-in', url.origin)
+  link.searchParams.set('demo', role)
+  return link.href
+}
+
+export async function isPublicDemoEnabled(): Promise<boolean> {
+  if (!import.meta.env.PROD || API_BASE) return false
+  const response = await request('/api/v1/auth/public-demo')
+  const body = await decode(response)
+  return body?.enabled === true
+}
+
+export async function demoLogin(role: DemoRole, publicDemo = false): Promise<AuthResult> {
+  let result: AuthResult
+  try {
+    result = await mutate(`${publicDemo ? 'public-demo' : 'demo-login'}/${role}`)
+  } catch (cause) {
+    if (!publicDemo && cause instanceof AuthRequestError && cause.status === 404) {
+      throw new Error('Quick demo access is disabled. Start the local backend in development mode with ENABLE_DEMO_ACCOUNTS=true.')
+    }
+    throw cause
+  }
   csrfToken = null
   csrfFetchedAt = 0
   clearUserCache()

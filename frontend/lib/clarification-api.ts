@@ -1,4 +1,7 @@
 import { csrfHeaders, refreshCsrfHeaders } from './auth-api'
+import { API_BASE_URL } from './api-base'
+
+export { API_BASE_URL } from './api-base'
 
 export type RequirementStatus = 'confirmed' | 'unclear' | 'missing'
 export type InformationSource = 'original_request' | 'client_answer' | 'none'
@@ -927,8 +930,6 @@ export class ApiRequestError extends Error {
   }
 }
 
-const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
-export const API_BASE_URL = configuredApiBase || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 const RECENT_SESSIONS_KEY = 'briefready:clarification-sessions:v1'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

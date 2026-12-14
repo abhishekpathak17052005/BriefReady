@@ -33,27 +33,29 @@ export function ProjectWorkflowProgress({
     sessionBase ? `${sessionBase}/cost-estimate` : null,
   ]
   return (
-    <nav aria-label="Project setup progress" className="glass-panel overflow-x-auto rounded-xl border p-3">
-      <div className="flex items-center justify-between gap-4">
-        <ol className="flex min-w-[680px] flex-1 items-center gap-2 sm:min-w-0 sm:gap-3">
+    <nav aria-label="Project setup progress" className="glass-panel min-w-0 rounded-xl border p-2.5 sm:p-3">
+      <div className="flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-center">
+        <ol className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-3 xl:flex xl:items-center xl:gap-3">
           {PROJECT_WORKFLOW_STEPS.map((label, index) => {
             const step = index + 1
             const complete = step < activeStep || (step === 6 && costApprovalComplete)
             const active = step === activeStep && !complete
-            const href = step === activeStep ? null : stepHrefs[index]
-            const content = (
-              <>
+            return (
+              <li key={label} aria-current={active ? 'step' : undefined} className={cn(
+                'flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 xl:p-0',
+                active && 'bg-emerald-50 xl:bg-transparent',
+              )}>
                 <span
                   className={cn(
-                    'flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums',
+                    'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums sm:size-7',
                     complete && 'border-emerald-800 bg-emerald-800 text-white',
                     active && 'border-emerald-700 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-700/15',
                     !complete && !active && 'border-slate-200 bg-white/70 text-slate-500',
                   )}
                 >
-                  {complete ? <Check className="size-3.5" aria-hidden="true" /> : step}
+                  {complete ? <><Check className="size-3.5" aria-hidden="true" /><span className="sr-only">Completed</span></> : step}
                 </span>
-                <span className={cn('truncate text-xs font-semibold', active ? 'text-emerald-950' : complete ? 'text-emerald-800' : 'text-slate-500')}>
+                <span className={cn('text-xs leading-tight font-semibold', active ? 'text-emerald-950' : complete ? 'text-emerald-800' : 'text-slate-500')}>
                   {label}
                 </span>
               </>
@@ -72,7 +74,7 @@ export function ProjectWorkflowProgress({
                   <span className="flex min-w-0 items-center gap-2">{content}</span>
                 )}
                 {step < PROJECT_WORKFLOW_STEPS.length && (
-                  <span aria-hidden="true" className={cn('h-px min-w-3 flex-1', complete ? 'bg-emerald-400' : 'bg-slate-200')} />
+                  <span aria-hidden="true" className={cn('hidden h-px min-w-2 flex-1 xl:block', complete ? 'bg-emerald-400' : 'bg-slate-200')} />
                 )}
               </li>
             )
@@ -84,7 +86,7 @@ export function ProjectWorkflowProgress({
           <button
             type="button"
             onClick={onFindFreelancer}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-3.5 text-xs font-semibold leading-none whitespace-nowrap text-white shadow-xs transition hover:bg-[#094e3a]"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#094e3a] sm:self-end 2xl:min-h-9 2xl:self-auto"
           >
             Next: Find a freelancer <ArrowRight className="size-3.5" aria-hidden="true" />
           </button>

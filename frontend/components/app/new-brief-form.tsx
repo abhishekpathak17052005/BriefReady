@@ -133,7 +133,7 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
         </motion.div>
       </div>
 
-      <ol className="grid gap-2.5 sm:grid-cols-5">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5 xl:gap-2.5">
         {PROJECT_ANALYSIS_STEPS.map((step, index) => {
           const isDone = index < safeStep
           const isActive = index === safeStep
@@ -148,7 +148,7 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
               transition={{ duration: 0.24, delay: index * 0.035, ease: EASE_OUT }}
               aria-current={isActive ? 'step' : undefined}
               className={cn(
-                'flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors duration-200',
+                'flex min-w-0 flex-col justify-between rounded-xl border p-2.5 text-left transition-colors duration-200 sm:p-3.5',
                 isDone && 'border-emerald-200/90 bg-emerald-50/75 text-emerald-950',
                 isActive && 'border-[#10A779]/60 bg-white/95 shadow-[0_10px_24px_-10px_rgba(16,167,121,0.28)] ring-1 ring-[#10A779]/25',
                 !isDone && !isActive && 'border-border/75 bg-white/50 text-muted-foreground',

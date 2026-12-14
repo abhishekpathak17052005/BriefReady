@@ -96,19 +96,19 @@ export default function ProjectAgreementPage() {
           highlighted={section.highlighted}
         >
           {section.id === 'quotation-and-pricing' && (
-            <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="px-4 py-2.5">Pricing detail</th>
-                    <th scope="col" className="px-4 py-2.5">Agreed value</th>
+            <div className="mt-4 responsive-table overflow-hidden rounded-xl border border-border bg-card">
+              <table role="table" className="w-full border-collapse text-left text-sm">
+                <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="px-4 py-2.5">Pricing detail</th>
+                    <th role="columnheader" scope="col" className="px-4 py-2.5">Agreed value</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/80">
+                <tbody role="rowgroup" className="divide-y divide-border/80">
                   {QUOTATION_TEMPLATE_ROWS.map((row) => (
-                    <tr key={row.label}>
-                      <td className="px-4 py-2.5 font-medium text-foreground">{row.label}</td>
-                      <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
+                    <tr role="row" key={row.label}>
+                      <td role="cell" className="px-4 py-2.5 font-medium text-foreground">{row.label}</td>
+                      <td role="cell" data-label="Agreed value" className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
                         {row.value}
                       </td>
                     </tr>
@@ -119,23 +119,23 @@ export default function ProjectAgreementPage() {
           )}
 
           {section.id === 'advance-and-milestones' && (
-            <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="px-4 py-2.5">Stage</th>
-                    <th scope="col" className="px-4 py-2.5 text-right">Payment</th>
-                    <th scope="col" className="px-4 py-2.5">Payment trigger</th>
+            <div className="mt-4 responsive-table overflow-hidden rounded-xl border border-border bg-card">
+              <table role="table" className="w-full border-collapse text-left text-sm">
+                <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="px-4 py-2.5">Stage</th>
+                    <th role="columnheader" scope="col" className="px-4 py-2.5 text-right">Payment</th>
+                    <th role="columnheader" scope="col" className="px-4 py-2.5">Payment trigger</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/80">
+                <tbody role="rowgroup" className="divide-y divide-border/80">
                   {RECOMMENDED_MILESTONES.map((row) => (
-                    <tr key={row.stage}>
-                      <td className="px-4 py-2.5 font-medium text-foreground">{row.stage}</td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold text-primary">
+                    <tr role="row" key={row.stage}>
+                      <td role="cell" className="px-4 py-2.5 font-medium text-foreground">{row.stage}</td>
+                      <td role="cell" data-label="Payment" className="px-4 py-2.5 text-right font-mono text-xs font-semibold text-primary">
                         {row.payment}
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.trigger}</td>
+                      <td role="cell" data-label="Payment trigger" className="px-4 py-2.5 text-xs text-muted-foreground">{row.trigger}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -165,25 +165,25 @@ export default function ProjectAgreementPage() {
         <p className="mt-3 text-sm font-semibold text-foreground">
           Total project fee: <span className="font-mono">₹[AMOUNT]</span>
         </p>
-        <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2.5">Milestone</th>
-                <th scope="col" className="px-4 py-2.5">Deliverable / trigger</th>
-                <th scope="col" className="px-4 py-2.5 text-right">Fee</th>
-                <th scope="col" className="px-4 py-2.5">Due date</th>
+        <div className="mt-3 responsive-table overflow-hidden rounded-xl border border-border bg-card">
+          <table role="table" className="w-full border-collapse text-left text-sm">
+            <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="px-4 py-2.5">Milestone</th>
+                <th role="columnheader" scope="col" className="px-4 py-2.5">Deliverable / trigger</th>
+                <th role="columnheader" scope="col" className="px-4 py-2.5 text-right">Fee</th>
+                <th role="columnheader" scope="col" className="px-4 py-2.5">Due date</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/80">
+            <tbody role="rowgroup" className="divide-y divide-border/80">
               {SCHEDULE_B_MILESTONES.map((row) => (
-                <tr key={row.code}>
-                  <td className="px-4 py-2.5 font-mono text-xs font-semibold text-primary">{row.code}</td>
-                  <td className="px-4 py-2.5 text-xs text-foreground">{row.trigger}</td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs text-muted-foreground">
+                <tr role="row" key={row.code}>
+                  <td role="cell" className="px-4 py-2.5 font-mono text-xs font-semibold text-primary">{row.code}</td>
+                  <td role="cell" data-label="Deliverable / trigger" className="px-4 py-2.5 text-xs text-foreground">{row.trigger}</td>
+                  <td role="cell" data-label="Fee" className="px-4 py-2.5 text-right font-mono text-xs text-muted-foreground">
                     {row.fee}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{row.dueDate}</td>
+                  <td role="cell" data-label="Due date" className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{row.dueDate}</td>
                 </tr>
               ))}
             </tbody>

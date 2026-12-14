@@ -407,7 +407,7 @@ export function FreelancerCostEstimate({
                     </div>
                     {(included || isOptional) && (
                       <label className="text-[11px] font-semibold text-slate-600">{item.isRecurring ? `Monthly price (${currency})` : isOptional ? `Optional price (${currency})` : `Your price (${currency})`}
-                        <input type="number" min="0.01" max="1000000000" step="0.01" value={item.amount} disabled={generating || sending} onChange={(event) => updateItem(item.category, { amount: event.target.value })} placeholder="Enter price" className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-normal text-slate-900" />
+                        <input type="number" inputMode="decimal" min="0.01" max="1000000000" step="0.01" value={item.amount} disabled={generating || sending} onChange={(event) => updateItem(item.category, { amount: event.target.value })} placeholder="Enter price" className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-normal text-slate-900" />
                       </label>
                     )}
                   </div>
@@ -420,7 +420,7 @@ export function FreelancerCostEstimate({
             {monthlyTotal > 0 && <p>Monthly recurring: {formatAmount(monthlyTotal, currency)}/month</p>}
           </div>
           <div className="mt-4 flex justify-end">
-            <button type="button" disabled={!canPrepare || loading || generating || sending || !items.length} onClick={() => void generateDraft()} className="inline-flex items-center gap-2 rounded-lg bg-[#075B46] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" disabled={!canPrepare || loading || generating || sending || !items.length} onClick={() => void generateDraft()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#075B46] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-4">
               {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
               {generating ? 'Preparing estimate…' : 'Generate estimate document with AI'}
             </button>

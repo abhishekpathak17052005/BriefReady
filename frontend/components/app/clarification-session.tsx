@@ -1252,7 +1252,7 @@ export function ClarificationSessionPage() {
                         aria-label={`Go to question ${index + 1}${item.answer !== null ? ', answered' : item.skipped ? ', skipped' : ''}`}
                         aria-current={item.id === question.id ? 'step' : undefined}
                         className={cn(
-                          'flex size-8 items-center justify-center rounded-full border text-xs font-semibold disabled:opacity-30',
+                          'flex size-11 items-center justify-center rounded-full border text-xs font-semibold disabled:opacity-30 sm:size-8',
                           item.id === question.id && 'border-primary bg-primary text-primary-foreground',
                           item.id !== question.id && (item.answer !== null || item.skipped) && 'border-brand/40 bg-secondary text-primary',
                         )}

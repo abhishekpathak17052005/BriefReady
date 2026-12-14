@@ -109,7 +109,7 @@ export default function ClientProjectBriefStep() {
         </section>
       ) : (
         <>
-          <header className="workflow-step-header flex flex-wrap items-start justify-between gap-4 p-5">
+          <header className="workflow-step-header flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-start sm:p-5">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Step 3 of 6 · Project brief</p>
               <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Review and create the project brief</h1>
@@ -125,7 +125,7 @@ export default function ClientProjectBriefStep() {
                 onClick={() => navigate(`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/feasibility`)}
                 disabled={!canContinueToFeasibility}
                 title={canContinueToFeasibility ? 'Continue to the feasibility report' : 'Save or discard your brief edits before continuing.'}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
               >
                 Next: Feasibility <ArrowRight className="size-4" aria-hidden="true" />
               </button>

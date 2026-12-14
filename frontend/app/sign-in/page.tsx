@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { useAuth } from '@/components/auth/auth-provider'
@@ -15,6 +15,29 @@ export default function SignInPage() {
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null)
   const [mfaMaskedEmail, setMfaMaskedEmail] = useState('')
   const [otpCode, setOtpCode] = useState('')
+  const [publicDemoEnabled, setPublicDemoEnabled] = useState(false)
+  const startedPublicDemo = useRef(false)
+  const localDemo = authApi.canShowDemoLogin()
+  const publicDemoDestination = !localDemo && !publicDemoEnabled
+  const publicClientLink = publicDemoDestination ? authApi.publicDemoLink('client') : null
+  const publicFreelancerLink = publicDemoDestination ? authApi.publicDemoLink('freelancer') : null
+  const requestedDemo = new URLSearchParams(location.search).get('demo')
+  const demoRole = requestedDemo === 'client' || requestedDemo === 'freelancer' ? requestedDemo : null
+
+  useEffect(() => {
+    let active = true
+    void authApi.isPublicDemoEnabled()
+      .then((enabled) => { if (active) setPublicDemoEnabled(enabled) })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!publicDemoEnabled || auth.status === 'loading' || busy || startedPublicDemo.current) return
+    if (!demoRole) return
+    startedPublicDemo.current = true
+    void handleDemoSignIn(demoRole)
+  }, [publicDemoEnabled, auth.status, busy, demoRole])
 
   function navigateToWorkspace(role: authApi.AuthRole) {
     const requestedPath = (location.state as { from?: string } | null)?.from
@@ -71,7 +94,7 @@ export default function SignInPage() {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
     try {
-      const user = await auth.signInDemo(role)
+      const user = await auth.signInDemo(role, publicDemoEnabled)
       navigateToWorkspace(user.role)
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Demo sign-in is unavailable. Please try again.') }
@@ -126,17 +149,22 @@ export default function SignInPage() {
   }
 
   return <AuthShell mode="sign-in" title="Welcome back" subtitle="Sign in to your BriefReady workspace to manage project briefs and clarifications.">
-    {import.meta.env.DEV && <div className="mb-4 rounded-xl border border-brand/20 bg-secondary/50 p-3">
+    {(localDemo || publicDemoEnabled || (publicClientLink && publicFreelancerLink)) && <div className="mb-4 rounded-xl border border-brand/20 bg-secondary/50 p-3">
       <p className="mb-2 text-xs font-semibold text-primary">Quick demo access</p>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => void handleDemoSignIn('client')} disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
-          <User className="size-3.5" aria-hidden="true" /> Demo client
-        </button>
-        <button type="button" onClick={() => void handleDemoSignIn('freelancer')} disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
-          <Briefcase className="size-3.5" aria-hidden="true" /> Demo freelancer
-        </button>
+      <div className="grid gap-2 min-[380px]:grid-cols-2">
+        {([
+          { role: 'client', label: 'Demo client', icon: User, href: publicClientLink },
+          { role: 'freelancer', label: 'Demo freelancer', icon: Briefcase, href: publicFreelancerLink },
+        ] as const).map(({ role, label, icon: Icon, href }) => {
+          const className = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50'
+          const content = <><Icon className="size-3.5 shrink-0" aria-hidden="true" /> {label}</>
+          return href
+            ? <a key={role} href={href} className={className}>{content}</a>
+            : <button key={role} type="button" onClick={() => void handleDemoSignIn(role)} disabled={busy || (publicDemoEnabled && auth.status === 'loading')} className={className}>{content}</button>
+        })}
       </div>
-      <p className="mt-2 text-[10px] text-muted-foreground">Available only in local development when demo accounts are enabled on the backend.</p>
+      <p className="mt-2 text-xs text-muted-foreground">{localDemo ? 'Uses the demo accounts on your local backend.' : 'Try either role with a sample project. No account setup needed.'}</p>
+      {publicDemoEnabled && demoRole && busy && !error && <p role="status" className="mt-2 text-sm text-primary">Opening your demo workspace…</p>}
     </div>}
     <form onSubmit={submit} className="flex flex-col gap-4">
       {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}

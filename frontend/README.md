@@ -20,3 +20,9 @@ The repository-root [`render.yaml`](../render.yaml) builds this directory as a s
 For reliable cookie-based sign-in, use custom domains under the same parent domain for the app and API, such as `app.example.com` and `api.example.com`. Set `VITE_API_BASE_URL` to the API custom domain in the Blueprint, then set the backend's `CORS_ORIGINS` to the exact frontend origin, including `https://`. Do not use `*`. For the default `*.onrender.com` hosts, configure backend `AUTH_SESSION_SAMESITE=none`, `AUTH_CSRF_SAMESITE=none`, and `AUTH_COOKIE_SECURE=true`; browser third-party-cookie restrictions may still block sign-in. The most reliable options are custom subdomains or the repo's root [`Dockerfile`](../Dockerfile), which serves both frontend and API from one origin.
 
 Before switching production traffic, check the backend's `/api/v1/health/services` response and confirm its production readiness and required services. The frontend itself can be deployed as a static site; the backend remains responsible for API secrets, database access, and authentication.
+
+### One-click judge demo
+
+Create a separate Render Blueprint from this repository using the Blueprint path `render.demo.yaml`. Use a MongoDB credential scoped to `briefready_public_demo` and provide a Gemini key for generation. The demo serves the frontend and API at the same HTTPS address. The demo disables outbound email and the optional BERT analysis.
+
+Set `VITE_PUBLIC_DEMO_URL` on the existing frontend service to the new demo service's HTTPS URL and choose **Save, rebuild, and deploy**. Add the `/*` rewrite to `/index.html` on the static service if direct links to `/sign-in` return 404. Its sign-in page will show **Demo client** and **Demo freelancer** links that sign visitors into the selected role. You can also share the demo service's `/sign-in` page directly. Each browser starts with its own sample project, shared between its two demo roles.

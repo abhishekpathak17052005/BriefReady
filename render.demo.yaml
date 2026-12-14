@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: briefready-judge-demo
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ENABLE_PUBLIC_DEMO
+        value: "true"
+      - key: INSTALL_BERT_DEPENDENCIES
+        value: "false"
+      - key: BERT_COMPLETENESS_ENABLED
+        value: "false"
+      - key: MONGODB_DATABASE
+        value: briefready_public_demo
+      - key: MONGODB_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: AUTH_CSRF_SECRET
+        generateValue: true
+      - key: AUTH_ENCRYPTION_KEY
+        generateValue: true
