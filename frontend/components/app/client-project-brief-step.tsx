@@ -148,6 +148,7 @@ export default function ClientProjectBriefStep() {
                     {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FileText className="size-4" aria-hidden="true" />}
                     {generating ? 'Creating brief…' : 'Create project brief'}
                   </button>
+                  {generating && <p role="status" className="text-sm text-muted-foreground">Preparing your draft. The first request may take longer while the server starts.</p>}
                 </>
               )}
             </section>

@@ -937,17 +937,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method)
 
   const send = async (forceCsrfRefresh: boolean): Promise<Response> => {
+    const csrf = isMutation
+      ? await (forceCsrfRefresh ? refreshCsrfHeaders() : csrfHeaders())
+      : {}
     try {
-      const csrf = isMutation
-        ? await (forceCsrfRefresh ? refreshCsrfHeaders() : csrfHeaders())
-        : {}
       return await fetch(`${API_BASE_URL}/api/v1${path}`, {
         ...init,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...csrf, ...init?.headers },
       })
     } catch {
-      throw new Error('Could not connect to BriefReady. Check that the backend is running and try again.')
+      throw new ApiRequestError('Could not connect to BriefReady. Try again in a moment.', 0, 'CONNECTION_ERROR')
     }
   }
 
@@ -1238,15 +1238,27 @@ export function getDiscoverySummary(sessionId: string): Promise<DiscoverySummary
   )
 }
 
-export function generateClarificationBrief(
+export async function generateClarificationBrief(
   sessionId: string,
   allowUnresolved = false,
 ): Promise<ClarificationGeneratedBrief> {
   const suffix = allowUnresolved ? '?allow_unresolved=true' : ''
-  return request<ClarificationGeneratedBrief>(
-    '/clarification-sessions/' + encodeURIComponent(sessionId) + '/generate-brief' + suffix,
-    { method: 'POST' },
-  )
+  try {
+    return await request<ClarificationGeneratedBrief>(
+      `/clarification-sessions/${encodeURIComponent(sessionId)}/generate-brief${suffix}`,
+      { method: 'POST' },
+    )
+  } catch (cause) {
+    if (!(cause instanceof ApiRequestError) || ![0, 409, 502, 503, 504].includes(cause.status)) throw cause
+
+    // The server might have saved the brief before the connection closed.
+    // Check for it without repeating the generation request.
+    try {
+      return await getClarificationBrief(sessionId)
+    } catch {
+      throw cause
+    }
+  }
 }
 
 export function updateBriefApprovals(

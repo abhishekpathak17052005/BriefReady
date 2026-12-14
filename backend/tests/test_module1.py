@@ -3,6 +3,7 @@
 import os
 import sys
 from importlib.machinery import ModuleSpec
+from threading import Event
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -29,6 +30,33 @@ def test_health():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "message": "BriefReady backend is running"}
+
+
+def test_health_responds_while_optional_knowledge_is_initializing():
+    started = Event()
+    release = Event()
+    finished = Event()
+
+    def initialize_knowledge():
+        started.set()
+        release.wait(timeout=5)
+        finished.set()
+
+    with (
+        patch("app.main.connect"),
+        patch("app.main.close"),
+        patch("app.main.close_qdrant"),
+        patch("app.main.get_gemini_model"),
+        patch("app.main.seed_demo_accounts", return_value=(0, 0)),
+        patch("app.main._initialize_optional_knowledge", side_effect=initialize_knowledge),
+        TestClient(app) as running_client,
+    ):
+        try:
+            assert started.wait(timeout=2)
+            assert running_client.get("/health").status_code == 200
+            assert not finished.is_set()
+        finally:
+            release.set()
 
 
 def test_service_health_detects_spacy_without_importing_it():

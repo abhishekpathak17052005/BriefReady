@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 import os
@@ -39,12 +40,7 @@ settings = get_settings()
 logger = logging.getLogger("briefready")
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    try:
-        connect()
-    except Exception:
-        logger.warning("MongoDB unavailable; the API will continue in degraded mode")
+def _initialize_optional_knowledge() -> None:
     try:
         connect_qdrant()
     except Exception:
@@ -59,6 +55,14 @@ async def lifespan(_: FastAPI):
             )
         except Exception as exc:
             logger.warning("Approved knowledge initialization unavailable: %s", type(exc).__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        connect()
+    except Exception:
+        logger.warning("MongoDB unavailable; the API will continue in degraded mode")
     if settings.gemini_api_key:
         try:
             get_gemini_model()
@@ -81,9 +85,17 @@ async def lifespan(_: FastAPI):
                 )
             except Exception as exc:
                 logger.warning("Development demo account initialization unavailable: %s", type(exc).__name__)
-    yield
-    close_qdrant()
-    close()
+    # Knowledge retrieval is optional. Qdrant and embedding calls can take
+    # longer than a cold-start request, so initialize them after startup.
+    knowledge_task = asyncio.create_task(asyncio.to_thread(_initialize_optional_knowledge))
+    try:
+        yield
+    finally:
+        try:
+            await knowledge_task
+        finally:
+            close_qdrant()
+            close()
 
 
 app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
