@@ -46,6 +46,8 @@ export function requestStatusBadge(status: ProjectRequestStatus): { label: strin
       return { label: 'Pending Response', className: 'border-amber-200 bg-amber-50 text-amber-900' }
     case 'NEGOTIATING':
       return { label: 'Negotiating', className: 'border-sky-200 bg-sky-50 text-sky-900' }
+    case 'COUNTER_LIMIT_REACHED':
+      return { label: 'Negotiation Limit Reached', className: 'border-amber-200 bg-amber-50 text-amber-900' }
     case 'READY_FOR_AGREEMENT':
       return { label: 'Ready for Agreement', className: 'border-emerald-200 bg-emerald-50 text-emerald-900' }
     case 'ACCEPTED':
@@ -53,7 +55,10 @@ export function requestStatusBadge(status: ProjectRequestStatus): { label: strin
     case 'REJECTED':
       return { label: 'Rejected', className: 'border-rose-200 bg-rose-50 text-rose-900' }
     case 'WITHDRAWN':
+    case 'WITHDRAWN_BY_CLIENT':
       return { label: 'Withdrawn', className: 'border-slate-200 bg-slate-100 text-slate-700' }
+    case 'FREELANCER_CHANGED':
+      return { label: 'Freelancer Changed', className: 'border-slate-200 bg-slate-100 text-slate-700' }
     case 'EXPIRED':
       return { label: 'Expired', className: 'border-slate-200 bg-slate-100 text-slate-600' }
   }

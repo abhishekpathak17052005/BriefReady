@@ -1,19 +1,24 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Clock3, Loader2, ListChecks, RefreshCw, Star } from 'lucide-react'
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, Loader2, ListChecks, PlayCircle, RefreshCw, RotateCcw, Send, Star } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import {
+  approvePhaseDeliverables,
   completeImplementationPhase,
   generateImplementationPlan,
   getImplementationPlan,
   getImplementationPlanReview,
   getProjectAssignments,
   getSessionFeasibility,
+  requestPhaseRevision,
+  startImplementationPhase,
   submitImplementationPlanReview,
+  submitPhaseForReview,
   type ImplementationPhase,
   type ImplementationPlan,
   type FeasibilityReport,
+  type PhaseExecutionStatus,
   type ProjectMilestone,
   type ProjectReview,
 } from '@/lib/clarification-api'
@@ -35,6 +40,9 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
   const [refreshing, setRefreshing] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [busyPhaseId, setBusyPhaseId] = useState('')
+  const [revisionPhaseId, setRevisionPhaseId] = useState('')
+  const [revisionReason, setRevisionReason] = useState('')
+  const [submissionNote, setSubmissionNote] = useState('')
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [submittingReview, setSubmittingReview] = useState(false)
@@ -104,20 +112,36 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
     ?? (role === 'FREELANCER' ? currentUserName : 'the assigned freelancer')
   const showPlan = Boolean(plan && (role !== 'CLIENT' || plan.visible_to_client))
 
-  async function markComplete(phase: ImplementationPhase) {
-    if (!plan || busyPhaseId || plan.status !== 'approved' || plan.is_stale || phase.id !== nextPhase?.id) return
+  async function runPhaseAction(
+    phase: ImplementationPhase,
+    action: () => Promise<ImplementationPlan>,
+    successMsg: string,
+  ) {
+    if (!plan || busyPhaseId) return
     setBusyPhaseId(phase.id)
     setError('')
     setNotice('')
     try {
-      const updated = await completeImplementationPhase(sessionId, phase.id, plan.version)
+      const updated = await action()
       setPlan(updated)
-      setNotice(`“${phase.name}” is marked complete. The client was notified in project chat and by email.`)
+      setRevisionPhaseId('')
+      setRevisionReason('')
+      setSubmissionNote('')
+      setNotice(successMsg)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The phase could not be marked complete.')
+      setError(cause instanceof Error ? cause.message : 'Phase timeline update failed.')
     } finally {
       setBusyPhaseId('')
     }
+  }
+
+  async function markComplete(phase: ImplementationPhase) {
+    if (!plan || busyPhaseId || plan.status !== 'approved' || plan.is_stale || phase.id !== nextPhase?.id) return
+    await runPhaseAction(
+      phase,
+      () => completeImplementationPhase(sessionId, phase.id, plan.version),
+      `“${phase.name}” is marked complete. The client was notified in project chat and by email.`,
+    )
   }
 
   async function createPlan() {
@@ -160,9 +184,15 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
             <ListChecks className="size-5" aria-hidden="true" />
           </span>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-primary">Project delivery</p>
-            <h2 id="project-phase-timeline-title" className="mt-0.5 text-lg font-bold">Timeline phases</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Follow each project phase and its completion status here.</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-primary">Project Execution Timeline</p>
+            <h2 id="project-phase-timeline-title" className="mt-0.5 text-lg font-bold">
+              {plan?.auto_generated_from_agreement ? 'Agreement-Driven Delivery Timeline' : 'Timeline phases'}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {plan?.auto_generated_from_agreement
+                ? 'Automatically generated from your signed Project Services Agreement.'
+                : 'Follow each project phase and its completion status here.'}
+            </p>
           </div>
         </div>
         <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan`} className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-primary/20 bg-white/80 px-3.5 py-2 text-sm font-semibold text-primary hover:bg-primary/5">
@@ -228,46 +258,244 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
           </div>
         ) : (
           <>
-            <div className="rounded-xl border bg-white/75 p-4">
+            <div className="rounded-xl border bg-white/75 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><p className="text-sm font-semibold">{plan.summary}</p><p className="mt-1 text-xs text-muted-foreground">Version {plan.version} · {plan.status.replaceAll('_', ' ')}</p></div>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">{completedCount} of {phases.length} complete</span>
+                <div>
+                  <p className="text-sm font-semibold">{plan.summary}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Version {plan.version} · {plan.status.replaceAll('_', ' ')}
+                    {plan.total_duration ? ` · Total duration: ${plan.total_duration}` : ''}
+                  </p>
+                </div>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
+                  {completedCount} of {phases.length} complete
+                </span>
               </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Project phase completion" aria-valuemin={0} aria-valuemax={phases.length} aria-valuenow={completedCount}>
+              {(plan.planned_start_date || plan.planned_completion_date) && (
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                  {plan.planned_start_date && (
+                    <span className="inline-flex items-center gap-1 rounded-md border bg-white px-2.5 py-1">
+                      <CalendarDays className="size-3.5 text-primary" aria-hidden="true" />
+                      Start: <strong className="text-foreground">{plan.planned_start_date}</strong>
+                    </span>
+                  )}
+                  {plan.planned_completion_date && (
+                    <span className="inline-flex items-center gap-1 rounded-md border bg-white px-2.5 py-1">
+                      <CalendarDays className="size-3.5 text-primary" aria-hidden="true" />
+                      {plan.schedule_is_draft ? 'Estimated finish:' : 'Agreed completion:'}{' '}
+                      <strong className="text-foreground">{plan.planned_completion_date}</strong>
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Project phase completion" aria-valuemin={0} aria-valuemax={phases.length} aria-valuenow={completedCount}>
                 <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${phases.length ? (completedCount / phases.length) * 100 : 0}%` }} />
               </div>
-              {plan.is_stale && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">This timeline is out of date and must be reviewed before phases can be marked complete.</p>}
+              {plan.schedule_conflict_warning && (
+                <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>{plan.schedule_conflict_warning}</span>
+                </p>
+              )}
+              {plan.is_stale && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">This timeline is out of date and must be reviewed before phases can be marked complete.</p>}
             </div>
 
             <ol className="space-y-3" aria-label="Project delivery phases">
               {phases.map((phase, index) => {
+                const phaseStatus: PhaseExecutionStatus = phase.status ?? (phase.completed_at ? 'COMPLETED' : 'UPCOMING')
                 const isNext = phase.id === nextPhase?.id
+                const earlierComplete = phases
+                  .filter((p) => p.order < phase.order)
+                  .every((p) => p.status === 'COMPLETED' || Boolean(p.completed_at))
                 const completedBy = freelancers.find((person) => person.id === phase.completed_by)?.full_name
                   ?? (currentUserId && phase.completed_by === currentUserId ? 'you' : '')
+                const badgeStyle =
+                  phaseStatus === 'COMPLETED'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : phaseStatus === 'SUBMITTED_FOR_REVIEW'
+                      ? 'border-sky-200 bg-sky-50 text-sky-900'
+                      : phaseStatus === 'REVISION_REQUIRED'
+                        ? 'border-rose-200 bg-rose-50 text-rose-800'
+                        : phaseStatus === 'IN_PROGRESS'
+                          ? 'border-amber-200 bg-amber-50 text-amber-900'
+                          : 'border-slate-200 bg-slate-50 text-slate-600'
+
                 return (
                   <li key={phase.id} className="relative">
                     {index < phases.length - 1 && <span aria-hidden="true" className={`absolute left-[19px] top-10 h-[calc(100%+0.75rem)] w-px ${phase.completed_at ? 'bg-emerald-300' : 'bg-slate-200'}`} />}
-                    <article className={`relative rounded-xl border p-3.5 md:p-4 ${phase.completed_at ? 'border-emerald-200 bg-emerald-50/35' : isNext ? 'border-primary/30 bg-white' : 'bg-white/70'}`}>
+                    <article className={`relative rounded-xl border p-3.5 md:p-4 ${phaseStatus === 'COMPLETED' ? 'border-emerald-200 bg-emerald-50/35' : phaseStatus === 'IN_PROGRESS' || isNext ? 'border-primary/30 bg-white' : 'bg-white/70'}`}>
                       <div className="flex items-start gap-3">
-                        <span className={`z-10 flex size-10 shrink-0 items-center justify-center rounded-full border text-sm font-bold ${phase.completed_at ? 'border-emerald-600 bg-emerald-600 text-white' : isNext ? 'border-primary bg-primary/5 text-primary' : 'border-slate-200 bg-white text-slate-500'}`}>
-                          {phase.completed_at ? <CheckCircle2 className="size-5" aria-hidden="true" /> : String(phase.order).padStart(2, '0')}
+                        <span className={`z-10 flex size-10 shrink-0 items-center justify-center rounded-full border text-sm font-bold ${phaseStatus === 'COMPLETED' ? 'border-emerald-600 bg-emerald-600 text-white' : phaseStatus === 'IN_PROGRESS' || isNext ? 'border-primary bg-primary/5 text-primary' : 'border-slate-200 bg-white text-slate-500'}`}>
+                          {phaseStatus === 'COMPLETED' ? <CheckCircle2 className="size-5" aria-hidden="true" /> : String(phase.order).padStart(2, '0')}
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{phase.name}</h3>{isNext && !phase.completed_at && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Next phase</span>}</div>
-                            {phase.completed_at ? (
-                              <span className="text-xs font-semibold text-emerald-800">{completedBy ? `Completed by ${completedBy}` : 'Completed'} · {new Date(phase.completed_at).toLocaleDateString()}</span>
-                            ) : role === 'FREELANCER' && isNext && plan.status === 'approved' && !plan.is_stale ? (
-                              <button type="button" disabled={busyPhaseId !== ''} onClick={() => void markComplete(phase)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60 sm:min-h-0">
-                                {busyPhaseId === phase.id ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="size-3.5" aria-hidden="true" />}
-                                {busyPhaseId === phase.id ? 'Saving…' : 'Mark complete'}
-                              </button>
-                            ) : (
-                              <span className="text-xs font-medium text-muted-foreground">{plan.status === 'approved' ? 'Not started' : 'Awaiting plan approval'}</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-semibold">{phase.name}</h3>
+                              <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badgeStyle}`}>
+                                {phaseStatus.replaceAll('_', ' ')}
+                              </span>
+                              {phase.duration_value ? (
+                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                  {phase.duration_value} {phase.duration_unit || 'days'}
+                                </span>
+                              ) : null}
+                            </div>
+                            {(phase.start_date || phase.end_date) && (
+                              <span className="text-xs text-muted-foreground">
+                                {phase.start_date} → {phase.end_date}
+                              </span>
                             )}
                           </div>
-                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{phase.objective}</p>
-                          {phase.deliverables.length > 0 && <p className="mt-2 text-xs text-muted-foreground"><span className="font-semibold text-foreground/80">Deliverables:</span> {phase.deliverables.join(' · ')}</p>}
+
+                          <p className="text-sm leading-relaxed text-muted-foreground">{phase.objective}</p>
+
+                          {phase.tasks.length > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              <span className="font-semibold text-foreground/80">Tasks:</span> {phase.tasks.join(' · ')}
+                            </p>
+                          )}
+                          {phase.deliverables.length > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              <span className="font-semibold text-foreground/80">Deliverables:</span> {phase.deliverables.join(' · ')}
+                            </p>
+                          )}
+                          {phase.acceptance_criteria.length > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              <span className="font-semibold text-foreground/80">Acceptance criteria:</span> {phase.acceptance_criteria.join(' · ')}
+                            </p>
+                          )}
+                          {phase.depends_on.length > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              <span className="font-semibold text-foreground/80">Dependencies:</span> {phase.depends_on.join(', ')}
+                            </p>
+                          )}
+                          {phase.revision_reason && phaseStatus === 'REVISION_REQUIRED' && (
+                            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">
+                              <strong>Revision requested:</strong> {phase.revision_reason}
+                            </p>
+                          )}
+                          {phase.submission_note && phaseStatus === 'SUBMITTED_FOR_REVIEW' && (
+                            <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+                              <strong>Submission note:</strong> {phase.submission_note}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {phaseStatus === 'COMPLETED' ? (
+                              <span className="text-xs font-semibold text-emerald-800">
+                                {completedBy ? `Completed by ${completedBy}` : 'Completed'}
+                                {phase.completed_at ? ` · ${new Date(phase.completed_at).toLocaleDateString()}` : ''}
+                              </span>
+                            ) : plan.status === 'approved' && !plan.is_stale ? (
+                              <>
+                                {role === 'FREELANCER' && (phaseStatus === 'UPCOMING' || phaseStatus === 'REVISION_REQUIRED') && earlierComplete && (
+                                  <button
+                                    type="button"
+                                    disabled={busyPhaseId !== ''}
+                                    onClick={() =>
+                                      void runPhaseAction(
+                                        phase,
+                                        () => startImplementationPhase(sessionId, phase.id, plan.version),
+                                        `Started ${phase.name}.`,
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-white px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-60"
+                                  >
+                                    <PlayCircle className="size-3.5" aria-hidden="true" />
+                                    Start Phase
+                                  </button>
+                                )}
+                                {role === 'FREELANCER' && (phaseStatus === 'IN_PROGRESS' || phaseStatus === 'REVISION_REQUIRED') && earlierComplete && (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                      type="text"
+                                      value={submissionNote}
+                                      onChange={(e) => setSubmissionNote(e.target.value)}
+                                      placeholder="Optional delivery note..."
+                                      className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={busyPhaseId !== ''}
+                                      onClick={() =>
+                                        void runPhaseAction(
+                                          phase,
+                                          () => submitPhaseForReview(sessionId, phase.id, plan.version, submissionNote),
+                                          `Submitted ${phase.name} for client review.`,
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                                    >
+                                      {busyPhaseId === phase.id ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Send className="size-3.5" aria-hidden="true" />}
+                                      Submit for Review
+                                    </button>
+                                  </div>
+                                )}
+                                {role === 'CLIENT' && phaseStatus === 'SUBMITTED_FOR_REVIEW' && (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={busyPhaseId !== ''}
+                                      onClick={() =>
+                                        void runPhaseAction(
+                                          phase,
+                                          () => approvePhaseDeliverables(sessionId, phase.id, plan.version),
+                                          `Approved deliverables for ${phase.name}.`,
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                                    >
+                                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                      Approve Deliverables
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyPhaseId !== ''}
+                                      onClick={() => setRevisionPhaseId(revisionPhaseId === phase.id ? '' : phase.id)}
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                                    >
+                                      <RotateCcw className="size-3.5" aria-hidden="true" />
+                                      Request Revision
+                                    </button>
+                                  </div>
+                                )}
+                                {role === 'FREELANCER' && isNext && !plan.auto_generated_from_agreement && phaseStatus === 'UPCOMING' && (
+                                  <button type="button" disabled={busyPhaseId !== ''} onClick={() => void markComplete(phase)} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-slate-50 disabled:opacity-60">
+                                    Mark complete
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-xs font-medium text-muted-foreground">Awaiting plan approval</span>
+                            )}
+                          </div>
+
+                          {role === 'CLIENT' && revisionPhaseId === phase.id && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/50 p-2.5">
+                              <input
+                                type="text"
+                                value={revisionReason}
+                                onChange={(e) => setRevisionReason(e.target.value)}
+                                placeholder="Describe what needs revision (min 5 chars)..."
+                                className="min-w-[220px] flex-1 rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                              />
+                              <button
+                                type="button"
+                                disabled={busyPhaseId !== '' || revisionReason.trim().length < 5}
+                                onClick={() =>
+                                  void runPhaseAction(
+                                    phase,
+                                    () => requestPhaseRevision(sessionId, phase.id, plan.version, revisionReason),
+                                    `Revision requested for ${phase.name}.`,
+                                  )
+                                }
+                                className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                              >
+                                Send Revision Request
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </article>
