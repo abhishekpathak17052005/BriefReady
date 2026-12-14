@@ -1218,9 +1218,10 @@ export function getFreelancerRecommendations(projectDescription: string): Promis
   })
 }
 
-export function getClarificationBrief(sessionId: string): Promise<ClarificationGeneratedBrief> {
+export function getClarificationBrief(sessionId: string, signal?: AbortSignal): Promise<ClarificationGeneratedBrief> {
   return request<ClarificationGeneratedBrief>(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/brief`,
+    { signal },
   )
 }
 
@@ -1290,8 +1291,8 @@ export function listSecurityAuditLogs(options: {
   return request<SecurityAuditResponse>(`/admin/audit-logs${query}`)
 }
 
-export function getClarificationSession(sessionId: string): Promise<ClarificationSession> {
-  return request<ClarificationSession>(`/clarification-sessions/${encodeURIComponent(sessionId)}`)
+export function getClarificationSession(sessionId: string, signal?: AbortSignal): Promise<ClarificationSession> {
+  return request<ClarificationSession>(`/clarification-sessions/${encodeURIComponent(sessionId)}`, { signal })
 }
 
 export function submitClarificationAnswer(
@@ -1543,11 +1544,11 @@ export function submitImplementationPlanReview(
   )
 }
 
-export async function getSessionFeasibility(sessionId: string): Promise<FeasibilityReport | null> {
+export async function getSessionFeasibility(sessionId: string, signal?: AbortSignal): Promise<FeasibilityReport | null> {
   try {
     return await request<FeasibilityReport>(
       `/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`,
-      { cache: 'no-store' },
+      { cache: 'no-store', signal },
     )
   } catch (cause) {
     if (cause instanceof ApiRequestError && cause.status === 404) {

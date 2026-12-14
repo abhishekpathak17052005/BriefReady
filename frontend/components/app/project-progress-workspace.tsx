@@ -76,6 +76,9 @@ export function ProjectProgressWorkspace() {
   const [chatMessages, setChatMessages] = useState<ProjectChatMessage[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [detailError, setDetailError] = useState('')
+  const [paymentsError, setPaymentsError] = useState('')
+  const [chatError, setChatError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -110,22 +113,46 @@ export function ProjectProgressWorkspace() {
     if (!sessionId) return
     if (!quiet) setLoading(true)
     setError('')
+    setDetailError('')
+    setPaymentsError('')
+    setChatError('')
     try {
-      const [det, pay, msgs, actStatus] = await Promise.all([
+      const [detResult, payResult, msgsResult, actResult] = await Promise.allSettled([
         getProjectProgressDetail(sessionId),
         getProjectPayments(sessionId),
-        listProjectChatMessages(sessionId).catch(() => ({ items: [] as ProjectChatMessage[] })),
-        getProjectActivationStatus(sessionId).catch(() => null),
+        listProjectChatMessages(sessionId),
+        getProjectActivationStatus(sessionId),
       ])
-      setDetail(det)
-      setPayments(pay)
-      setChatMessages(msgs.items ?? [])
-      setActivationStatus(actStatus)
-      if (!subPhaseId && det.phases.length > 0) {
-        const current = det.phases.find((p) => p.status !== 'COMPLETED' && !p.completed_at) ?? det.phases[0]
-        setSubPhaseId(current.id)
+
+      if (detResult.status === 'fulfilled') {
+        const det = detResult.value
+        setDetail(det)
+        if (!subPhaseId && det.phases.length > 0) {
+          const current = det.phases.find((p) => p.status !== 'COMPLETED' && !p.completed_at) ?? det.phases[0]
+          setSubPhaseId(current.id)
+        }
+      } else {
+        setDetailError(detResult.reason instanceof Error ? detResult.reason.message : 'Unable to load project workspace.')
       }
-      if (role === 'FREELANCER') {
+
+      if (payResult.status === 'fulfilled') {
+        setPayments(payResult.value)
+      } else {
+        setPaymentsError(payResult.reason instanceof Error ? payResult.reason.message : 'Unable to load payment information.')
+      }
+
+      if (msgsResult.status === 'fulfilled') {
+        setChatMessages(msgsResult.value.items ?? [])
+      } else {
+        setChatError(msgsResult.reason instanceof Error ? msgsResult.reason.message : 'Unable to load chat messages.')
+      }
+
+      if (actResult.status === 'fulfilled') {
+        setActivationStatus(actResult.value)
+      }
+      // activation status failure is non-critical — keep null
+
+      if (detResult.status === 'fulfilled' && role === 'FREELANCER') {
         const pa = await getFreelancerPayoutAccount().catch(() => null)
         if (pa) {
           setPayoutAccount(pa)
@@ -355,7 +382,7 @@ export function ProjectProgressWorkspace() {
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Project Progress
         </Link>
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-          {error || 'This project has not entered active execution yet.'}
+          {detailError || error || 'This project has not entered active execution yet.'}
         </div>
       </div>
     )
@@ -615,7 +642,12 @@ export function ProjectProgressWorkspace() {
       )}
 
       {/* TAB 3: PAYMENTS */}
-      {activeTab === 'payments' && payments && (
+      {activeTab === 'payments' && (
+        paymentsError ? (
+          <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+            {paymentsError}
+          </div>
+        ) : payments ? (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div className="rounded-2xl border bg-white p-4 shadow-sm">
@@ -786,6 +818,7 @@ export function ProjectProgressWorkspace() {
             </div>
           )}
         </div>
+      ) : null
       )}
 
       {/* TAB 4: PROJECT CHAT */}
@@ -813,7 +846,9 @@ export function ProjectProgressWorkspace() {
           </div>
 
           <div className="max-h-96 space-y-2.5 overflow-y-auto rounded-xl border bg-neutral-50 p-4">
-            {chatMessages.length === 0 ? (
+            {chatError ? (
+              <p className="text-center text-xs text-rose-700">{chatError}</p>
+            ) : chatMessages.length === 0 ? (
               <p className="text-center text-xs text-neutral-500">No messages yet. Start a phase-linked discussion below.</p>
             ) : (
               chatMessages.map((msg) => (
