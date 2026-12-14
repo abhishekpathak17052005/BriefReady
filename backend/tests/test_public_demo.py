@@ -64,7 +64,9 @@ def test_public_demo_pairs_roles_and_isolates_visitors(monkeypatch):
         return user["id"]
 
     browser = TestClient(app, base_url="https://demo.example.com")
-    assert browser.get("/api/v1/auth/public-demo").json() == {"enabled": True}
+    availability = browser.get("/api/v1/auth/public-demo", headers={"Origin": "https://briefready-1-fa52.onrender.com"})
+    assert availability.json() == {"enabled": True}
+    assert availability.headers["Access-Control-Allow-Origin"] == "*"
     assert browser.post("/api/v1/auth/public-demo/client").status_code == 403
     owner = sign_in(browser, "client")
     freelancer = sign_in(browser, "freelancer")

@@ -758,7 +758,9 @@ def demo_login(
 
 
 @router.get("/public-demo")
-def public_demo_status() -> dict[str, bool]:
+def public_demo_status(response: Response) -> dict[str, bool]:
+    # The static frontend checks public demo availability without sending cookies.
+    response.headers["Access-Control-Allow-Origin"] = "*"
     return {"enabled": public_demo_enabled(get_settings())}
 
 

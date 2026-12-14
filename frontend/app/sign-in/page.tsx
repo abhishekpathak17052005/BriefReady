@@ -16,6 +16,8 @@ export default function SignInPage() {
   const [mfaMaskedEmail, setMfaMaskedEmail] = useState('')
   const [otpCode, setOtpCode] = useState('')
   const [publicDemoEnabled, setPublicDemoEnabled] = useState(false)
+  const [demoPending, setDemoPending] = useState(false)
+  const [demoError, setDemoError] = useState('')
   const startedPublicDemo = useRef(false)
   const localDemo = authApi.canShowDemoLogin()
   const publicDemoDestination = !localDemo && !publicDemoEnabled
@@ -90,15 +92,28 @@ export default function SignInPage() {
     finally { setBusy(false) }
   }
 
-  async function handleDemoSignIn(role: 'client' | 'freelancer') {
-    if (busy) return
-    setBusy(true); setError(''); setNotice('')
+  async function handleDemoSignIn(role: authApi.DemoRole, destination?: string | null) {
+    if (busy || demoPending) return
+    setDemoPending(true)
+    setDemoError('')
     try {
+      if (destination) {
+        if (!await authApi.isPublicDemoEnabled(new URL(destination).origin)) {
+          setDemoError('The demo workspace is currently unavailable. Please try again later.')
+          return
+        }
+        window.location.assign(destination)
+        return
+      }
       const user = await auth.signInDemo(role, publicDemoEnabled)
       navigateToWorkspace(user.role)
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Demo sign-in is unavailable. Please try again.') }
-    finally { setBusy(false) }
+    catch (cause) {
+      setDemoError(!destination && cause instanceof Error
+        ? cause.message
+        : 'The demo workspace is currently unavailable. Please try again later.')
+    }
+    finally { setDemoPending(false) }
   }
 
   if (mfaChallengeToken) {
@@ -158,13 +173,12 @@ export default function SignInPage() {
         ] as const).map(({ role, label, icon: Icon, href }) => {
           const className = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50'
           const content = <><Icon className="size-3.5 shrink-0" aria-hidden="true" /> {label}</>
-          return href
-            ? <a key={role} href={href} className={className}>{content}</a>
-            : <button key={role} type="button" onClick={() => void handleDemoSignIn(role)} disabled={busy || (publicDemoEnabled && auth.status === 'loading')} className={className}>{content}</button>
+          return <button key={role} type="button" onClick={() => void handleDemoSignIn(role, href)} disabled={busy || demoPending || (publicDemoEnabled && auth.status === 'loading')} className={className}>{content}</button>
         })}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">{localDemo ? 'Uses the demo accounts on your local backend.' : 'Try either role with a sample project. No account setup needed.'}</p>
-      {publicDemoEnabled && demoRole && busy && !error && <p role="status" className="mt-2 text-sm text-primary">Opening your demo workspace…</p>}
+      {demoPending && <p role="status" className="mt-2 text-sm text-primary">Opening your demo workspace…</p>}
+      {demoError && <p role="alert" className="mt-2 text-sm text-destructive">{demoError}</p>}
     </div>}
     <form onSubmit={submit} className="flex flex-col gap-4">
       {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}

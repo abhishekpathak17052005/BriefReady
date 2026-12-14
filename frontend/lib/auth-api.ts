@@ -201,17 +201,26 @@ export function canShowDemoLogin(): boolean {
 
 export function publicDemoLink(role: DemoRole): string | null {
   const configuredUrl = import.meta.env.VITE_PUBLIC_DEMO_URL?.trim()
-  if (!configuredUrl || !URL.canParse(configuredUrl)) return null
-  const url = new URL(configuredUrl)
+  const defaultUrl = import.meta.env.PROD && typeof window !== 'undefined'
+    && window.location.origin === 'https://briefready-1-fa52.onrender.com'
+    ? 'https://briefready-judge-demo.onrender.com'
+    : ''
+  const base = configuredUrl || defaultUrl
+  if (!URL.canParse(base)) return null
+  const url = new URL(base)
   if (url.protocol !== 'https:' || url.username || url.password) return null
   const link = new URL('/sign-in', url.origin)
   link.searchParams.set('demo', role)
   return link.href
 }
 
-export async function isPublicDemoEnabled(): Promise<boolean> {
-  if (!import.meta.env.PROD || API_BASE) return false
-  const response = await request('/api/v1/auth/public-demo')
+export async function isPublicDemoEnabled(origin?: string): Promise<boolean> {
+  if (!import.meta.env.PROD || (!origin && API_BASE)) return false
+  const response = await request(`${origin ?? ''}/api/v1/auth/public-demo`, {
+    credentials: 'omit',
+    signal: AbortSignal.timeout(60_000),
+  })
+  if (!response.ok) return false
   const body = await decode(response)
   return body?.enabled === true
 }
