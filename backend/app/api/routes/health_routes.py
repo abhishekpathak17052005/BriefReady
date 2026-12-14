@@ -1,5 +1,7 @@
 """Health-check endpoints."""
 
+from importlib.util import find_spec
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
@@ -93,13 +95,8 @@ def _bert_health() -> BertHealthStatus:
         except Exception:
             pass
 
-    # spaCy available?
-    spacy_available = False
-    try:
-        import spacy
-        spacy_available = True
-    except ImportError:
-        pass
+    # The probe checks installation without loading the optional NLP runtime.
+    spacy_available = find_spec("spacy") is not None
 
     # Corpus available?
     corpus_available = False

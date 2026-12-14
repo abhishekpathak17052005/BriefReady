@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+from threading import BoundedSemaphore
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -8,18 +9,22 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from app.core.config import get_settings
 
 _password_hasher = PasswordHasher()
+# Each default Argon2 operation allocates 64 MiB. Bound the number per worker.
+_password_hash_slots = BoundedSemaphore(get_settings().auth_password_hash_concurrency)
 _EPHEMERAL_CSRF_KEY = secrets.token_bytes(32)
 
 
 def hash_password(password: str) -> str:
-    return _password_hasher.hash(password)
+    with _password_hash_slots:
+        return _password_hasher.hash(password)
 
 
 def verify_password(password_hash: str, password: str) -> bool:
-    try:
-        return _password_hasher.verify(password_hash, password)
-    except (VerificationError, InvalidHashError):
-        return False
+    with _password_hash_slots:
+        try:
+            return _password_hasher.verify(password_hash, password)
+        except (VerificationError, InvalidHashError):
+            return False
 
 
 def create_session_token() -> str:

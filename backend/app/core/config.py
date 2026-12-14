@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     auth_encryption_key: SecretStr | None = None
     auth_login_max_attempts: int = Field(default=5, ge=3, le=20)
     auth_login_lockout_minutes: int = Field(default=15, ge=1, le=1440)
+    auth_password_hash_concurrency: int = Field(default=2, ge=1)
     auth_mfa_otp_ttl_seconds: int = Field(default=600, ge=60, le=1800)
     log_level: str = "INFO"
 

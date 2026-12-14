@@ -2,6 +2,8 @@
 
 import os
 import sys
+from importlib.machinery import ModuleSpec
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -27,6 +29,25 @@ def test_health():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "message": "BriefReady backend is running"}
+
+
+def test_service_health_detects_spacy_without_importing_it():
+    class SpacyProbe:
+        def find_spec(self, fullname, path=None, target=None):
+            if fullname == "spacy":
+                return ModuleSpec(fullname, self)
+            return None
+
+        def create_module(self, spec):
+            raise AssertionError("Service health must not import spaCy")
+
+    with patch.dict(sys.modules):
+        sys.modules.pop("spacy", None)
+        with patch.object(sys, "meta_path", [SpacyProbe(), *sys.meta_path]):
+            response = client.get("/api/v1/health/services")
+        assert response.status_code == 200
+        assert response.json()["bert"]["spacy_available"] is True
+        assert "spacy" not in sys.modules
 
 
 def test_cors_preflight_allowed():

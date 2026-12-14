@@ -17,6 +17,14 @@ uvicorn app.main:app --reload
 
 Swagger UI: `http://localhost:8000/docs`.
 
+## Render backend deployment
+
+For a native Python service with `backend` as its root, use `pip install -r requirements.txt` as the build command and `uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --workers 1` as the start command. Use `/health` for the service health check. `/api/v1/health/services` reports the dependencies separately.
+
+For a memory-constrained instance, set `WEB_CONCURRENCY=1` and `BERT_COMPLETENESS_ENABLED=false`. The default dependencies support Gemini and Groq generation, feasibility, and the rest of the API. To enable the optional BERT pipeline on an instance sized for it, install `requirements-bert.txt` or build with `INSTALL_BERT_DEPENDENCIES=true` and configure the required models.
+
+`AUTH_PASSWORD_HASH_CONCURRENCY` defaults to two simultaneous Argon2 operations per worker. Each operation uses about 64 MiB. On a small instance, set it to `1` if concurrent sign-ins still cause memory spikes.
+
 ### Seed demo accounts (optional)
 
 Demo accounts are disabled by default and can only be seeded in development. Configure

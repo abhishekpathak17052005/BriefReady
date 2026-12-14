@@ -17,11 +17,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app/backend
 
-COPY backend/requirements.txt ./requirements.txt
-ARG INSTALL_BERT_DEPENDENCIES=true
-RUN if [ "$INSTALL_BERT_DEPENDENCIES" = "false" ]; then \
-      sed '/^# .*BERT Completeness Engine/,$d' requirements.txt > /tmp/requirements-web.txt && \
-      pip install --no-cache-dir -r /tmp/requirements-web.txt; \
+COPY backend/requirements.txt backend/requirements-bert.txt ./
+ARG INSTALL_BERT_DEPENDENCIES=false
+RUN if [ "$INSTALL_BERT_DEPENDENCIES" = "true" ]; then \
+      pip install --no-cache-dir -r requirements-bert.txt; \
     else \
       pip install --no-cache-dir -r requirements.txt; \
     fi
@@ -30,4 +29,4 @@ COPY backend/ ./
 COPY --from=frontend-builder /app/frontend/dist /app/frontend_dist
 
 EXPOSE 8000
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1}"]
