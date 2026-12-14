@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     auth_login_lockout_minutes: int = Field(default=15, ge=1, le=1440)
     auth_password_hash_concurrency: int = Field(default=2, ge=1)
     auth_mfa_otp_ttl_seconds: int = Field(default=600, ge=60, le=1800)
+    payment_provider: Literal["razorpay"] = "razorpay"
+    razorpay_key_id: str | None = None
+    razorpay_key_secret: SecretStr | None = None
+    razorpay_webhook_secret: SecretStr | None = None
+    razorpay_route_enabled: bool = False
+    platform_fee_percent: float = Field(default=0.0, ge=0.0, le=30.0)
     log_level: str = "INFO"
 
     model_config = SettingsConfigDict(
