@@ -5,6 +5,7 @@ import DashboardLayout from './dashboard/layout'
 import { lazyPage } from './route-lazy'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { useAuth } from '@/components/auth/auth-provider'
+import { PageLoader } from '@/components/ui/page-loader'
 import type { AuthRole } from '@/lib/auth-api'
 import { Link, HASH_SCROLL_EVENT } from '@/components/navigation/link'
 import { roleCanAccessDashboardPath } from '@/lib/auth-navigation'
@@ -47,7 +48,7 @@ const ProjectMilestoneDashboardPage = lazyPage(() => import('@/components/app/pr
 function RoleGate({ allowed }: { allowed: AuthRole[] }) {
   const { status, user, error } = useAuth()
   const location = useLocation()
-  if (status === 'loading') return <div role="status" className="p-10 text-center">Loading your session…</div>
+  if (status === 'loading') return <PageLoader message="Loading your session…" />
   if (status === 'error') return <div role="alert" className="p-10 text-center">{error || 'Unable to load your session.'}</div>
   if (status !== 'authenticated' || !user) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />
   return allowed.includes(user.role) && roleCanAccessDashboardPath(user.role, location.pathname)
@@ -135,7 +136,7 @@ export default function AppRouter() {
     <>
       <RouteScrollManager />
       <AnimatePresence mode="wait" initial={false}>
-      <Suspense fallback={<main role="status" className="mx-auto max-w-6xl px-6 py-12 text-center text-slate-600">Loading page…</main>}>
+      <Suspense fallback={<PageLoader />}>
       <Routes location={location} key={location.pathname.startsWith('/dashboard') ? '/dashboard' : location.pathname}>
         <Route
           path="/"
