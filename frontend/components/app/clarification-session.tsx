@@ -401,6 +401,8 @@ export function ClarificationSessionPage() {
   // Ref-based deduplication: skip re-fetch if the generated_brief_id has not changed (Step 1)
   const lastFetchedBriefIdRef = useRef<string | null>(undefined as unknown as string | null)
   const hasFetchedRef = useRef(false)
+  // Component-scoped debounce timestamp for the focus-refetch; must survive effect teardown/re-run
+  const lastFetchedFocusRef = useRef(0)
 
   async function refreshFeasibility(targetSessionId: string): Promise<FeasibilityReport | null> {
     setFeasibilityLoading(true)
@@ -484,9 +486,10 @@ export function ClarificationSessionPage() {
     const currentBriefId = session.generated_brief_id
     if (hasFetchedRef.current && lastFetchedBriefIdRef.current === currentBriefId) return
     let active = true
+    const controller = new AbortController()
     const requests = [
-      currentBriefId ? getClarificationBrief(session.session_id) : Promise.resolve(null),
-      getSessionFeasibility(session.session_id),
+      currentBriefId ? getClarificationBrief(session.session_id, controller.signal) : Promise.resolve(null),
+      getSessionFeasibility(session.session_id, controller.signal),
       user?.role === 'FREELANCER'
         ? getSessionClientProfile(session.session_id).catch(() => null)
         : Promise.resolve(null),
@@ -514,23 +517,22 @@ export function ClarificationSessionPage() {
       }
       setFeasibilityLoading(false)
     })
-    return () => { active = false }
+    return () => { active = false; controller.abort() }
   }, [session?.session_id, session?.generated_brief_id, user?.role])
 
   useEffect(() => {
     if (user?.role !== 'FREELANCER' || !session?.session_id) return
     let active = true
     let refreshing = false
-    const lastFetchedRef = { current: 0 }
     const refreshLatestReport = async () => {
       if (refreshing || document.visibilityState !== 'visible') return
-      if (Date.now() - lastFetchedRef.current < 60_000) return
+      if (Date.now() - lastFetchedFocusRef.current < 60_000) return
       refreshing = true
       try {
         const latest = await getSessionFeasibility(session.session_id)
         if (active) {
           setFeasibilityReport(latest)
-          lastFetchedRef.current = Date.now()
+          lastFetchedFocusRef.current = Date.now()
         }
       } catch {
         // Keep the currently visible report; the explicit refresh action can retry.

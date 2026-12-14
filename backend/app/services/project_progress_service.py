@@ -666,6 +666,11 @@ def _backfill_executed_agreements_for_actor(actor: AuthUser) -> None:
         if session_doc is None:
             continue
         try:
+            # Safe only because list_project_progress is a synchronous def called from a
+            # FastAPI thread executor — there is no running event loop in this thread.
+            # If list_project_progress is ever converted to async def, this asyncio.run()
+            # will raise RuntimeError("This event loop is already running") and must be
+            # replaced with: await activate_executed_agreement_resilient(agr, session_doc, actor)
             asyncio.run(activate_executed_agreement_resilient(agr, session_doc, actor))
         except Exception:
             logger.warning("Lazy backfill skipped for session_id=%s", sid)

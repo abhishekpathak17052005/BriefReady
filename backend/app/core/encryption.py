@@ -4,10 +4,13 @@ import base64
 import binascii
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 import unicodedata
 import zlib
+
+logger = logging.getLogger("briefready")
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -164,6 +167,13 @@ def decrypt_text(value: str | None, *, aad: str = "", alternate_aads: tuple[str,
                 plaintext_bytes = AESGCM(key).decrypt(nonce, ciphertext, aad_bytes)
                 if compressed:
                     plaintext_bytes = zlib.decompress(plaintext_bytes)
+                if candidate_aad == "" and aad != "":
+                    logger.warning(
+                        "decrypt_text: succeeded with empty-string AAD fallback (primary_aad=%r); "
+                        "document was likely encrypted before the 'brief:' prefix convention — "
+                        "verify no new documents are being written with aad=''",
+                        aad,
+                    )
                 return plaintext_bytes.decode("utf-8")
             except (InvalidTag, zlib.error, UnicodeDecodeError) as exc:
                 last_exc = exc
