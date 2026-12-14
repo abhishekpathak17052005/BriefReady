@@ -154,6 +154,7 @@ class AgreementSigningSessionPayload(BaseModel):
 
     signature_name: SignatureName
     declared_accepted: Literal[True]
+    expected_version: int = Field(ge=1)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 

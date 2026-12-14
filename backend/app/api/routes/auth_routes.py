@@ -808,16 +808,16 @@ def request_password_reset(payload: PasswordResetRequest, request: Request) -> M
 
     user = users.find_one(
         {"email": normalized_email, "status": "ACTIVE"},
-        projection={"_id": 1},
+        projection={"_id": 1, "password_reset_version": 1},
     )
     if user:
         now = datetime.now(timezone.utc)
-        reset_tokens.delete_many({"user_id": user["_id"]})
         raw_token = secrets.token_urlsafe(32)
         token_hash = hash_session_token(raw_token)
         reset_tokens.insert_one({
             "_id": token_hash,
             "user_id": user["_id"],
+            "password_reset_version": user.get("password_reset_version"),
             "created_at": now,
             "expires_at": now + timedelta(minutes=30),
             "used_at": None,
@@ -864,9 +864,16 @@ def confirm_password_reset(
         raise HTTPException(status_code=400, detail="This password reset link is invalid or expired")
 
     user_id = str(token["user_id"])
+    reset_version = token.get("password_reset_version")
+    # Allow a resend to leave earlier links usable. Only one link for the
+    # current password can change it, even when confirmations overlap.
     updated = users.update_one(
-        {"_id": user_id, "status": "ACTIVE"},
-        {"$set": {"password_hash": hash_password(payload.new_password), "updated_at": now}},
+        {"_id": user_id, "status": "ACTIVE", "password_reset_version": reset_version},
+        {"$set": {
+            "password_hash": hash_password(payload.new_password),
+            "password_reset_version": (reset_version or 0) + 1,
+            "updated_at": now,
+        }},
     )
     if updated.matched_count != 1:
         raise HTTPException(status_code=400, detail="This password reset link is invalid or expired")

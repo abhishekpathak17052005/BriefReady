@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import json
+import re
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
@@ -122,6 +123,12 @@ class SimpleMemoryCollection:
             self.documents[str(replacement["_id"])] = deepcopy(replacement)
             return SimpleNamespace(matched_count=1, modified_count=1)
         return SimpleNamespace(matched_count=0, modified_count=0)
+
+    def update_many(self, query: dict, update: dict):
+        matched = [doc for doc in self.documents.values() if self._matches(doc, query)]
+        for doc in matched:
+            doc.update(deepcopy(update.get("$set", {})))
+        return SimpleNamespace(matched_count=len(matched))
 
     def find_one_and_update(self, query: dict, update: dict, **kwargs):
         for doc in self.documents.values():
@@ -284,7 +291,7 @@ def test_password_reset_uses_configured_url_hides_enumeration_and_enforces_expir
 
     def capture_email(**kwargs):
         queued.append(kwargs)
-        return True
+        return len(queued) == 1
 
     with (
         patch("app.database.mongodb.users_collection", return_value=users),
@@ -337,6 +344,20 @@ def test_password_reset_uses_configured_url_hides_enumeration_and_enforces_expir
             json={"token": expired_token, "new_password": "NewPassword456!"},
         )
         assert expired_confirm.status_code == 400
+
+        repeat_request = client.post(
+            "/api/v1/auth/password-reset/request", headers=headers, json={"email": "reset@example.com"}
+        )
+        assert repeat_request.status_code == 200
+        assert len(queued) == 2
+        first_token, repeat_token = [re.search(r"token=([\w-]+)", mail["text"])[1] for mail in queued]
+        for token, expected_status in ((first_token, 200), (first_token, 400), (repeat_token, 400)):
+            confirmed = client.post(
+                "/api/v1/auth/password-reset/confirm",
+                headers=headers,
+                json={"token": token, "new_password": "NewPassword456!"},
+            )
+            assert confirmed.status_code == expected_status, confirmed.text
 
 
 def test_password_reset_uses_trusted_public_origin_when_frontend_url_is_local() -> None:

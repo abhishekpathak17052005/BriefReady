@@ -117,10 +117,19 @@ def test_phase3_agreement_generation_versioning_dual_signing_activation_and_amen
         assert freeze.json()["workflow_state"] == "READY_TO_SIGN"
         assert freeze.json()["frozen_at"] is not None
 
+        app.dependency_overrides[current_user] = lambda: TEST_FREELANCER
+        signing_path = f"/api/v1/agreements/{agr_id}/signing-session"
+        acceptance = {"signature_name": "Test Freelancer", "declared_accepted": True}
+        assert http.post(signing_path, json=acceptance).status_code == 422
+        stale = http.post(signing_path, json={**acceptance, "expected_version": 1})
+        assert stale.status_code == 409, stale.text
+        assert http.get(f"/api/v1/agreements/{agr_id}/signatures").json() == []
+
         # 5. Client signs v2 -> PARTIALLY_SIGNED (still NOT active!)
+        app.dependency_overrides[current_user] = lambda: TEST_CLIENT
         sign_c = http.post(
             f"/api/v1/agreements/{agr_id}/signing-session",
-            json={"signature_name": "Test Client", "declared_accepted": True, "idempotency_key": "sig-c-v2"},
+            json={"signature_name": "Test Client", "declared_accepted": True, "expected_version": 2, "idempotency_key": "sig-c-v2"},
         )
         assert sign_c.status_code == 200
         assert sign_c.json()["workflow_state"] == "PARTIALLY_SIGNED"
@@ -130,7 +139,7 @@ def test_phase3_agreement_generation_versioning_dual_signing_activation_and_amen
         app.dependency_overrides[current_user] = lambda: TEST_FREELANCER
         sign_f = http.post(
             f"/api/v1/agreements/{agr_id}/signing-session",
-            json={"signature_name": "Test Freelancer", "declared_accepted": True, "idempotency_key": "sig-f-v2"},
+            json={"signature_name": "Test Freelancer", "declared_accepted": True, "expected_version": 2, "idempotency_key": "sig-f-v2"},
         )
         assert sign_f.status_code == 200
         assert sign_f.json()["workflow_state"] == "EXECUTED"

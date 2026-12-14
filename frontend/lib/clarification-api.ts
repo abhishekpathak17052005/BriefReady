@@ -2227,6 +2227,7 @@ export function freezeAgreementForSigning(agreementId: string): Promise<ProjectA
 export function initiateAgreementSigning(
   agreementId: string,
   signatureName: string,
+  expectedVersion: number,
   idempotencyKey?: string,
 ): Promise<ProjectAgreementResponse> {
   return request<ProjectAgreementResponse>(`/agreements/${encodeURIComponent(agreementId)}/signing-session`, {
@@ -2234,6 +2235,7 @@ export function initiateAgreementSigning(
     body: JSON.stringify({
       signature_name: signatureName,
       declared_accepted: true,
+      expected_version: expectedVersion,
       idempotency_key: idempotencyKey || undefined,
     }),
   })
