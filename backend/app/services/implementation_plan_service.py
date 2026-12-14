@@ -123,6 +123,28 @@ def _current_material(session: ClarificationSessionResponse) -> dict:
         if item.active and item.answer is None and not item.skipped
     ]
 
+    if len(confirmed) > 40:
+        logger.warning(
+            "_current_material: truncating confirmed requirements from %d to 40 for session_id=%s",
+            len(confirmed),
+            session.session_id,
+        )
+        confirmed = confirmed[:40]
+    if len(unresolved_requirements) > 20:
+        logger.warning(
+            "_current_material: truncating unresolved_requirements from %d to 20 for session_id=%s",
+            len(unresolved_requirements),
+            session.session_id,
+        )
+        unresolved_requirements = unresolved_requirements[:20]
+    if len(unresolved_questions) > 15:
+        logger.warning(
+            "_current_material: truncating unresolved_questions from %d to 15 for session_id=%s",
+            len(unresolved_questions),
+            session.session_id,
+        )
+        unresolved_questions = unresolved_questions[:15]
+
     approved_brief = None
     brief_version = None
     briefs = briefs_collection()
@@ -1295,7 +1317,7 @@ def _build_agreement_fallback_draft(agreement_doc: dict, material: dict) -> Impl
     )
 
 
-def generate_timeline_from_executed_agreement(
+async def generate_timeline_from_executed_agreement(
     agreement_doc: dict,
     session_doc: dict,
     actor: AuthUser,
@@ -1358,12 +1380,7 @@ def generate_timeline_from_executed_agreement(
         draft = _build_agreement_fallback_draft(agreement_doc, material)
     else:
         try:
-            try:
-                loop = asyncio.get_running_loop()
-            except RuntimeError:
-                loop = None
-            if loop is None:
-                draft = asyncio.run(asyncio.wait_for(_generate_draft(material), timeout=20.0))
+            draft = await asyncio.wait_for(_generate_draft(material), timeout=20.0)
         except Exception as exc:
             logger.warning(
                 "timeline_generation stage=ai_generation status=FALLBACK session_id=%s agreement_id=%s request_id=%s duration_ms=%.2f error_code=%s",

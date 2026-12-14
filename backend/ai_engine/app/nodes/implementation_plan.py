@@ -28,6 +28,8 @@ def _extract_valid_req_ids(context: dict) -> list[str]:
 
 
 def _clean_str_list(values: list[str], *, min_len: int, max_len: int, max_items: int, fallback: list[str]) -> list[str]:
+    if isinstance(values, str):
+        values = [values]
     cleaned: list[str] = []
     for raw in values or []:
         text = str(raw or "").strip()

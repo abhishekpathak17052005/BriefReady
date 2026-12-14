@@ -211,7 +211,7 @@ def _apply_patches(env, adapter):
     ]
 
 
-def test_project_progress_lifecycle_deliverables_and_milestone_payments():
+async def test_project_progress_lifecycle_deliverables_and_milestone_payments():
     env = _setup_env()
     adapter = _TestGatewayAdapter()
     patches = _apply_patches(env, adapter)
@@ -219,7 +219,7 @@ def test_project_progress_lifecycle_deliverables_and_milestone_payments():
         p.start()
     try:
         # 1. Generate timeline + initialize execution idempotently
-        timeline = plan_service.generate_timeline_from_executed_agreement(
+        timeline = await plan_service.generate_timeline_from_executed_agreement(
             env["agreement_doc"], env["session_doc"], TEST_CLIENT
         )
         summary_1 = prog_service.initialize_project_execution_from_agreement(
@@ -381,7 +381,7 @@ def test_project_progress_lifecycle_deliverables_and_milestone_payments():
             p.stop()
 
 
-def test_start_working_on_assigned_project_activates_timeline_and_progress():
+async def test_start_working_on_assigned_project_activates_timeline_and_progress():
     env = _setup_env()
     adapter = _TestGatewayAdapter()
     patches = _apply_patches(env, adapter)
@@ -393,10 +393,10 @@ def test_start_working_on_assigned_project_activates_timeline_and_progress():
 
         # Non-assigned user cannot start working
         with pytest.raises(ForbiddenError):
-            prog_service.start_working_on_assigned_project(SESSION_ID, TEST_CLIENT)
+            await prog_service.start_working_on_assigned_project(SESSION_ID, TEST_CLIENT)
 
         # Assigned freelancer clicks Start Working -> activates timeline & moves to Project Progress
-        summary = prog_service.start_working_on_assigned_project(SESSION_ID, TEST_FREELANCER)
+        summary = await prog_service.start_working_on_assigned_project(SESSION_ID, TEST_FREELANCER)
         assert summary.status == "IN_PROGRESS"
         assert summary.total_phases >= 3
 
@@ -410,14 +410,14 @@ def test_start_working_on_assigned_project_activates_timeline_and_progress():
             p.stop()
 
 
-def test_timeline_review_routes_share_deliverables_and_project_progress(monkeypatch):
+async def test_timeline_review_routes_share_deliverables_and_project_progress(monkeypatch):
     env = _setup_env()
     actors = {"freelancer": TEST_FREELANCER, "client": TEST_CLIENT}
     monkeypatch.setattr(mongodb, "clarification_sessions_collection", lambda: env["sessions"])
     with ExitStack() as stack:
         for patcher in _apply_patches(env, _TestGatewayAdapter()):
             stack.enter_context(patcher)
-        timeline = plan_service.generate_timeline_from_executed_agreement(
+        timeline = await plan_service.generate_timeline_from_executed_agreement(
             env["agreement_doc"], env["session_doc"], TEST_CLIENT,
         )
         prog_service.initialize_project_execution_from_agreement(

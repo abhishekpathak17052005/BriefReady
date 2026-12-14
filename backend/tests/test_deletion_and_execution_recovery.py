@@ -623,7 +623,7 @@ def test_ai_timeline_failure_preserves_activation_and_recovers_on_retry(monkeypa
 
     should_fail = {"flag": True}
 
-    def _fake_generate_timeline(agr_doc, session_doc, actor):
+    async def _fake_generate_timeline(agr_doc, session_doc, actor):
         if should_fail["flag"]:
             raise RuntimeError("Gemini/Groq upstream timed out")
         plan_payload = {

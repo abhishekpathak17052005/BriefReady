@@ -70,6 +70,8 @@ class FakeCollection:
         ]
 
     def replace_one(self, query: dict, document: dict, upsert: bool = False):
+        if self.fail_insert:
+            raise RuntimeError("mongo replace failure: mongodb+srv://user:secret@cluster")
         current = self.documents.get(query["_id"])
         if current is None:
             if upsert:

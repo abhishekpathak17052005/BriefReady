@@ -74,10 +74,11 @@ def test_agreement_fallback_normalizes_bulleted_string_deliverables_and_missing_
     _wire_collections(monkeypatch, collections)
 
     # Force AI generation failure so fallback draft path runs after fallback material dict
+    import asyncio
     with patch.object(plan_service, "generate_implementation_plan", new=AsyncMock(side_effect=RuntimeError("AI offline"))):
         agr_doc = collections["project_agreements"].find_one({"_id": "AGR-7DE30FE4"})
         sess_doc = collections["clarification_sessions"].find_one({"_id": SESS_1})
-        res = plan_service.generate_timeline_from_executed_agreement(agr_doc, sess_doc, _freelancer())
+        res = asyncio.run(plan_service.generate_timeline_from_executed_agreement(agr_doc, sess_doc, _freelancer()))
 
     assert len(res.phases) == 3
     assert res.phases[0].deliverables == ["Mobile catalog web app"]
@@ -324,6 +325,49 @@ async def test_freelancer_sole_timeline_ownership_and_client_review_workflow(mon
     )
     assert approved.status == "approved"
     assert approved.timeline_lifecycle_status == "APPROVED"
+
+
+def test_decrypt_brief_uses_brief_id_as_alternate_aad(monkeypatch):
+    """Bug A regression: decrypt_brief_document must try brief_id as an alternate AAD.
+
+    Scenario: a document was encrypted with AAD='brief:BR-TESTID' (using brief_id as the
+    primary AAD at write time). Later, when the document is retrieved with
+    clarification_session_id='sess-uuid-1', _brief_aad() would derive 'brief:sess-uuid-1' as
+    the primary AAD, which does not match — but the brief_id field 'BR-TESTID' is present and
+    should be tried as an alternate.
+    """
+    # Encrypt with AAD based on brief_id
+    encrypt_settings = SimpleNamespace(
+        auth_encryption_key=SimpleNamespace(get_secret_value=lambda: "aad-regression-test-key-aabbccdd1234"),
+        auth_csrf_secret=None,
+        auth_encryption_fallback_keys=None,
+    )
+    monkeypatch.setattr(encryption, "get_settings", lambda: encrypt_settings)
+
+    # Build a document where _brief_aad() will produce 'brief:BR-TESTID'
+    source_doc = {
+        "brief_id": "BR-TESTID",
+        "clarification_session_id": "",  # empty so _brief_aad uses brief_id
+        "original_request": "Build the test portal",
+        "problem_statement": "Portal needs scheduling",
+        "brief": {"overview": "Brief overview text", "scope": "Brief scope text"},
+    }
+    encrypted_doc = encryption.encrypt_brief_document(source_doc)
+    # Confirm it was encrypted with AAD 'brief:BR-TESTID'
+    assert encryption.is_encrypted_value(encrypted_doc["original_request"])
+
+    # Now simulate retrieval: clarification_session_id is set to a different value.
+    # _brief_aad() will produce 'brief:sess-uuid-1', which won't match the ciphertext,
+    # but brief_id='BR-TESTID' should be found in the alternate AAD set.
+    retrieval_doc = dict(encrypted_doc)
+    retrieval_doc["clarification_session_id"] = "sess-uuid-1"
+    retrieval_doc["brief_id"] = "BR-TESTID"
+
+    decrypted = encryption.decrypt_brief_document(retrieval_doc)
+    assert decrypted["original_request"] == "Build the test portal"
+    assert decrypted["problem_statement"] == "Portal needs scheduling"
+    assert decrypted["brief"]["overview"] == "Brief overview text"
+    assert decrypted["brief"]["scope"] == "Brief scope text"
 
 
 def test_brief_encryption_backwards_compatibility_and_chat_resilience(monkeypatch):

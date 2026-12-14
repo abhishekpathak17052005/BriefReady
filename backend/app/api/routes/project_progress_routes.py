@@ -61,12 +61,12 @@ def list_project_progress_route(
 
 
 @router.post("/{session_id}/start-working", response_model=ProjectExecutionSummary)
-def start_working_route(
+async def start_working_route(
     session_id: SessionIdentifier,
     actor: AuthUser = Depends(current_user),
     _: None = Depends(require_csrf),
 ) -> ProjectExecutionSummary:
-    return start_working_on_assigned_project(session_id, actor)
+    return await start_working_on_assigned_project(session_id, actor)
 
 
 @router.get("/{session_id}/activation-status", response_model=ProjectActivationStatusResponse)
@@ -78,12 +78,12 @@ def get_activation_status_route(
 
 
 @router.post("/{session_id}/retry-timeline", response_model=ProjectActivationStatusResponse)
-def retry_timeline_route(
+async def retry_timeline_route(
     session_id: SessionIdentifier,
     actor: AuthUser = Depends(current_user),
     _: None = Depends(require_csrf),
 ) -> ProjectActivationStatusResponse:
-    return retry_timeline_generation(session_id, actor)
+    return await retry_timeline_generation(session_id, actor)
 
 
 @router.get("/{session_id}", response_model=ProjectExecutionDetail)

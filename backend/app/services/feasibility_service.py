@@ -141,6 +141,7 @@ def _load_linked_brief(brief_id: str | None, session_id: str) -> dict[str, Any] 
             "Stored brief could not be decrypted with the current encryption key. Regenerate the brief and try again."
         ) from exc
     except Exception as exc:
+        logger.error("Brief retrieval failed unexpectedly session_id=%s brief_id=%s error=%s", session_id, brief_id, type(exc).__name__)
         raise DatabaseError("Generated brief could not be retrieved") from exc
     if document is None:
         return None
@@ -600,7 +601,7 @@ async def assess_clarification_session_feasibility(
     document["_id"] = storage_id
     document["_ai_metadata"] = {"feasibility_prompt_version": FEASIBILITY_PROMPT_VERSION}
     try:
-        reports.insert_one(document)
+        reports.replace_one({"_id": storage_id}, document, upsert=True)
     except Exception as exc:
         raise DatabaseError("Feasibility report could not be saved") from exc
 

@@ -364,7 +364,7 @@ async def test_counter_offer_limit_enforced_and_recovery_actions_work():
 # ---------------------------------------------------------------------------
 
 
-def test_agreement_driven_timeline_generation_and_role_review():
+async def test_agreement_driven_timeline_generation_and_role_review():
     session_doc = _make_session_doc()
     session_doc["requirements"][0]["status"] = "confirmed"
     session_doc["requirements"][0]["information_source"] = "client_answer"
@@ -422,10 +422,10 @@ def test_agreement_driven_timeline_generation_and_role_review():
         # Non-executed agreement must be rejected
         draft_agr = {**executed_agreement, "workflow_state": "IN_REVIEW"}
         with pytest.raises(ConflictError):
-            plan_service.generate_timeline_from_executed_agreement(draft_agr, session_doc, TEST_CLIENT)
+            await plan_service.generate_timeline_from_executed_agreement(draft_agr, session_doc, TEST_CLIENT)
 
         # Executed agreement generates full timeline idempotently
-        timeline = plan_service.generate_timeline_from_executed_agreement(executed_agreement, session_doc, TEST_CLIENT)
+        timeline = await plan_service.generate_timeline_from_executed_agreement(executed_agreement, session_doc, TEST_CLIENT)
         assert timeline.auto_generated_from_agreement is True
         assert timeline.agreement_id == "agr-1"
         assert timeline.status == "approved"
@@ -438,7 +438,7 @@ def test_agreement_driven_timeline_generation_and_role_review():
         assert timeline.phases[0].end_date is not None
 
         # Second call returns the exact same plan (idempotent)
-        timeline_2 = plan_service.generate_timeline_from_executed_agreement(executed_agreement, session_doc, TEST_CLIENT)
+        timeline_2 = await plan_service.generate_timeline_from_executed_agreement(executed_agreement, session_doc, TEST_CLIENT)
         assert timeline_2.plan_id == timeline.plan_id
 
         # Freelancer submits PHASE-01 for review

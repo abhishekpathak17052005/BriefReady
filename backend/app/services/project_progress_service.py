@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, timedelta, timezone
 import logging
 from time import perf_counter
@@ -450,7 +451,7 @@ def _record_completed_operation(
     )
 
 
-def activate_executed_agreement_resilient(
+async def activate_executed_agreement_resilient(
     agreement_doc: dict,
     session_doc: dict,
     actor: AuthUser,
@@ -475,7 +476,7 @@ def activate_executed_agreement_resilient(
     )
 
     try:
-        timeline_res = generate_timeline_from_executed_agreement(agreement_doc, session_doc, actor)
+        timeline_res = await generate_timeline_from_executed_agreement(agreement_doc, session_doc, actor)
         return initialize_project_execution_from_agreement(
             agreement_doc,
             session_doc,
@@ -665,7 +666,7 @@ def _backfill_executed_agreements_for_actor(actor: AuthUser) -> None:
         if session_doc is None:
             continue
         try:
-            activate_executed_agreement_resilient(agr, session_doc, actor)
+            asyncio.run(activate_executed_agreement_resilient(agr, session_doc, actor))
         except Exception:
             logger.warning("Lazy backfill skipped for session_id=%s", sid)
 
@@ -1191,7 +1192,7 @@ def create_project_change_request(
     return cr_item
 
 
-def start_working_on_assigned_project(
+async def start_working_on_assigned_project(
     session_id: SessionIdentifier,
     actor: AuthUser,
 ) -> ProjectExecutionSummary:
@@ -1216,7 +1217,7 @@ def start_working_on_assigned_project(
     if agreements_col is not None:
         executed_agr = agreements_col.find_one({"session_id": sid, "workflow_state": "EXECUTED"})
         if executed_agr is not None:
-            return activate_executed_agreement_resilient(executed_agr, session_doc, actor)
+            return await activate_executed_agreement_resilient(executed_agr, session_doc, actor)
 
     # 2. Already active in Project Progress with a valid plan -> ensure operation is recorded and return existing summary
     existing_exec = exec_col.find_one({"session_id": sid})
@@ -1567,7 +1568,7 @@ def get_project_activation_status(
     )
 
 
-def retry_timeline_generation(
+async def retry_timeline_generation(
     session_id: SessionIdentifier,
     actor: AuthUser,
 ) -> ProjectActivationStatusResponse:
@@ -1595,5 +1596,5 @@ def retry_timeline_generation(
                 )
                 return snapshot
 
-    start_working_on_assigned_project(session_id, actor)
+    await start_working_on_assigned_project(session_id, actor)
     return get_project_activation_status(session_id, actor)
