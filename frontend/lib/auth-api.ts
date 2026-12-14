@@ -202,7 +202,11 @@ export function canShowDemoLogin(): boolean {
 export function publicDemoLink(role: DemoRole): string | null {
   const configuredUrl = import.meta.env.VITE_PUBLIC_DEMO_URL?.trim()
   const defaultUrl = import.meta.env.PROD && typeof window !== 'undefined'
-    && window.location.origin === 'https://briefready-1-fa52.onrender.com'
+    && (
+      window.location.origin === 'https://briefready-1-fa52.onrender.com'
+      || window.location.origin === 'https://gobriefready.xyz'
+      || window.location.origin === 'https://www.gobriefready.xyz'
+    )
     ? 'https://briefready-judge-demo.onrender.com'
     : ''
   const base = configuredUrl || defaultUrl
