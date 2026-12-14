@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
   Loader2,
@@ -538,6 +539,11 @@ export function PrdBriefEditor({
     window.requestAnimationFrame(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
+  }
+
+  function goToPage(index: number) {
+    const section = PRD_CONTENT_SECTIONS[index]
+    if (section) navigateToSection(section.id)
   }
 
   useEffect(() => {

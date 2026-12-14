@@ -40,11 +40,9 @@ export function ProjectWorkflowProgress({
             const step = index + 1
             const complete = step < activeStep || (step === 6 && costApprovalComplete)
             const active = step === activeStep && !complete
-            return (
-              <li key={label} aria-current={active ? 'step' : undefined} className={cn(
-                'flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 xl:p-0',
-                active && 'bg-emerald-50 xl:bg-transparent',
-              )}>
+            const href = step === activeStep ? null : stepHrefs[index]
+            const content = (
+              <>
                 <span
                   className={cn(
                     'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums sm:size-7',
@@ -61,11 +59,13 @@ export function ProjectWorkflowProgress({
               </>
             )
             return (
-              <li key={label} aria-current={active ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-2">
+              <li key={label} aria-current={active ? 'step' : undefined} className={cn(
+                'flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 xl:p-0',
+                active && 'bg-emerald-50 xl:bg-transparent',
+              )}>
                 {href ? (
                   <Link
                     href={href}
-                    aria-label={`Go to ${label}`}
                     className="flex min-w-0 items-center gap-2 rounded-md hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                   >
                     {content}
