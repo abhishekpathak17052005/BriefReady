@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ArrowRight, Check, CircleHelp, FileText, ListChecks, Loader2, MessageCircle, PlayCircle, Quote, RefreshCw, Sparkles } from 'lucide-react'
@@ -45,12 +45,52 @@ import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { ProjectPhaseTimeline } from '@/components/app/project-phase-timeline'
 import { useAuth } from '@/components/auth/auth-provider'
 import { clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
+import { SectionErrorBoundary } from '@/components/ui/section-error-boundary'
 
 const STATUS_GROUPS: { status: RequirementStatus; label: string; hint: string }[] = [
   { status: 'confirmed', label: 'Confirmed', hint: 'Supported by the original request or a client answer' },
   { status: 'unclear', label: 'Unclear', hint: 'Mentioned, but still needs a decision' },
   { status: 'missing', label: 'Missing', hint: 'Not specified yet' },
 ]
+
+// --- Submit state reducer (Step 7) ---
+type SubmitState = {
+  saving: boolean
+  answerMutationStatus: MutationStatus
+  answerMutationMessage: string
+  lastFailedSkipped: boolean | null
+}
+
+type SubmitAction =
+  | { type: 'SUBMIT_START' }
+  | { type: 'SUBMIT_SUCCESS' }
+  | { type: 'SUBMIT_ERROR'; skipped: boolean | null; message: string }
+  | { type: 'SUBMIT_RESET' }
+  | { type: 'STATUS_CHANGE'; status: MutationStatus; message: string }
+
+const initialSubmitState: SubmitState = {
+  saving: false,
+  answerMutationStatus: 'idle',
+  answerMutationMessage: '',
+  lastFailedSkipped: null,
+}
+
+function submitReducer(state: SubmitState, action: SubmitAction): SubmitState {
+  switch (action.type) {
+    case 'SUBMIT_START':
+      return { ...state, saving: true }
+    case 'SUBMIT_SUCCESS':
+      return { ...state, saving: false, lastFailedSkipped: null }
+    case 'SUBMIT_ERROR':
+      return { ...state, saving: false, lastFailedSkipped: action.skipped }
+    case 'SUBMIT_RESET':
+      return { ...state, saving: false }
+    case 'STATUS_CHANGE':
+      return { ...state, answerMutationStatus: action.status, answerMutationMessage: action.message }
+    default:
+      return state
+  }
+}
 
 function ExplainButton({
   sessionId,
@@ -249,10 +289,8 @@ export function ClarificationSessionPage() {
   const [discoverySummary, setDiscoverySummary] = useState<DiscoverySummaryResponse | null>(null)
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [answerMutationStatus, setAnswerMutationStatus] = useState<MutationStatus>('idle')
-  const [answerMutationMessage, setAnswerMutationMessage] = useState('')
-  const [lastFailedSkipped, setLastFailedSkipped] = useState<boolean | null>(null)
+  const [submitState, dispatchSubmit] = useReducer(submitReducer, initialSubmitState)
+  const { saving, answerMutationStatus, answerMutationMessage, lastFailedSkipped } = submitState
   const [error, setError] = useState('')
   const [briefError, setBriefError] = useState('')
   const navigate = useNavigate()
@@ -360,6 +398,11 @@ export function ClarificationSessionPage() {
   const [feasibilityError, setFeasibilityError] = useState('')
   const [clientProfile, setClientProfile] = useState<ClientProfile | null>(null)
   const briefSectionRef = useRef<HTMLDivElement | null>(null)
+  // Ref-based deduplication: skip re-fetch if the generated_brief_id has not changed (Step 1)
+  const lastFetchedBriefIdRef = useRef<string | null>(undefined as unknown as string | null)
+  const hasFetchedRef = useRef(false)
+  // Component-scoped debounce timestamp for the focus-refetch; must survive effect teardown/re-run
+  const lastFetchedFocusRef = useRef(0)
 
   async function refreshFeasibility(targetSessionId: string): Promise<FeasibilityReport | null> {
     setFeasibilityLoading(true)
@@ -389,7 +432,8 @@ export function ClarificationSessionPage() {
     setFeasibilityReport(null)
     setClientProfile(null)
     setSelectedQuestionId('')
-    getClarificationSession(sessionId)
+    const controller = new AbortController()
+    getClarificationSession(sessionId, controller.signal)
       .then(async (result) => {
         if (!active) return
         setSession(result)
@@ -417,7 +461,10 @@ export function ClarificationSessionPage() {
         setError(`${msg}${reqSuffix}`)
       })
       .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+    return () => {
+      active = false
+      controller.abort()
+    }
   }, [sessionId])
 
   const activeQuestions = useMemo(
@@ -434,11 +481,15 @@ export function ClarificationSessionPage() {
   const clientQuizOnly = user?.role === 'CLIENT'
 
   useEffect(() => {
-    if (!session || saving || user?.role === 'CLIENT') return
+    if (!session || user?.role === 'CLIENT') return
+    // Skip if we already fetched for this session+brief combination (Step 1)
+    const currentBriefId = session.generated_brief_id
+    if (hasFetchedRef.current && lastFetchedBriefIdRef.current === currentBriefId) return
     let active = true
+    const controller = new AbortController()
     const requests = [
-      session.generated_brief_id ? getClarificationBrief(session.session_id) : Promise.resolve(null),
-      getSessionFeasibility(session.session_id),
+      currentBriefId ? getClarificationBrief(session.session_id, controller.signal) : Promise.resolve(null),
+      getSessionFeasibility(session.session_id, controller.signal),
       user?.role === 'FREELANCER'
         ? getSessionClientProfile(session.session_id).catch(() => null)
         : Promise.resolve(null),
@@ -447,6 +498,8 @@ export function ClarificationSessionPage() {
     setFeasibilityLoading(true)
     void Promise.allSettled(requests).then(([briefResult, feasibilityResult, clientResult]) => {
       if (!active) return
+      hasFetchedRef.current = true
+      lastFetchedBriefIdRef.current = currentBriefId
       if (briefResult.status === 'fulfilled' && briefResult.value) {
         setGeneratedBrief(briefResult.value)
       } else if (briefResult.status === 'rejected') {
@@ -464,8 +517,8 @@ export function ClarificationSessionPage() {
       }
       setFeasibilityLoading(false)
     })
-    return () => { active = false }
-  }, [session?.session_id, session?.revision, session?.generated_brief_id, saving, user?.role])
+    return () => { active = false; controller.abort() }
+  }, [session?.session_id, session?.generated_brief_id, user?.role])
 
   useEffect(() => {
     if (user?.role !== 'FREELANCER' || !session?.session_id) return
@@ -473,10 +526,14 @@ export function ClarificationSessionPage() {
     let refreshing = false
     const refreshLatestReport = async () => {
       if (refreshing || document.visibilityState !== 'visible') return
+      if (Date.now() - lastFetchedFocusRef.current < 60_000) return
       refreshing = true
       try {
         const latest = await getSessionFeasibility(session.session_id)
-        if (active) setFeasibilityReport(latest)
+        if (active) {
+          setFeasibilityReport(latest)
+          lastFetchedFocusRef.current = Date.now()
+        }
       } catch {
         // Keep the currently visible report; the explicit refresh action can retry.
       } finally {
@@ -669,7 +726,7 @@ export function ClarificationSessionPage() {
       }
     }
     if (!skipped && !(answer ?? '').trim()) return
-    setSaving(true)
+    dispatchSubmit({ type: 'SUBMIT_START' })
     setError('')
     setBriefError('')
 
@@ -709,9 +766,12 @@ export function ClarificationSessionPage() {
       reconcile: (updated) => {
         setSession(updated)
         setGeneratedBrief(null)
+        // Reset hasFetchedRef so brief/feasibility reload for the updated session
+        hasFetchedRef.current = false
+        lastFetchedBriefIdRef.current = null
         rememberClarificationSession(updated)
         setSelectedQuestionId(updated.current_question?.id ?? targetQuestionId)
-        setLastFailedSkipped(null)
+        dispatchSubmit({ type: 'SUBMIT_SUCCESS' })
         if (updated.questions.some((item) => item.active && !session.questions.some((current) => current.id === item.id))) {
           setContinueWithUnresolved(false)
           try {
@@ -724,7 +784,7 @@ export function ClarificationSessionPage() {
       rollback: (snap, cause) => {
         setSession(snap.session)
         setSelectedQuestionId(snap.selectedQuestionId)
-        setLastFailedSkipped(skipped)
+        dispatchSubmit({ type: 'SUBMIT_ERROR', skipped, message: cause instanceof Error ? cause.message : '' })
         setError(
           cause instanceof Error
             ? `${cause.message} Your text has been preserved; retry saving.`
@@ -732,8 +792,7 @@ export function ClarificationSessionPage() {
         )
       },
       onStatusChange: (status, message) => {
-        setAnswerMutationStatus(status)
-        setAnswerMutationMessage(message ?? '')
+        dispatchSubmit({ type: 'STATUS_CHANGE', status, message: message ?? '' })
       },
       messages: {
         pending: 'Saving answer…',
@@ -746,7 +805,7 @@ export function ClarificationSessionPage() {
     })
 
     if (!outcome.skipped) {
-      setSaving(false)
+      dispatchSubmit({ type: 'SUBMIT_RESET' })
     }
   }
 
@@ -1726,22 +1785,24 @@ export function ClarificationSessionPage() {
         </div>
       )}
 
-      <FeasibilityDashboard
-        sessionId={session.session_id}
-        report={feasibilityReport}
-        loading={feasibilityLoading}
-        loadError={feasibilityError}
-        session={session}
-        readOnly={!canAnswerClarifications}
-        userRole={user?.role === 'ADMIN' ? 'ADMIN' : 'CLIENT'}
-        canApprovePlan={user?.role === 'CLIENT' || user?.role === 'ADMIN'}
-        onReportChange={(nextReport) => {
-          setFeasibilityReport(nextReport)
-          setFeasibilityError('')
-        }}
-        onRetryLoad={() => void refreshFeasibility(session.session_id)}
-        onJumpToQuestion={jumpToQuestion}
-      />
+      <SectionErrorBoundary fallback="Feasibility data could not be loaded">
+        <FeasibilityDashboard
+          sessionId={session.session_id}
+          report={feasibilityReport}
+          loading={feasibilityLoading}
+          loadError={feasibilityError}
+          session={session}
+          readOnly={!canAnswerClarifications}
+          userRole={user?.role === 'ADMIN' ? 'ADMIN' : 'CLIENT'}
+          canApprovePlan={user?.role === 'CLIENT' || user?.role === 'ADMIN'}
+          onReportChange={(nextReport) => {
+            setFeasibilityReport(nextReport)
+            setFeasibilityError('')
+          }}
+          onRetryLoad={() => void refreshFeasibility(session.session_id)}
+          onJumpToQuestion={jumpToQuestion}
+        />
+      </SectionErrorBoundary>
 
       {canAnswerClarifications ? (
         <div className="space-y-4">

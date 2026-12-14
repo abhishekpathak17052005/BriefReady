@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "perf",
   "description": "Frontend loading improvements and cleanup: fix unstable useEffect deps in ClarificationSessionPage that cause re-fetching brief/feasibility on every question answer; add debounce to focus-triggered feasibility refetch; add AbortController cancellation to session fetch; create SectionErrorBoundary component; split project-progress-workspace per-section error state; delete two dead code files (dashboard/page.tsx and overview.tsx). Independent of FEAT-001 and FEAT-002.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Step 1 — Fix useEffect dep array in ClarificationSessionPage. In frontend/components/app/clarification-session.tsx: in the second useEffect (loads brief + feasibility), change the dependency array from [session?.session_id, session?.revision, session?.generated_brief_id, saving, user?.role] to [session?.session_id, session?.generated_brief_id, user?.role]. Add a useRef<boolean> hasFetchedRef initialized to false; set to true after the first successful fetch; skip refetch if true and session?.generated_brief_id has not changed from last run (compare with a ref).",
     "Step 2 — Debounce focus-triggered refetch. In frontend/components/app/clarification-session.tsx: in the focus/visibilitychange useEffect (~line 477), add a `lastFetchedRef = useRef<number>(0)`. In refreshLatestReport, check `if (Date.now() - lastFetchedRef.current < 60_000) return`. Set `lastFetchedRef.current = Date.now()` on successful fetch.",
@@ -23,5 +23,5 @@
     "cd /Users/adityak/Projects/BriefReady/frontend && npm run build"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "1. `npm run build` runs `tsc --noEmit && vite build`. TypeScript compiles with zero errors. The vite build step fails with VITE_API_BASE_URL env validation — this is a pre-existing constraint present before FEAT-003 (confirmed by stash test). The TypeScript acceptance criterion passes. 2. Dead code files (dashboard/page.tsx and overview.tsx) confirmed unreachable: router.tsx uses DashboardHome→WorkspaceOverview and never imports either file. 3. The `session?.revision` dep was removed only from the brief/feasibility useEffect; it correctly remains in the discovery-summary useEffect (which needs it to reload summary on revision change). 4. useReducer (SubmitState) replaces four individual state variables for submit lifecycle, reducing re-renders per answer save."
 }
