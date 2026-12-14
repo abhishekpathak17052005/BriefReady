@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from app.services.project_deletion_service import ProjectDeletionResponse, delete_project_session
 from app.security.rate_limit import enforce_ai_rate_limit
 from typing import Literal
 
@@ -286,3 +287,12 @@ def retrieve_discovery_summary(
     actor: AuthUser = Depends(require_project_read_access),
 ) -> DiscoverySummaryResponse:
     return get_discovery_summary(session_id, actor)
+
+
+@router.delete("/{session_id}", response_model=ProjectDeletionResponse)
+def delete_clarification_session_endpoint(
+    session_id: SessionIdentifier,
+    actor: AuthUser = Depends(require_project_owner_or_admin),
+    _: None = Depends(require_csrf),
+) -> ProjectDeletionResponse:
+    return delete_project_session(session_id, actor)

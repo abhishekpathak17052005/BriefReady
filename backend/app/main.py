@@ -19,11 +19,14 @@ from app.api.routes.freelancer_routes import router as freelancer_router
 from app.api.routes.health_routes import router as health_router
 from app.api.routes.implementation_plan_routes import router as implementation_plan_router
 from app.api.routes.meeting_routes import router as meeting_router
+from app.api.routes.milestone_routes import router as milestone_router
 from app.api.routes.notification_routes import router as notification_router
+from app.api.routes.payment_routes import router as payment_router
 from app.api.routes.profile_routes import router as profile_router
 from app.api.routes.project_agreement_routes import router as project_agreement_router
 from app.api.routes.project_chat_routes import router as project_chat_router
 from app.api.routes.project_input_routes import router as project_input_router
+from app.api.routes.project_progress_routes import router as project_progress_router
 from app.api.routes.project_request_routes import router as project_request_router
 from app.core.config import get_settings
 from app.core.request_context import request_id_var
@@ -199,9 +202,12 @@ app.include_router(freelancer_router, prefix=settings.api_v1_prefix)
 app.include_router(health_router, prefix=settings.api_v1_prefix)
 app.include_router(implementation_plan_router, prefix=settings.api_v1_prefix)
 app.include_router(meeting_router, prefix=settings.api_v1_prefix)
+app.include_router(milestone_router, prefix=settings.api_v1_prefix)
 app.include_router(notification_router, prefix=settings.api_v1_prefix)
+app.include_router(payment_router, prefix=settings.api_v1_prefix)
 app.include_router(profile_router, prefix=settings.api_v1_prefix)
 app.include_router(project_agreement_router, prefix=settings.api_v1_prefix)
 app.include_router(project_chat_router, prefix=settings.api_v1_prefix)
 app.include_router(project_input_router, prefix=settings.api_v1_prefix)
+app.include_router(project_progress_router, prefix=settings.api_v1_prefix)
 app.include_router(project_request_router, prefix=settings.api_v1_prefix)

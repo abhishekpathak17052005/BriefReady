@@ -5,8 +5,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 from typing import Any
 from uuid import UUID, uuid4
+
+logger = logging.getLogger(__name__)
 
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
@@ -21,6 +24,7 @@ from app.database.mongodb import (
     project_agreement_versions_collection,
     project_agreements_collection,
     project_assignment_requests_collection,
+    project_milestone_proposals_collection,
     project_request_offers_collection,
 )
 from app.integrations.signature_provider import create_signing_request
@@ -204,20 +208,36 @@ def generate_agreement_from_request(request_id: str, actor: AuthUser) -> Project
     pricing_method = (
         "HOURLY" if payment_type == "HOURLY" else "DAILY" if payment_type == "RETAINER" else "FIXED_PRICE"
     )
-    raw_ms = terms.get("milestones") or []
-    milestones = (
-        [
+    mp_col = project_milestone_proposals_collection()
+    accepted_mp = mp_col.find_one({"request_id": request_id, "status": "ACCEPTED"}) if mp_col is not None else None
+    if accepted_mp is not None:
+        curr = str(accepted_mp.get("currency") or curr)
+        total_fee_str = f"{curr} {accepted_mp['total_amount']}"
+        raw_mp_ms = list(accepted_mp.get("milestones") or [])
+        milestones = [
             ProjectAgreementMilestone(
-                code=f"M{idx + 1}",
+                code=str(m.get("milestone_id") or f"M{idx + 1}"),
                 trigger=str(m.get("title") or f"Milestone {idx + 1}"),
-                fee=f"{curr} {m['amount']:,.0f}" if m.get("amount") is not None else "Per schedule",
-                due_date=f"{m['duration_days']} days" if m.get("duration_days") else "TBD",
+                fee=f"{curr} {m.get('amount')} ({m.get('percentage')}%)",
+                due_date=str(m.get("due_date") or "TBD"),
             ).model_dump()
-            for idx, m in enumerate(raw_ms)
+            for idx, m in enumerate(raw_mp_ms)
         ]
-        if raw_ms
-        else [m.model_dump() for m in _default_milestones()]
-    )
+    else:
+        raw_ms = terms.get("milestones") or []
+        milestones = (
+            [
+                ProjectAgreementMilestone(
+                    code=f"M{idx + 1}",
+                    trigger=str(m.get("title") or f"Milestone {idx + 1}"),
+                    fee=f"{curr} {m['amount']:,.0f}" if m.get("amount") is not None else "Per schedule",
+                    due_date=f"{m['duration_days']} days" if m.get("duration_days") else "TBD",
+                ).model_dump()
+                for idx, m in enumerate(raw_ms)
+            ]
+            if raw_ms
+            else [m.model_dump() for m in _default_milestones()]
+        )
 
     scope_snap = req.get("scope_snapshot") or {}
     confirmed_lines = [
@@ -263,6 +283,17 @@ def generate_agreement_from_request(request_id: str, actor: AuthUser) -> Project
             client_dependencies=", ".join(scope_snap.get("dependencies") or [])[:1900],
         ).model_dump(),
         "milestones": milestones,
+        "accepted_milestone_proposal_id": accepted_mp["proposal_id"] if accepted_mp else None,
+        "accepted_milestone_proposal_version": int(accepted_mp["version"]) if accepted_mp else None,
+        "schedule_b": {
+            "total_fee": accepted_mp["total_amount"] if accepted_mp else budget_val,
+            "currency": curr,
+            "estimated_duration": dur,
+            "duration_unit": dur_unit,
+            "proposed_start_date": conditions.get("proposed_start_date"),
+            "proposed_completion_date": terms.get("proposed_completion_date"),
+            "milestones": accepted_mp["milestones"] if accepted_mp else raw_ms,
+        },
         "schedule_c": ProjectAgreementScheduleC().model_dump(),
         "client_acceptance": None,
         "freelancer_acceptance": None,
@@ -750,7 +781,15 @@ def activate_project_from_agreement(agreement_id: str, actor: AuthUser) -> Execu
         metadata={"freelancer_id": freelancer_id, "session_id": session_id},
     )
 
-    workspace_link = f"/dashboard/clarification-sessions/{session_id}"
+    try:
+        from app.services.project_progress_service import activate_executed_agreement_resilient
+
+        updated_session_for_timeline = {**session_doc, "assigned_freelancer_ids": [freelancer_id]}
+        activate_executed_agreement_resilient(doc, updated_session_for_timeline, actor)
+    except Exception:
+        logger.exception("Post-agreement implementation timeline/execution initialization failed agreement_id=%s", doc["_id"])
+
+    workspace_link = f"/dashboard/project-progress/{session_id}"
     workspace_url = build_safe_action_url(workspace_link)
     client_uid = str(doc.get("client_id") or session_doc.get("owner_id") or "")
     updated_session_doc = {**session_doc, "assigned_freelancer_ids": [freelancer_id]}
