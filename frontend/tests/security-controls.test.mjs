@@ -12,6 +12,7 @@ const vite = await createServer({
 })
 const authApi = await vite.ssrLoadModule('/lib/auth-api.ts')
 const authProvider = await vite.ssrLoadModule('/components/auth/auth-provider.tsx')
+const projectApi = await vite.ssrLoadModule('/lib/clarification-api.ts')
 const settingsMod = await vite.ssrLoadModule('/components/app/settings-panel.tsx')
 
 const originalFetch = globalThis.fetch
@@ -82,4 +83,43 @@ test('Email OTP MFA, session revocation APIs, and SettingsPanel security section
   assert.ok(settingsHtml.includes('Two-Factor Authentication (Email OTP)'))
   assert.ok(settingsHtml.includes('Active Server Sessions'))
   assert.ok(settingsHtml.includes('AES-256-GCM'))
+})
+
+test('Public demo keeps project requests on the selected role and asks the workspace to recheck expired sessions', async () => {
+  const storage = new Map()
+  const browser = new EventTarget()
+  browser.sessionStorage = {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
+  }
+  globalThis.window = browser
+  let rechecks = 0
+  browser.addEventListener(authApi.SESSION_RECHECK_EVENT, () => { rechecks += 1 })
+  const user = { id: 'demo-client', full_name: 'Demo Client', email: 'client@demo.example', role: 'CLIENT', status: 'ACTIVE' }
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status })
+  globalThis.fetch = async (url, init = {}) => {
+    const path = String(url)
+    if (path.endsWith('/auth/logout')) return json({ message: 'Logged out' })
+    assert.equal(init.headers?.['X-BriefReady-Demo-Role'], 'client')
+    if (path.endsWith('/auth/csrf')) return json({ csrf_token: 'client-token' })
+    if (path.endsWith('/auth/public-demo/client')) return json({ user })
+    if (path.endsWith('/auth/me')) return json({ user })
+    if (path.endsWith('/clarification-sessions')) {
+      assert.equal(init.headers?.['X-CSRF-Token'], 'client-token')
+      return json({ session_id: 'demo-project' }, 201)
+    }
+    return json({ detail: 'Authentication required' }, 401)
+  }
+  try {
+    assert.deepEqual(await authApi.demoLogin('client', true), { user })
+    assert.equal(storage.get('briefready:demo-role'), 'client')
+    assert.equal((await projectApi.createClarificationSession('Create a project gallery for our architecture studio.')).session_id, 'demo-project')
+    await assert.rejects(projectApi.listFreelancers(), { status: 401 })
+    assert.equal(rechecks, 1)
+  } finally {
+    // Signing in with a regular account clears the tab's demo role.
+    globalThis.fetch = async () => json({ user })
+    await authApi.login({ email: user.email, password: 'test-only' })
+  }
 })

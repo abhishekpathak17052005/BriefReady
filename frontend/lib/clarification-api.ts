@@ -1,4 +1,4 @@
-import { csrfHeaders, refreshCsrfHeaders } from './auth-api'
+import { activeDemoRole, csrfHeaders, demoSessionHeaders, refreshCsrfHeaders, requestSessionRecheck } from './auth-api'
 import { API_BASE_URL } from './api-base'
 
 export { API_BASE_URL } from './api-base'
@@ -1052,16 +1052,17 @@ const RECENT_SESSIONS_KEY = 'briefready:clarification-sessions:v1'
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method)
+  const demoRole = activeDemoRole()
 
   const send = async (forceCsrfRefresh: boolean): Promise<Response> => {
     const csrf = isMutation
-      ? await (forceCsrfRefresh ? refreshCsrfHeaders() : csrfHeaders())
+      ? await (forceCsrfRefresh ? refreshCsrfHeaders(demoRole) : csrfHeaders(demoRole))
       : {}
     try {
       return await fetch(`${API_BASE_URL}/api/v1${path}`, {
         ...init,
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...csrf, ...init?.headers },
+        headers: { 'Content-Type': 'application/json', ...demoSessionHeaders(demoRole), ...csrf, ...init?.headers },
       })
     } catch {
       throw new ApiRequestError('Could not connect to BriefReady. Try again in a moment.', 0, 'CONNECTION_ERROR')
@@ -1098,6 +1099,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       }
     } catch {
       // Keep the safe status-based message when the server did not return JSON.
+    }
+    if (response.status === 401 || (response.status === 403 && message === 'This operation is not permitted for your role')) {
+      requestSessionRecheck(demoRole)
     }
     throw new ApiRequestError(message, response.status, code, details, requestId)
   }

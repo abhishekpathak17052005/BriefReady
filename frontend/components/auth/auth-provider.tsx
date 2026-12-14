@@ -19,50 +19,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthState['status']>('loading')
   const [error, setError] = useState<string | null>(null)
   const mounted = useRef(false)
-  const refreshSession = useCallback(async () => {
-    setStatus('loading')
-    setError(null)
+  const sessionCheck = useRef(0)
+  const checkSession = useCallback(async (showLoading: boolean) => {
+    const check = ++sessionCheck.current
+    if (showLoading) {
+      setStatus('loading')
+      setError(null)
+    }
     try {
       migratePersistedWorkspace()
       const current = await api.currentUser()
-      if (!mounted.current) return
+      if (!mounted.current || check !== sessionCheck.current) return
       setUser(current)
       applyUser(current)
+      setError(null)
       setStatus(current ? 'authenticated' : 'unauthenticated')
     } catch (cause) {
-      if (!mounted.current) return
+      if (!mounted.current || check !== sessionCheck.current || !showLoading) return
       setError(cause instanceof Error ? cause.message : 'Unable to check your session.')
       setStatus('error')
     }
   }, [])
+  const refreshSession = useCallback(() => checkSession(true), [checkSession])
   useEffect(() => {
     mounted.current = true
     void refreshSession()
-    return () => { mounted.current = false }
-  }, [refreshSession])
+    const recheck = () => { void checkSession(false) }
+    window.addEventListener(api.SESSION_RECHECK_EVENT, recheck)
+    return () => {
+      mounted.current = false
+      window.removeEventListener(api.SESSION_RECHECK_EVENT, recheck)
+    }
+  }, [checkSession, refreshSession])
   const value = useMemo<AuthState>(() => ({ status, user, error,
     async signIn(email, password) {
       const result = await api.login({ email, password })
       if (result.mfa_required || !result.user) {
         return result
       }
+      sessionCheck.current += 1
       setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated')
       return result
     },
     async completeMfaSignIn(challengeToken, code) {
       const result = await api.verifyMfaLogin({ challenge_token: challengeToken, code })
+      sessionCheck.current += 1
       setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated')
       return result.user
     },
     syncUser(nextUser) {
+      sessionCheck.current += 1
       setUser(nextUser)
       applyUser(nextUser)
       setStatus(nextUser ? 'authenticated' : 'unauthenticated')
     },
-    async signInDemo(role, publicDemo) { const result = await api.demoLogin(role, publicDemo); setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated'); return result.user },
-    async signUp(input) { const result = await api.register(input); setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated'); return result.user },
+    async signInDemo(role, publicDemo) {
+      const result = await api.demoLogin(role, publicDemo)
+      sessionCheck.current += 1
+      setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated')
+      return result.user
+    },
+    async signUp(input) {
+      const result = await api.register(input)
+      sessionCheck.current += 1
+      setUser(result.user); applyUser(result.user); setError(null); setStatus('authenticated')
+      return result.user
+    },
     async signOut() {
-      try { await api.logout(); setUser(null); setError(null); setStatus('unauthenticated') }
+      try { await api.logout(); sessionCheck.current += 1; setUser(null); setError(null); setStatus('unauthenticated') }
       catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to end your session.'); setStatus('error') }
     },
     refreshSession,

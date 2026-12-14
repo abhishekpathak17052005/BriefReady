@@ -28,14 +28,47 @@ export interface AuthSessionItem {
 export interface AuthSessionListResult {
   items: AuthSessionItem[]
 }
-let csrfToken: string | null = null
-let csrfFetchedAt = 0
-let csrfInFlight: Promise<string | null> | null = null
+const DEMO_ROLE_KEY = 'briefready:demo-role'
+export const SESSION_RECHECK_EVENT = 'briefready:session-recheck'
+let tabDemoRole: DemoRole | null = null
+const csrfCache = new Map<DemoRole | null, { token: string | null; fetchedAt: number }>()
+const csrfRequests = new Map<DemoRole | null, Promise<string | null>>()
 
 // User cache to avoid repeated /auth/me calls
 let cachedUser: AuthUser | null | undefined = undefined
 let userCacheFetchedAt = 0
+let userCacheGeneration = 0
 const USER_CACHE_TTL = 30000 // 30 seconds
+
+export function activeDemoRole(): DemoRole | null {
+  if (tabDemoRole) return tabDemoRole
+  try {
+    const role = window.sessionStorage.getItem(DEMO_ROLE_KEY)
+    if (role === 'client' || role === 'freelancer') tabDemoRole = role
+  } catch { /* Session storage may be unavailable. */ }
+  return tabDemoRole
+}
+
+function setDemoRole(role: DemoRole | null): void {
+  tabDemoRole = role
+  try {
+    if (role) window.sessionStorage.setItem(DEMO_ROLE_KEY, role)
+    else window.sessionStorage.removeItem(DEMO_ROLE_KEY)
+  } catch { /* The current page can still use the in-memory role. */ }
+  clearCachedCsrfToken()
+  clearUserCache()
+}
+
+export function demoSessionHeaders(role = activeDemoRole()): Record<string, string> {
+  return role ? { 'X-BriefReady-Demo-Role': role } : {}
+}
+
+export function requestSessionRecheck(role: DemoRole | null): void {
+  if (role !== activeDemoRole()) return
+  clearCachedCsrfToken()
+  clearUserCache()
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_RECHECK_EVENT))
+}
 
 async function request(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   try {
@@ -52,13 +85,13 @@ async function request(input: RequestInfo | URL, init?: RequestInit): Promise<Re
   }
 }
 
-function readCsrfCookie(): string | null {
+function readCsrfCookie(role: DemoRole | null): string | null {
   if (typeof document === 'undefined' || typeof document.cookie !== 'string') return null
   for (const part of document.cookie.split(';')) {
     const idx = part.indexOf('=')
     if (idx === -1) continue
     const name = part.slice(0, idx).trim()
-    if (name === 'briefready_csrf') {
+    if (name === (role ? `__Host-briefready_csrf_${role}` : 'briefready_csrf')) {
       const value = part.slice(idx + 1).trim()
       return value ? decodeURIComponent(value) : null
     }
@@ -80,48 +113,50 @@ class AuthRequestError extends Error {
     super(message)
   }
 }
-async function csrf(forceRefresh = false): Promise<string | null> {
+async function csrf(forceRefresh: boolean, role: DemoRole | null): Promise<string | null> {
   if (!forceRefresh) {
-    const cookieValue = readCsrfCookie()
-    if (cookieValue) {
-      csrfToken = cookieValue
-      return cookieValue
-    }
-    if (csrfToken && Date.now() - csrfFetchedAt < 50 * 60 * 1000) return csrfToken
+    const cookieValue = readCsrfCookie(role)
+    if (cookieValue) return cookieValue
+    const cached = csrfCache.get(role)
+    if (cached?.token && Date.now() - cached.fetchedAt < 50 * 60 * 1000) return cached.token
   }
-  if (csrfInFlight && !forceRefresh) return csrfInFlight
-  csrfInFlight = (async () => {
-    const response = await request(`${API_BASE}/api/v1/auth/csrf`, { credentials: 'include' })
+  const inFlight = csrfRequests.get(role)
+  if (inFlight) return inFlight
+  const refresh = (async () => {
+    const response = await request(`${API_BASE}/api/v1/auth/csrf`, {
+      credentials: 'include', headers: demoSessionHeaders(role),
+    })
     const body = await decode(response)
-    csrfToken = body.csrf_token ?? null
-    csrfFetchedAt = Date.now()
-    return csrfToken
+    const token = body.csrf_token ?? null
+    csrfCache.set(role, { token, fetchedAt: Date.now() })
+    return token
   })().finally(() => {
-    csrfInFlight = null
+    csrfRequests.delete(role)
   })
-  return csrfInFlight
+  csrfRequests.set(role, refresh)
+  return refresh
 }
 export function clearCachedCsrfToken(): void {
-  csrfToken = null
-  csrfFetchedAt = 0
+  csrfCache.clear()
 }
 export function clearUserCache(): void {
   cachedUser = undefined
   userCacheFetchedAt = 0
+  userCacheGeneration += 1
 }
-export async function csrfHeaders(): Promise<Record<string, string>> {
-  return { 'X-CSRF-Token': (await csrf(false)) ?? '' }
+export async function csrfHeaders(role = activeDemoRole()): Promise<Record<string, string>> {
+  return { 'X-CSRF-Token': (await csrf(false, role)) ?? '' }
 }
-export async function refreshCsrfHeaders(): Promise<Record<string, string>> {
-  clearCachedCsrfToken()
-  return { 'X-CSRF-Token': (await csrf(true)) ?? '' }
+export async function refreshCsrfHeaders(role = activeDemoRole()): Promise<Record<string, string>> {
+  csrfCache.delete(role)
+  return { 'X-CSRF-Token': (await csrf(true, role)) ?? '' }
 }
-async function mutate(path: string, body?: unknown, method: 'POST' | 'DELETE' = 'POST') {
+async function mutate(path: string, body?: unknown, method: 'POST' | 'DELETE' = 'POST', role = activeDemoRole()) {
   const attempt = async (forceRefresh: boolean) => {
-    const headers = forceRefresh ? await refreshCsrfHeaders() : await csrfHeaders()
+    const headers = forceRefresh ? await refreshCsrfHeaders(role) : await csrfHeaders(role)
     return request(`${API_BASE}/api/v1/auth/${path}`, {
       method, credentials: 'include',
-      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...demoSessionHeaders(role), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   }
@@ -137,38 +172,31 @@ async function mutate(path: string, body?: unknown, method: 'POST' | 'DELETE' = 
   return decode(response)
 }
 export async function register(input: { full_name: string; email: string; password: string; account_type: 'CLIENT' | 'FREELANCER' }): Promise<AuthResult> {
-  const result = await mutate('register', input)
-  csrfToken = null
-  csrfFetchedAt = 0
-  clearUserCache()
+  const result = await mutate('register', input, 'POST', null)
+  setDemoRole(null)
   return result
 }
 export async function login(input: { email: string; password: string }): Promise<AuthLoginResult> {
-  const result = await mutate('login', input) as AuthLoginResult
+  const result = await mutate('login', input, 'POST', null) as AuthLoginResult
   if (!result.mfa_required) {
-    csrfToken = null
-    csrfFetchedAt = 0
-    clearUserCache()
+    setDemoRole(null)
   }
   return result
 }
 export async function verifyMfaLogin(input: { challenge_token: string; code: string }): Promise<AuthResult> {
-  const result = await mutate('mfa/verify-login', input) as AuthResult
-  csrfToken = null
-  csrfFetchedAt = 0
-  clearUserCache()
+  const result = await mutate('mfa/verify-login', input, 'POST', null) as AuthResult
+  setDemoRole(null)
   return result
 }
 export function resendMfaLogin(input: { challenge_token: string }): Promise<MfaChallengeResult> {
-  return mutate('mfa/resend', input)
+  return mutate('mfa/resend', input, 'POST', null)
 }
 export function requestMfaSetup(): Promise<MfaChallengeResult> {
   return mutate('mfa/setup/request')
 }
 export async function confirmMfaSetup(input: { challenge_token: string; code: string }): Promise<AuthResult> {
   const result = await mutate('mfa/setup/confirm', input) as AuthResult
-  csrfToken = null
-  csrfFetchedAt = 0
+  clearCachedCsrfToken()
   clearUserCache()
   return result
 }
@@ -178,7 +206,9 @@ export async function disableMfa(input: { password: string }): Promise<AuthResul
   return result
 }
 export async function listActiveSessions(): Promise<AuthSessionListResult> {
-  const response = await request(`${API_BASE}/api/v1/auth/sessions`, { credentials: 'include' })
+  const response = await request(`${API_BASE}/api/v1/auth/sessions`, {
+    credentials: 'include', headers: demoSessionHeaders(),
+  })
   return decode(response)
 }
 export async function revokeSession(sessionId: string): Promise<{ message: string }> {
@@ -232,31 +262,34 @@ export async function isPublicDemoEnabled(origin?: string): Promise<boolean> {
 export async function demoLogin(role: DemoRole, publicDemo = false): Promise<AuthResult> {
   let result: AuthResult
   try {
-    result = await mutate(`${publicDemo ? 'public-demo' : 'demo-login'}/${role}`)
+    result = await mutate(`${publicDemo ? 'public-demo' : 'demo-login'}/${role}`, undefined, 'POST', publicDemo ? role : null)
   } catch (cause) {
     if (!publicDemo && cause instanceof AuthRequestError && cause.status === 404) {
       throw new Error('Quick demo access is disabled. Start the local backend in development mode with ENABLE_DEMO_ACCOUNTS=true.')
     }
     throw cause
   }
-  csrfToken = null
-  csrfFetchedAt = 0
-  clearUserCache()
+  setDemoRole(publicDemo ? role : null)
+  if (publicDemo) {
+    const verified = await currentUser()
+    if (!verified || verified.id !== result.user.id || verified.role !== result.user.role) {
+      throw new Error('The demo session could not be verified. Try the demo sign-in again.')
+    }
+  }
   return result
 }
 export function requestPasswordReset(email: string): Promise<{ message: string }> {
-  return mutate('password-reset/request', { email })
+  return mutate('password-reset/request', { email }, 'POST', null)
 }
 export async function resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
-  const result = await mutate('password-reset/confirm', { token, new_password: newPassword })
+  const result = await mutate('password-reset/confirm', { token, new_password: newPassword }, 'POST', null)
   clearCachedCsrfToken()
   clearUserCache()
   return result
 }
 export async function logout(): Promise<void> { 
   await mutate('logout')
-  csrfToken = null
-  csrfFetchedAt = 0
+  clearCachedCsrfToken()
   clearUserCache()
 }
 export async function currentUser(): Promise<AuthUser | null> {
@@ -266,14 +299,19 @@ export async function currentUser(): Promise<AuthUser | null> {
     return cachedUser
   }
   
-  const response = await request(`${API_BASE}/api/v1/auth/me`, { credentials: 'include' })
+  const generation = userCacheGeneration
+  const response = await request(`${API_BASE}/api/v1/auth/me`, { credentials: 'include', headers: demoSessionHeaders() })
   if (response.status === 401) {
-    cachedUser = null
-    userCacheFetchedAt = now
+    if (generation === userCacheGeneration) {
+      cachedUser = null
+      userCacheFetchedAt = now
+    }
     return null
   }
   const user = (await decode(response)).user as AuthUser
-  cachedUser = user
-  userCacheFetchedAt = now
+  if (generation === userCacheGeneration) {
+    cachedUser = user
+    userCacheFetchedAt = now
+  }
   return user
 }

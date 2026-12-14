@@ -47,7 +47,9 @@ from app.schemas.auth_schema import (
     PasswordResetRequest,
     RegisterRequest,
 )
-from app.security.authentication import current_user
+from app.security.authentication import (
+    CSRF_COOKIE, SESSION_COOKIE, auth_cookie_name, current_user, request_session_token, requested_demo_role,
+)
 from app.security.rate_limit import (
     clear_failed_login,
     enforce_login_rate_limit,
@@ -60,8 +62,6 @@ from app.services.profile_service import ensure_default_freelancer_profile
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 logger = logging.getLogger("briefready")
-SESSION_COOKIE = "briefready_session"
-CSRF_COOKIE = "briefready_csrf"
 _DUMMY_PASSWORD_HASH = hash_password("briefready-invalid-login-timing-sentinel")
 
 
@@ -77,12 +77,14 @@ def _cookie_domain() -> str | None:
     return domain.strip() if isinstance(domain, str) and domain.strip() else None
 
 
-def _issue_csrf_cookie(response: Response, *, session_token: str | None = None) -> str:
+def _issue_csrf_cookie(
+    response: Response, *, session_token: str | None = None, demo_role: str | None = None,
+) -> str:
     settings = get_settings()
     session_hash = hash_session_token(session_token) if session_token else None
     token = create_csrf_token(session_hash)
     response.set_cookie(
-        CSRF_COOKIE,
+        auth_cookie_name(CSRF_COOKIE, demo_role),
         token,
         httponly=False,
         secure=_cookie_secure(),
@@ -329,7 +331,9 @@ def _collections():
     return users, sessions
 
 
-def _new_session(user: dict, response: Response, request: Request | None = None) -> str:
+def _new_session(
+    user: dict, response: Response, request: Request | None = None, *, demo_role: str | None = None,
+) -> str:
     _, sessions = _collections()
     settings = get_settings()
     token = create_session_token()
@@ -347,7 +351,7 @@ def _new_session(user: dict, response: Response, request: Request | None = None)
         "revoked_at": None,
     })
     response.set_cookie(
-        SESSION_COOKIE,
+        auth_cookie_name(SESSION_COOKIE, demo_role),
         token,
         httponly=True,
         secure=_cookie_secure(),
@@ -361,8 +365,9 @@ def _new_session(user: dict, response: Response, request: Request | None = None)
 
 @router.get("/csrf", response_model=CsrfResponse)
 def csrf(request: Request, response: Response) -> CsrfResponse:
-    session_token = request.cookies.get(SESSION_COOKIE)
-    token = _issue_csrf_cookie(response, session_token=session_token)
+    token = _issue_csrf_cookie(
+        response, session_token=request_session_token(request), demo_role=requested_demo_role(request),
+    )
     return CsrfResponse(csrf_token=token)
 
 
@@ -551,7 +556,7 @@ def confirm_mfa_setup(
         {"_id": actor.id},
         {"$set": {"mfa_enabled": True, "mfa_method": "email_otp", "mfa_updated_at": now, "updated_at": now}},
     )
-    current_token = request.cookies.get(SESSION_COOKIE)
+    current_token = request_session_token(request)
     current_hash = hash_session_token(current_token) if current_token else None
     if hasattr(sessions, "update_many"):
         filter_q: dict = {"user_id": actor.id, "revoked_at": None}
@@ -561,7 +566,7 @@ def confirm_mfa_setup(
     updated = users.find_one({"_id": actor.id, "status": "ACTIVE"})
     if not updated:
         raise HTTPException(status_code=401, detail="Session is invalid or expired")
-    _issue_csrf_cookie(response, session_token=current_token)
+    _issue_csrf_cookie(response, session_token=current_token, demo_role=requested_demo_role(request))
     return AuthUserResponse(user=_public_user(updated))
 
 
@@ -594,7 +599,7 @@ def list_active_sessions(
 ) -> AuthSessionListResponse:
     _, sessions = _collections()
     now = datetime.now(timezone.utc)
-    current_token = request.cookies.get(SESSION_COOKIE)
+    current_token = request_session_token(request)
     current_hash = hash_session_token(current_token) if current_token else ""
     docs = list(
         sessions.find({"user_id": actor.id, "revoked_at": None, "expires_at": {"$gt": now}})
@@ -625,7 +630,7 @@ def revoke_session_by_id(
     settings = get_settings()
     _, sessions = _collections()
     now = datetime.now(timezone.utc)
-    current_token = request.cookies.get(SESSION_COOKIE)
+    current_token = request_session_token(request)
     current_hash = hash_session_token(current_token) if current_token else ""
     docs = list(sessions.find({"user_id": actor.id, "revoked_at": None, "expires_at": {"$gt": now}}))
     target = next(
@@ -641,7 +646,7 @@ def revoke_session_by_id(
     sessions.update_one({"_id": target["_id"]}, {"$set": {"revoked_at": now}})
     if str(target.get("_id")) == current_hash:
         response.delete_cookie(
-            SESSION_COOKIE,
+            auth_cookie_name(SESSION_COOKIE, requested_demo_role(request)),
             path="/",
             domain=_cookie_domain(),
             secure=_cookie_secure(),
@@ -659,7 +664,7 @@ def revoke_other_sessions(
     require_csrf(request)
     _, sessions = _collections()
     now = datetime.now(timezone.utc)
-    current_token = request.cookies.get(SESSION_COOKIE)
+    current_token = request_session_token(request)
     current_hash = hash_session_token(current_token) if current_token else ""
     if hasattr(sessions, "update_many"):
         result = sessions.update_many(
@@ -694,8 +699,9 @@ def revoke_all_sessions(
     else:
         for doc in list(sessions.find({"user_id": actor.id, "revoked_at": None})):
             sessions.update_one({"_id": doc["_id"]}, {"$set": {"revoked_at": now}})
+    demo_role = requested_demo_role(request)
     response.delete_cookie(
-        SESSION_COOKIE,
+        auth_cookie_name(SESSION_COOKIE, demo_role),
         path="/",
         domain=_cookie_domain(),
         secure=_cookie_secure(),
@@ -703,7 +709,7 @@ def revoke_all_sessions(
         samesite=settings.auth_session_samesite,
     )
     response.delete_cookie(
-        CSRF_COOKIE,
+        auth_cookie_name(CSRF_COOKIE, demo_role),
         path="/",
         domain=_cookie_domain(),
         secure=_cookie_secure(),
@@ -772,11 +778,16 @@ def public_demo_login(
 ) -> AuthUserResponse:
     if not public_demo_enabled(get_settings()):
         raise HTTPException(status_code=404, detail="The public demo is not enabled.")
+    cookie_role = requested_demo_role(request)
+    if cookie_role and cookie_role != demo_role:
+        raise HTTPException(status_code=403, detail="The requested demo role does not match this sign-in.")
     require_csrf(request)
     enforce_login_rate_limit(request, "public-demo")
     user, browser_token = provision_public_demo(request.cookies.get(PUBLIC_DEMO_COOKIE), demo_role)
-    token = _new_session(user, response, request)
-    _issue_csrf_cookie(response, session_token=token)
+    # Older demo builds still use the shared cookie. The current frontend selects
+    # a role explicitly so one demo tab cannot overwrite the other role's session.
+    token = _new_session(user, response, request, demo_role=cookie_role)
+    _issue_csrf_cookie(response, session_token=token, demo_role=cookie_role)
     response.set_cookie(
         PUBLIC_DEMO_COOKIE,
         browser_token,
@@ -888,7 +899,8 @@ def confirm_password_reset(
 @router.post("/logout", response_model=MessageResponse)
 def logout(request: Request, response: Response) -> MessageResponse:
     require_csrf(request)
-    session_token = request.cookies.get(SESSION_COOKIE)
+    demo_role = requested_demo_role(request)
+    session_token = request_session_token(request)
     if session_token:
         _, sessions = _collections()
         sessions.update_one(
@@ -896,7 +908,7 @@ def logout(request: Request, response: Response) -> MessageResponse:
             {"$set": {"revoked_at": datetime.now(timezone.utc)}},
         )
     response.delete_cookie(
-        SESSION_COOKIE,
+        auth_cookie_name(SESSION_COOKIE, demo_role),
         path="/",
         domain=_cookie_domain(),
         secure=_cookie_secure(),
@@ -904,7 +916,7 @@ def logout(request: Request, response: Response) -> MessageResponse:
         samesite=get_settings().auth_session_samesite,
     )
     response.delete_cookie(
-        CSRF_COOKIE,
+        auth_cookie_name(CSRF_COOKIE, demo_role),
         path="/",
         domain=_cookie_domain(),
         secure=_cookie_secure(),
