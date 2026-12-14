@@ -7,6 +7,70 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from typing_extensions import Annotated
 
 
+TimelineLifecycleStatus = Literal[
+    "AWAITING_FREELANCER_PLAN",
+    "GENERATING",
+    "DRAFT",
+    "SUBMITTED_FOR_CLIENT_REVIEW",
+    "CLIENT_FEEDBACK_RECEIVED",
+    "REVISION_IN_PROGRESS",
+    "APPROVED",
+    "FAILED",
+]
+
+TimelineCommentType = Literal["COMMENT", "CHANGE_REQUEST", "FREELANCER_REPLY"]
+
+
+class TimelinePhaseComment(BaseModel):
+    comment_id: str
+    plan_version: int = Field(ge=1)
+    phase_id: str
+    author_id: str
+    author_name: str
+    author_role: Literal["CLIENT", "FREELANCER", "ADMIN"]
+    comment_type: TimelineCommentType = "COMMENT"
+    body: str
+    status: Literal["OPEN", "RESOLVED"] = "OPEN"
+    created_at: datetime
+
+
+class TimelinePhaseCommentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    phase_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
+    comment_type: TimelineCommentType = "COMMENT"
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=2000)]
+
+
+class TimelinePhaseEditItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, StringConstraints(pattern=r"^PHASE-[0-9]{2}$")] | None = None
+    order: int = Field(ge=1, le=12)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
+    objective: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=800)]
+    tasks: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=400)]] = Field(min_length=1, max_length=16)
+    deliverables: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=400)]] = Field(min_length=1, max_length=12)
+    acceptance_criteria: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=400)]] = Field(min_length=1, max_length=16)
+    depends_on: list[Annotated[str, StringConstraints(pattern=r"^PHASE-[0-9]{2}$")]] = Field(default_factory=list, max_length=12)
+    related_requirement_ids: list[Annotated[str, StringConstraints(pattern=r"^(?:REQ|DEC)-[0-9]{3,}$")]] = Field(default_factory=list, max_length=30)
+    duration_value: int | None = Field(default=None, ge=1, le=365)
+    duration_unit: Literal["days", "weeks", "months"] = "days"
+    start_date: str | None = None
+    end_date: str | None = None
+
+
+class ImplementationPlanDraftUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    summary: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=1600)] | None = None
+    phases: list[TimelinePhaseEditItem] = Field(min_length=1, max_length=12)
+    submit_to_client: bool = False
+    submission_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+
+
 class GeminiImplementationPhaseDraft(BaseModel):
     """Simplified schema for Gemini structured output to avoid FSM serving state limits."""
 
@@ -166,6 +230,11 @@ class ImplementationPlanResponse(BaseModel):
     session_id: str
     version: int = Field(ge=1)
     status: Literal["freelancer_review", "client_review", "approved"]
+    timeline_lifecycle_status: TimelineLifecycleStatus = "DRAFT"
+    author_id: str | None = None
+    author_name: str | None = None
+    client_feedback_received: bool = False
+    phase_comments: list[TimelinePhaseComment] = Field(default_factory=list)
     summary: str
     phases: list[ImplementationPhase] = Field(default_factory=list)
     scope_change_requests: list[str] = Field(default_factory=list)

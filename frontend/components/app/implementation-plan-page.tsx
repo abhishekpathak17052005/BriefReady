@@ -317,20 +317,13 @@ export default function ImplementationPlanPage() {
           <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
             BriefReady will use confirmed requirements, the client-approved brief when available, and the current feasibility summary. Unclear and missing items remain marked as unresolved and are not treated as agreed features.
           </p>
-          {user?.role === 'CLIENT' ? (
-            assignedCount === 0 ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-sm text-amber-900">Assign a freelancer before creating a plan for review.</p>
-                <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Assign freelancer</Link>
-              </div>
-            ) : (
-              <button type="button" disabled={action !== null || assignedCount === null} onClick={() => void perform('generate')} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-                {action === 'generate' ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-                {action === 'generate' ? 'Generating plan…' : 'Generate implementation phases'}
-              </button>
-            )
-          ) : user?.role === 'FREELANCER' ? (
-            <p className="rounded-lg border bg-white/70 px-4 py-3 text-sm text-muted-foreground">The project owner has not generated an implementation plan yet.</p>
+          {user?.role === 'FREELANCER' ? (
+            <button type="button" disabled={action !== null} onClick={() => void perform('generate')} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+              {action === 'generate' ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+              {action === 'generate' ? 'Generating timeline…' : 'Generate Project Timeline'}
+            </button>
+          ) : user?.role === 'CLIENT' ? (
+            <p className="rounded-lg border bg-white/70 px-4 py-3 text-sm text-muted-foreground">Waiting for the freelancer to prepare the delivery timeline. You will be able to review phases, durations, deliverables, and add comments once submitted.</p>
           ) : (
             <p className="rounded-lg border bg-white/70 px-4 py-3 text-sm text-muted-foreground">No implementation plan has been created for this project.</p>
           )}

@@ -11,7 +11,7 @@ from app.schemas.implementation_plan_schema import (
     ImplementationPlanFeedbackRequest,
 )
 from app.services import implementation_plan_service as service
-from app.utils.exceptions import ConflictError, NotFoundError
+from app.utils.exceptions import ConflictError, ForbiddenError, NotFoundError
 
 
 class _Cursor:
@@ -124,14 +124,17 @@ def test_client_freelancer_plan_review_revision_and_dual_approval():
             ) as generate,
             patch.object(service, "_notify") as notify,
         ):
-            first = await service.generate_initial_implementation_plan(session_id, client)
-            assert first.status == "freelancer_review"
-            assert first.visible_to_client is False
-            assert first.phases == []
+            with pytest.raises(ForbiddenError):
+                await service.generate_initial_implementation_plan(session_id, client)
 
-            freelancer_view = service.get_current_implementation_plan(session_id, freelancer)
-            assert freelancer_view.visible_to_client is True
-            assert len(freelancer_view.phases) == 2
+            first = await service.generate_initial_implementation_plan(session_id, freelancer)
+            assert first.status == "freelancer_review"
+            assert first.visible_to_client is True
+            assert len(first.phases) == 2
+
+            client_hidden = service.get_current_implementation_plan(session_id, client)
+            assert client_hidden.visible_to_client is False
+            assert client_hidden.phases == []
 
             with pytest.raises(ConflictError):
                 service.approve_implementation_plan(
@@ -145,17 +148,27 @@ def test_client_freelancer_plan_review_revision_and_dual_approval():
             assert awaiting_client.freelancer_approved_at is not None
             assert len(service.get_current_implementation_plan(session_id, client).phases) == 2
 
+            with pytest.raises(ForbiddenError):
+                await service.request_implementation_plan_adjustment(
+                    session_id,
+                    ImplementationPlanFeedbackRequest(
+                        expected_version=1,
+                        feedback="Please clarify which confirmed capability is delivered first.",
+                    ),
+                    client,
+                )
+
             revised = await service.request_implementation_plan_adjustment(
                 session_id,
                 ImplementationPlanFeedbackRequest(
                     expected_version=1,
                     feedback="Please clarify which confirmed capability is delivered first.",
                 ),
-                client,
+                freelancer,
             )
             assert revised.version == 2
             assert revised.status == "freelancer_review"
-            assert revised.phases == []
+            assert len(revised.phases) == 2
             assert generate.await_count == 2
 
             freelancer_reapproved = service.approve_implementation_plan(
@@ -172,7 +185,7 @@ def test_client_freelancer_plan_review_revision_and_dual_approval():
             assert len(plans.documents) == 2
             assert plans.documents[0]["status"] == "client_review"
             assert plans.documents[1]["status"] == "approved"
-            assert notify.call_count == 5
+            assert notify.call_count == 3
 
             unauthorized = AuthUser(
                 id="freelancer-2", full_name="Other", email="other@example.com", role="FREELANCER", status="ACTIVE"

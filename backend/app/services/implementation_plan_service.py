@@ -5,7 +5,9 @@ from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import logging
+import re
 from time import perf_counter
+from typing import Any
 from uuid import uuid4
 
 from app.core.request_context import current_request_id
@@ -18,6 +20,7 @@ from app.database.mongodb import (
     clarification_sessions_collection,
     feasibility_reports_collection,
     implementation_plans_collection,
+    project_agreements_collection,
     project_reviews_collection,
     users_collection,
 )
@@ -31,12 +34,14 @@ from app.schemas.implementation_plan_schema import (
     ImplementationPhaseCompletionRequest,
     ImplementationPlanApprovalRequest,
     ImplementationPlanDraft,
+    ImplementationPlanDraftUpdateRequest,
     ImplementationPlanFeedbackRequest,
     ImplementationPlanResponse,
     PhaseRevisionRequest,
     PhaseTransitionRequest,
     ProjectReviewRequest,
     ProjectReviewResponse,
+    TimelinePhaseCommentRequest,
 )
 from app.schemas.notification_schema import NotificationType
 from app.security.resource_access import SessionIdentifier, find_project_session_document
@@ -251,12 +256,30 @@ def _response(plan: dict, actor: AuthUser, *, is_stale: bool, stale_reason: str 
         normalized_phases.append(item)
     summary = plan.get("summary", "")
     if not visible_to_client:
-        summary = "The assigned freelancer is reviewing the AI-generated implementation phases. The phase details will appear here after freelancer approval."
+        summary = "The assigned freelancer is preparing the project delivery timeline."
+    raw_status = str(plan.get("status") or "freelancer_review")
+    client_feedback = bool(plan.get("client_feedback_received", False))
+    if raw_status == "approved":
+        lifecycle_status = "APPROVED"
+    elif raw_status == "client_review":
+        lifecycle_status = "CLIENT_FEEDBACK_RECEIVED" if client_feedback else "SUBMITTED_FOR_CLIENT_REVIEW"
+    elif int(plan.get("version") or 1) > 1:
+        lifecycle_status = "REVISION_IN_PROGRESS"
+    else:
+        lifecycle_status = "DRAFT"
+
+    raw_comments = list(plan.get("phase_comments") or []) if visible_to_client else []
+
     return ImplementationPlanResponse(
         plan_id=str(plan["plan_id"]),
         session_id=str(plan["session_id"]),
         version=int(plan["version"]),
         status=plan["status"],
+        timeline_lifecycle_status=lifecycle_status,  # type: ignore[arg-type]
+        author_id=plan.get("author_id"),
+        author_name=plan.get("author_name"),
+        client_feedback_received=client_feedback if visible_to_client else False,
+        phase_comments=raw_comments,
         summary=summary,
         phases=normalized_phases,
         scope_change_requests=(plan.get("scope_change_requests", []) if visible_to_client else []),
@@ -424,10 +447,9 @@ def _notify(
 
 async def generate_initial_implementation_plan(session_id: SessionIdentifier, actor: AuthUser) -> ImplementationPlanResponse:
     project, session = _load_project(session_id, actor)
-    is_owner, _, _ = _actor_flags(project, actor)
-    if not is_owner:
-        raise ForbiddenError("Only the project owner can start the implementation plan.")
-    freelancers = _active_assigned_freelancers(project)
+    _, is_assigned_freelancer, is_admin = _actor_flags(project, actor)
+    if not (is_assigned_freelancer or is_admin):
+        raise ForbiddenError("Only the assigned freelancer can generate the project timeline.")
     collection = implementation_plans_collection()
     if collection is None:
         raise DatabaseError("Implementation plan storage is unavailable")
@@ -441,27 +463,24 @@ async def generate_initial_implementation_plan(session_id: SessionIdentifier, ac
         if not stale:
             if latest.get("status") == "approved":
                 raise ConflictError("This plan is already approved and current.")
-            raise ConflictError("An implementation plan is already in review. Continue that review or request an adjustment.")
+            if latest.get("status") == "freelancer_review":
+                return _response(latest, actor, is_stale=False, stale_reason=None)
+            raise ConflictError("An implementation plan is already submitted for client review.")
 
     draft = await _generate_draft(material)
     # Re-read after the model call; do not save a plan based on scope that changed while Gemini ran.
-    latest_project, latest_session = _load_project(session_id, actor)
+    _, latest_session = _load_project(session_id, actor)
     latest_material = _current_material(latest_session)
     if material["source_fingerprint"] != latest_material["source_fingerprint"]:
         raise ConflictError("Project scope changed while the plan was being generated. Retry with the latest scope.")
     current = _latest_plan(collection, session.session_id)
     version = int(current.get("version", 0)) + 1 if current else 1
-    current_freelancers = _active_assigned_freelancers(latest_project)
     document = _build_plan_document(session.session_id, version, material, draft)
+    document["author_id"] = actor.id
+    document["author_name"] = actor.full_name
+    document["phase_comments"] = list((current or {}).get("phase_comments") or [])
+    document["client_feedback_received"] = False
     _insert_plan(collection, document)
-    _notify(
-        current_freelancers,
-        actor=actor,
-        notification_type="IMPLEMENTATION_PLAN_READY_FOR_REVIEW",
-        title="Implementation phases need your review",
-        message=f"The AI drafted implementation phases for {session.original_request[:100]}. Review them before they are shared with the client.",
-        session_id=session.session_id,
-    )
     return _response(document, actor, is_stale=False, stale_reason=None)
 
 
@@ -484,9 +503,11 @@ async def request_implementation_plan_adjustment(
     actor: AuthUser,
 ) -> ImplementationPlanResponse:
     project, session = _load_project(session_id, actor)
-    is_owner, is_assigned_freelancer, _ = _actor_flags(project, actor)
-    if not (is_owner or is_assigned_freelancer):
+    is_owner, is_assigned_freelancer, is_admin = _actor_flags(project, actor)
+    if not (is_owner or is_assigned_freelancer or is_admin):
         raise NotFoundError("Project was not found")
+    if is_owner and not is_admin:
+        raise ForbiddenError("Only the assigned freelancer can regenerate or edit timeline phases. Add a phase comment or request changes instead.")
     collection = implementation_plans_collection()
     if collection is None:
         raise DatabaseError("Implementation plan storage is unavailable")
@@ -499,16 +520,11 @@ async def request_implementation_plan_adjustment(
     stale, _ = _staleness(latest, material)
     if stale:
         raise ConflictError("Project scope changed. Generate a new implementation plan before requesting adjustments.")
-    allowed_stage = (
-        is_assigned_freelancer and latest.get("status") == "freelancer_review"
-    ) or (
-        is_owner and latest.get("status") == "client_review"
-    )
-    if not allowed_stage:
-        raise ConflictError("The implementation plan is not awaiting your review at this stage.")
+    if latest.get("status") not in ("freelancer_review", "client_review"):
+        raise ConflictError("Approved timelines cannot be regenerated without a formal change request.")
 
     draft = await _generate_draft(material, prior_plan=latest, feedback=request.feedback)
-    current_project, current_session = _load_project(session_id, actor)
+    _, current_session = _load_project(session_id, actor)
     current_material = _current_material(current_session)
     current = _latest_plan(collection, session.session_id)
     if (
@@ -517,11 +533,6 @@ async def request_implementation_plan_adjustment(
         or current_material["source_fingerprint"] != material["source_fingerprint"]
     ):
         raise ConflictError("The plan or project scope changed while adjustments were generated. Reload and retry.")
-    recipients = (
-        _active_assigned_freelancers(current_project)
-        if is_owner
-        else []
-    )
 
     document = _build_plan_document(
         session.session_id,
@@ -530,17 +541,240 @@ async def request_implementation_plan_adjustment(
         draft,
         feedback=request.feedback,
     )
+    document["author_id"] = actor.id
+    document["author_name"] = actor.full_name
+    document["phase_comments"] = list(current.get("phase_comments") or [])
+    document["client_feedback_received"] = False
     _insert_plan(collection, document)
-    if is_owner:
+    return _response(document, actor, is_stale=False, stale_reason=None)
+
+
+def update_freelancer_timeline_draft(
+    session_id: SessionIdentifier,
+    request: ImplementationPlanDraftUpdateRequest,
+    actor: AuthUser,
+) -> ImplementationPlanResponse:
+    """Allow the assigned freelancer to edit draft phases, durations, dates, and optionally submit to client."""
+    project, session = _load_project(session_id, actor)
+    _, is_assigned_freelancer, is_admin = _actor_flags(project, actor)
+    if not (is_assigned_freelancer or is_admin):
+        raise ForbiddenError("Only the assigned freelancer can edit timeline phases.")
+    collection = implementation_plans_collection()
+    if collection is None:
+        raise DatabaseError("Implementation plan storage is unavailable")
+    latest = _latest_plan(collection, session.session_id)
+    if latest is None:
+        raise NotFoundError("No implementation plan exists for this project")
+    if int(latest.get("version", 0)) != request.expected_version:
+        raise ConflictError("A newer implementation plan version exists. Reload before saving.")
+    if latest.get("status") == "approved":
+        raise ConflictError("Approved timelines are locked. Raise a formal change request to alter committed scope or dates.")
+
+    material = _current_material(session)
+    confirmed_ids = [str(r.get("id") or "") for r in material.get("confirmed_requirements") or [] if r.get("id")]
+    default_req = confirmed_ids[0] if confirmed_ids else "REQ-001"
+
+    sorted_items = sorted(request.phases, key=lambda p: p.order)
+    normalized_phases: list[dict] = []
+    seen_ids: set[str] = set()
+    for idx, item in enumerate(sorted_items, start=1):
+        pid = f"PHASE-{idx:02d}"
+        deps = [d for d in item.depends_on if d in seen_ids]
+        req_ids = [rid for rid in item.related_requirement_ids if (not confirmed_ids or rid in confirmed_ids)] or [default_req]
+        normalized_phases.append(
+            {
+                "id": pid,
+                "phase_id": pid,
+                "order": idx,
+                "phase_number": idx,
+                "name": item.name,
+                "objective": item.objective,
+                "tasks": list(item.tasks),
+                "deliverables": list(item.deliverables),
+                "acceptance_criteria": list(item.acceptance_criteria),
+                "depends_on": deps,
+                "related_requirement_ids": req_ids,
+                "duration_value": item.duration_value,
+                "duration_unit": item.duration_unit,
+                "start_date": item.start_date,
+                "end_date": item.end_date,
+                "status": "UPCOMING",
+                "progress_percentage": 0,
+                "completed_at": None,
+                "completed_by": None,
+            }
+        )
+        seen_ids.add(pid)
+
+    # Validate against executed agreement completion deadline if an explicit calendar date exists
+    agreements_col = project_agreements_collection()
+    agreed_end_date = None
+    if agreements_col is not None:
+        executed_agr = agreements_col.find_one({"session_id": session.session_id, "workflow_state": "EXECUTED"})
+        if executed_agr is not None:
+            sb = executed_agr.get("schedule_b") or {}
+            agreed_end_date = _parse_iso_date(sb.get("proposed_completion_date"))
+    if agreed_end_date is not None:
+        for p in normalized_phases:
+            p_end = _parse_iso_date(p.get("end_date"))
+            if p_end is not None and p_end > agreed_end_date:
+                raise ConflictError(
+                    f"Phase {p['id']} completion date ({p_end.isoformat()}) exceeds the executed agreement deadline ({agreed_end_date.isoformat()}). Adjust the schedule or submit a formal change request."
+                )
+
+    now = datetime.now(timezone.utc)
+    next_summary = request.summary or latest.get("summary") or "Project delivery timeline"
+    next_status = "client_review" if request.submit_to_client else "freelancer_review"
+
+    if latest.get("status") == "freelancer_review":
+        update_fields: dict[str, Any] = {
+            "summary": next_summary,
+            "phases": normalized_phases,
+            "status": next_status,
+            "author_id": latest.get("author_id") or actor.id,
+            "author_name": latest.get("author_name") or actor.full_name,
+            "updated_at": now,
+        }
+        if request.submit_to_client:
+            update_fields["freelancer_approved_by"] = actor.id
+            update_fields["freelancer_approved_at"] = now
+            update_fields["freelancer_approval_note"] = request.submission_note
+        updated = collection.find_one_and_update(
+            {"_id": latest["_id"], "session_id": session.session_id, "version": request.expected_version},
+            {"$set": update_fields},
+            return_document=ReturnDocument.AFTER,
+        )
+        if updated is None:
+            raise ConflictError("The timeline changed concurrently. Reload and try again.")
+        result_doc = updated
+    else:
+        # Preserve submitted client-reviewed version as immutable; create version + 1 for revision
+        new_doc = {
+            **{k: v for k, v in latest.items() if k != "_id"},
+            "_id": str(uuid4()),
+            "plan_id": str(uuid4()),
+            "version": request.expected_version + 1,
+            "status": next_status,
+            "summary": next_summary,
+            "phases": normalized_phases,
+            "author_id": actor.id,
+            "author_name": actor.full_name,
+            "client_feedback_received": False,
+            "phase_comments": list(latest.get("phase_comments") or []),
+            "freelancer_approved_by": actor.id if request.submit_to_client else None,
+            "freelancer_approved_at": now if request.submit_to_client else None,
+            "freelancer_approval_note": request.submission_note if request.submit_to_client else None,
+            "client_approved_by": None,
+            "client_approved_at": None,
+            "client_approval_note": None,
+            "created_at": now,
+            "updated_at": now,
+        }
+        _insert_plan(collection, new_doc)
+        result_doc = new_doc
+
+    if request.submit_to_client:
+        owner_id = str(project.get("owner_id") or "")
         _notify(
-            recipients,
+            [owner_id] if owner_id else [],
             actor=actor,
-            notification_type="IMPLEMENTATION_PLAN_ADJUSTMENT_REQUESTED",
-            title="The client requested phase changes",
-            message="The implementation plan was revised with the client's feedback and needs your review again.",
+            notification_type="IMPLEMENTATION_PLAN_READY_FOR_CLIENT",
+            title="Freelancer submitted project timeline for review",
+            message=f"{actor.full_name} submitted version {result_doc['version']} of the project delivery timeline for your review.",
             session_id=session.session_id,
         )
-    return _response(document, actor, is_stale=False, stale_reason=None)
+    return _response(result_doc, actor, is_stale=False, stale_reason=None)
+
+
+def add_timeline_phase_comment(
+    session_id: SessionIdentifier,
+    request: TimelinePhaseCommentRequest,
+    actor: AuthUser,
+) -> ImplementationPlanResponse:
+    """Allow project participants to add phase comments or request timeline changes without mutating phases."""
+    project, session = _load_project(session_id, actor)
+    is_owner, is_assigned_freelancer, is_admin = _actor_flags(project, actor)
+    if not (is_owner or is_assigned_freelancer or is_admin):
+        raise NotFoundError("Project was not found")
+    collection = implementation_plans_collection()
+    if collection is None:
+        raise DatabaseError("Implementation plan storage is unavailable")
+    latest = _latest_plan(collection, session.session_id)
+    if latest is None:
+        raise NotFoundError("No implementation plan exists for this project")
+    if int(latest.get("version", 0)) != request.expected_version:
+        raise ConflictError("A newer timeline version exists. Reload before commenting.")
+    if latest.get("status") == "freelancer_review" and not (is_assigned_freelancer or is_admin):
+        raise ConflictError("The freelancer has not submitted this timeline for review yet.")
+    if request.comment_type == "CHANGE_REQUEST" and not (is_owner or is_admin):
+        raise ForbiddenError("Only the client can submit timeline change requests.")
+    if request.comment_type == "FREELANCER_REPLY" and not (is_assigned_freelancer or is_admin):
+        raise ForbiddenError("Only the assigned freelancer can submit freelancer replies.")
+
+    phases = list(latest.get("phases") or [])
+    if not any(str(p.get("id") or "") == request.phase_id for p in phases):
+        raise NotFoundError("Selected timeline phase was not found")
+
+    now = datetime.now(timezone.utc)
+    comment_entry = {
+        "comment_id": f"CMT-{uuid4().hex[:10].upper()}",
+        "plan_version": int(latest.get("version") or 1),
+        "phase_id": request.phase_id,
+        "author_id": actor.id,
+        "author_name": actor.full_name,
+        "author_role": actor.role,
+        "comment_type": request.comment_type,
+        "body": request.body,
+        "status": "OPEN",
+        "created_at": now,
+    }
+    set_fields: dict[str, Any] = {"updated_at": now}
+    if request.comment_type == "CHANGE_REQUEST":
+        set_fields["client_feedback_received"] = True
+
+    updated = collection.find_one_and_update(
+        {"_id": latest["_id"], "session_id": session.session_id, "version": request.expected_version},
+        {"$push": {"phase_comments": comment_entry}, "$set": set_fields},
+        return_document=ReturnDocument.AFTER,
+    )
+    if updated is None:
+        raise ConflictError("The timeline changed concurrently. Reload and retry.")
+
+    recipients = (
+        _active_assigned_freelancers(project, allow_empty=True)
+        if is_owner
+        else ([str(project.get("owner_id") or "")] if project.get("owner_id") else [])
+    )
+    _notify(
+        [uid for uid in recipients if uid],
+        actor=actor,
+        notification_type="IMPLEMENTATION_PLAN_ADJUSTMENT_REQUESTED"
+        if request.comment_type == "CHANGE_REQUEST"
+        else "IMPLEMENTATION_PLAN_COMMENT",
+        title="Client requested timeline changes"
+        if request.comment_type == "CHANGE_REQUEST"
+        else f"New timeline comment on {request.phase_id}",
+        message=request.body[:180],
+        session_id=session.session_id,
+    )
+    return _response(updated, actor, is_stale=False, stale_reason=None)
+
+
+def list_implementation_plan_versions(session_id: SessionIdentifier, actor: AuthUser) -> list[ImplementationPlanResponse]:
+    """Return immutable timeline versions visible to the authenticated project participant."""
+    _, session = _load_project(session_id, actor)
+    collection = implementation_plans_collection()
+    if collection is None:
+        raise DatabaseError("Implementation plan storage is unavailable")
+    material = _current_material(session)
+    rows = list(collection.find({"session_id": session.session_id}).sort([("version", -1)]).limit(20))
+    results: list[ImplementationPlanResponse] = []
+    for row in rows:
+        if actor.role == "CLIENT" and row.get("status") == "freelancer_review":
+            continue
+        stale, reason = _staleness(row, material)
+        results.append(_response(row, actor, is_stale=stale, stale_reason=reason))
+    return results
 
 
 def approve_implementation_plan(
@@ -932,31 +1166,85 @@ def _enrich_phase_schedule(
     return enriched, meta
 
 
+def _strip_bullet_prefix(text: str) -> str:
+    cleaned = text.strip()
+    while cleaned and cleaned[0] in ("•", "-", "*", "–", "—", "·"):
+        cleaned = cleaned[1:].strip()
+    return re.sub(r"^\d+[\.\)]\s*", "", cleaned).strip()
+
+
+def _normalize_deliverables(raw_value: Any, *, fallback: list[str]) -> list[str]:
+    """Normalize string, list, dict, or null deliverable inputs without character-by-character iteration."""
+    items: list[str] = []
+
+    def _add_candidate(text: str) -> None:
+        cleaned = _strip_bullet_prefix(text)
+        if len(cleaned) < 3:
+            return
+        cleaned = cleaned[:400]
+        if cleaned not in items:
+            items.append(cleaned)
+
+    def _consume(val: Any) -> None:
+        if val is None:
+            return
+        if isinstance(val, str):
+            raw_str = val.strip()
+            if not raw_str:
+                return
+            # Split only on multi-line/semicolon/bullet structure; never iterate character-by-character
+            if any(sep in raw_str for sep in ("\n", ";", "•")):
+                parts = re.split(r"[\n;•]+", raw_str)
+            else:
+                parts = [raw_str]
+            for part in parts:
+                _add_candidate(part)
+            return
+        if isinstance(val, dict):
+            for key in ("deliverables", "items", "title", "name", "deliverable", "description"):
+                if key in val and val[key] is not None:
+                    _consume(val[key])
+            return
+        if isinstance(val, (list, tuple, set)):
+            for entry in val:
+                _consume(entry)
+            return
+        _add_candidate(str(val))
+
+    _consume(raw_value)
+    if items:
+        return items[:12]
+    safe_fallback = [_strip_bullet_prefix(str(f))[:400] for f in fallback if len(_strip_bullet_prefix(str(f))) >= 3]
+    return safe_fallback[:12] or ["Signed scope deliverable package"]
+
+
 def _build_agreement_fallback_draft(agreement_doc: dict, material: dict) -> ImplementationPlanDraft:
     schedule_a = agreement_doc.get("schedule_a") or {}
     schedule_b = agreement_doc.get("schedule_b") or {}
     confirmed = material.get("confirmed_requirements") or []
-    req_ids = [str(item["id"]) for item in confirmed if item.get("id")][:6]
+    req_ids = [str(item["id"]) for item in confirmed if isinstance(item, dict) and item.get("id")][:6]
     if not req_ids:
         req_ids = ["REQ-001"]
 
     milestones = list(schedule_b.get("milestones") or [])
-    deliverables = [str(d).strip() for d in (schedule_a.get("deliverables") or []) if str(d).strip()]
+    deliverables = _normalize_deliverables(schedule_a.get("deliverables"), fallback=[])
     phases: list[dict] = []
 
     if len(milestones) >= 2:
         for idx, ms in enumerate(milestones[:8], start=1):
             pid = f"PHASE-{idx:02d}"
             title = str(ms.get("title") or f"Delivery Stage {idx}").strip()
-            ms_deliv = str(ms.get("deliverables") or "").strip()
-            phase_deliverables = [ms_deliv] if ms_deliv else (
-                [deliverables[idx - 1]] if idx - 1 < len(deliverables) else [f"Completed deliverables for {title}"]
+            fallback_item = (
+                [deliverables[idx - 1]]
+                if idx - 1 < len(deliverables)
+                else [f"Completed deliverables for {title}"]
             )
+            phase_deliverables = _normalize_deliverables(ms.get("deliverables"), fallback=fallback_item)
             phases.append(
                 {
                     "id": pid,
                     "order": idx,
-                    "name": title[:120],
+                    "name": title[:120] if len(title) >= 3 else f"Delivery Stage {idx}",
                     "objective": f"Execute and verify {title} in accordance with the signed Project Services Agreement.",
                     "tasks": [
                         f"Plan and implement scope items for {title}",
@@ -1046,6 +1334,10 @@ def generate_timeline_from_executed_agreement(
             "requirements_contract_version": "1.0",
             "session_revision": int(session_doc.get("revision") or 0),
             "confirmed_requirements": raw_reqs,
+            "approved_brief": None,
+            "unresolved_requirements": [],
+            "unresolved_questions": [],
+            "current_feasibility": None,
             "source_brief_version": None,
             "source_feasibility_report_id": None,
             "source_fingerprint": f"session-{session_id}-r{int(session_doc.get('revision') or 0)}",

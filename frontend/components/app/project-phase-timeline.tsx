@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, Loader2, ListChecks, PlayCircle, RefreshCw, RotateCcw, Send, Star } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, CalendarDays, CheckCircle2, Clock3, History, Loader2, ListChecks, MessageSquare, Pencil, PlayCircle, Plus, RefreshCw, RotateCcw, Save, Send, Star, Trash2 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import {
   ApiRequestError,
@@ -10,18 +10,20 @@ import {
   generateImplementationPlan,
   getImplementationPlan,
   getImplementationPlanReview,
-  getProjectAssignments,
   getSessionFeasibility,
+  listImplementationPlanVersions,
   requestPhaseRevision,
   startImplementationPhase,
   submitImplementationPlanReview,
   submitPhaseForReview,
+  updateImplementationPlanDraft,
   type ImplementationPhase,
   type ImplementationPlan,
   type FeasibilityReport,
   type PhaseExecutionStatus,
   type ProjectMilestone,
   type ProjectReview,
+  type TimelinePhaseEditItem,
 } from '@/lib/clarification-api'
 
 type ProjectPhaseTimelineProps = {
@@ -52,16 +54,28 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
   const [phaseError, setPhaseError] = useState<{ phaseId: string; message: string } | null>(null)
   const [notice, setNotice] = useState('')
 
+  // Freelancer timeline draft editor state
+  const [editingDraft, setEditingDraft] = useState(false)
+  const [draftSummary, setDraftSummary] = useState('')
+  const [draftPhases, setDraftPhases] = useState<TimelinePhaseEditItem[]>([])
+  const [savingDraft, setSavingDraft] = useState(false)
+
+  // Client / Freelancer phase comments & version history state
+  const [commentPhaseId, setCommentPhaseId] = useState('')
+  const [commentBody, setCommentBody] = useState('')
+  const [commentType, setCommentType] = useState<'COMMENT' | 'CHANGE_REQUEST' | 'FREELANCER_REPLY'>('COMMENT')
+  const [submittingComment, setSubmittingComment] = useState(false)
+  const [versions, setVersions] = useState<ImplementationPlan[]>([])
+  const [showVersions, setShowVersions] = useState(false)
+  const [approvingPlan, setApprovingPlan] = useState(false)
+
   const load = useCallback(async (quiet = false) => {
     if (!sessionId) return
     if (quiet) setRefreshing(true)
     else setLoading(true)
     setError('')
     try {
-      const [currentPlan, assignments] = await Promise.all([
-        getImplementationPlan(sessionId),
-        role === 'CLIENT' ? getProjectAssignments(sessionId) : Promise.resolve(null),
-      ])
+      const currentPlan = await getImplementationPlan(sessionId)
       setPlan(currentPlan)
       if (!currentPlan) {
         try {
@@ -71,10 +85,6 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
         }
       } else {
         setFeasibility(null)
-      }
-      if (assignments) {
-        setAssignedCount(assignments.assigned_freelancers.length)
-        setFreelancers(assignments.assigned_freelancers.map(({ id, full_name }) => ({ id, full_name })))
       }
       const sortedPhases = [...(currentPlan?.phases ?? [])].sort((a, b) => a.order - b.order)
       const fullyDelivered = currentPlan?.status === 'approved'
@@ -91,7 +101,7 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
       setLoading(false)
       setRefreshing(false)
     }
-  }, [role, sessionId])
+  }, [sessionId])
 
   useEffect(() => { void load() }, [load])
 
@@ -152,18 +162,128 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
   }
 
   async function createPlan() {
-    if (role !== 'CLIENT' || generating || assignedCount === 0) return
+    if (role !== 'FREELANCER' || generating) return
     setGenerating(true)
     setError('')
     setNotice('')
     try {
       const created = await generateImplementationPlan(sessionId)
       setPlan(created)
-      setNotice('The phase plan is ready for the assigned freelancer to review.')
+      setNotice('Timeline draft generated. Review or edit your phases before submitting to the client.')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The phase plan could not be created. Please retry.')
+      setError(cause instanceof Error ? cause.message : 'Timeline generation failed. Review the error and retry.')
     } finally {
       setGenerating(false)
+    }
+  }
+
+  function startEditingDraft() {
+    if (!plan || role !== 'FREELANCER') return
+    setDraftSummary(plan.summary)
+    setDraftPhases(
+      phases.map((p, idx) => ({
+        id: p.id,
+        order: idx + 1,
+        name: p.name,
+        objective: p.objective,
+        tasks: p.tasks.length ? [...p.tasks] : ['Execute phase work items'],
+        deliverables: p.deliverables.length ? [...p.deliverables] : ['Phase deliverable package'],
+        acceptance_criteria: p.acceptance_criteria.length ? [...p.acceptance_criteria] : ['Client acceptance sign-off'],
+        depends_on: [...(p.depends_on ?? [])],
+        related_requirement_ids: [...(p.related_requirement_ids ?? [])],
+        duration_value: p.duration_value ?? null,
+        duration_unit: p.duration_unit ?? 'days',
+        start_date: p.start_date ?? null,
+        end_date: p.end_date ?? null,
+      })),
+    )
+    setEditingDraft(true)
+    setError('')
+    setNotice('')
+  }
+
+  async function saveDraft(submitToClient: boolean) {
+    if (!plan || role !== 'FREELANCER' || savingDraft) return
+    setSavingDraft(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await updateImplementationPlanDraft(sessionId, {
+        expected_version: plan.version,
+        summary: draftSummary.trim() || plan.summary,
+        phases: draftPhases.map((p, idx) => ({
+          ...p,
+          id: `PHASE-${String(idx + 1).padStart(2, '0')}`,
+          order: idx + 1,
+          tasks: p.tasks.map((t) => t.trim()).filter((t) => t.length >= 3),
+          deliverables: p.deliverables.map((d) => d.trim()).filter((d) => d.length >= 3),
+          acceptance_criteria: p.acceptance_criteria.map((c) => c.trim()).filter((c) => c.length >= 3),
+        })),
+        submit_to_client: submitToClient,
+      })
+      setPlan(updated)
+      setEditingDraft(false)
+      setNotice(submitToClient ? 'Timeline submitted for client review.' : 'Timeline draft saved.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to save timeline draft.')
+    } finally {
+      setSavingDraft(false)
+    }
+  }
+
+  async function handleClientApprovePlan() {
+    if (!plan || role !== 'CLIENT' || approvingPlan) return
+    setApprovingPlan(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await approveImplementationPlan(sessionId, { expected_version: plan.version })
+      setPlan(updated)
+      setNotice('Project timeline approved.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to approve the timeline.')
+    } finally {
+      setApprovingPlan(false)
+    }
+  }
+
+  async function handleSubmitComment(phaseId: string) {
+    if (!plan || submittingComment || commentBody.trim().length < 3) return
+    setSubmittingComment(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await addTimelinePhaseComment(sessionId, {
+        expected_version: plan.version,
+        phase_id: phaseId,
+        comment_type: role === 'FREELANCER' ? 'FREELANCER_REPLY' : commentType,
+        body: commentBody.trim(),
+      })
+      setPlan(updated)
+      setCommentBody('')
+      setCommentPhaseId('')
+      setNotice(
+        commentType === 'CHANGE_REQUEST' && role === 'CLIENT'
+          ? 'Your feedback has been sent to the freelancer.'
+          : 'Comment added to phase.',
+      )
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not post comment.')
+    } finally {
+      setSubmittingComment(false)
+    }
+  }
+
+  async function toggleVersions() {
+    if (showVersions) {
+      setShowVersions(false)
+      return
+    }
+    try {
+      setVersions(await listImplementationPlanVersions(sessionId))
+      setShowVersions(true)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to load timeline history.')
     }
   }
 
@@ -217,42 +337,45 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white/75 p-4">
               <div>
-                <p className="font-semibold">Delivery milestones from the feasibility report</p>
-                <p className="mt-1 text-sm text-muted-foreground">These milestones give the project a visible timeline. Completion tracking starts after the client creates the phase plan and both sides approve it.</p>
+                <p className="font-semibold">
+                  {role === 'FREELANCER'
+                    ? 'Create the project delivery timeline.'
+                    : 'Waiting for Freelancer’s Timeline'}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {role === 'FREELANCER'
+                    ? 'Define the phases, tasks, durations, deadlines and deliverables based on the signed agreement.'
+                    : 'The assigned freelancer is preparing the project delivery plan. You will be able to review the phases, expected durations and deliverables once it is submitted.'}
+                </p>
               </div>
-              {role === 'CLIENT' && (assignedCount ?? 0) > 0 && (
+              {role === 'FREELANCER' && (
                 <button type="button" disabled={generating} onClick={() => void createPlan()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
                   {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ListChecks className="size-4" aria-hidden="true" />}
-                  {generating ? 'Creating phases…' : 'Create phase plan for review'}
+                  {generating ? 'Generating timeline…' : 'Generate Project Timeline'}
                 </button>
               )}
-              {role === 'CLIENT' && assignedCount === 0 && <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground">Assign freelancer</Link>}
             </div>
             <ol aria-label="Feasibility delivery milestones" className="space-y-3">
               {feasibilityMilestones.map((milestone) => <FeasibilityMilestone key={milestone.id} milestone={milestone} />)}
             </ol>
-            {role === 'FREELANCER' && <p className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs text-sky-950">The client still needs to create the formal phase workflow. Once both sides approve it, you can mark each phase complete here.</p>}
           </>
         ) : !plan ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed bg-white/50 p-4">
             <div>
-              <p className="font-semibold">{role === 'FREELANCER' ? 'Waiting for the client’s phase plan' : 'Create the project delivery timeline'}</p>
+              <p className="font-semibold">
+                {role === 'FREELANCER' ? 'Create the project delivery timeline.' : "Waiting for Freelancer's Timeline"}
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {role === 'CLIENT'
-                  ? assignedCount === 0
-                    ? 'Assign a freelancer first. They will review the AI drafted phases before you approve them.'
-                    : 'Generate phases from the confirmed project scope. The assigned freelancer reviews them before they become the approved timeline.'
-                  : 'The client must generate the phase plan first. It will appear here after it is shared for review.'}
+                {role === 'FREELANCER'
+                  ? 'Create the delivery plan for this project. Define the phases, tasks, durations, deadlines and deliverables based on the signed agreement.'
+                  : 'Waiting for the freelancer to prepare the delivery timeline. You will be able to review phases, durations, and deliverables once submitted.'}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {role === 'CLIENT' && assignedCount === 0 && (
-                <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground">Assign freelancer</Link>
-              )}
-              {role === 'CLIENT' && (assignedCount ?? 0) > 0 && (
+              {role === 'FREELANCER' && (
                 <button type="button" disabled={generating} onClick={() => void createPlan()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
                   {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ListChecks className="size-4" aria-hidden="true" />}
-                  {generating ? 'Creating phases…' : 'Generate phase plan'}
+                  {generating ? 'Generating timeline…' : 'Generate Project Timeline'}
                 </button>
               )}
               <button type="button" disabled={refreshing} onClick={() => void load(true)} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />Refresh</button>
@@ -261,22 +384,69 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
         ) : !showPlan ? (
           <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-sky-950">
             <Clock3 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-            <div><p className="font-semibold">The phase plan is being reviewed</p><p className="mt-1 text-sm text-sky-900/80">The freelancer’s approved version will appear here after it is shared with the client.</p></div>
+            <div>
+              <p className="font-semibold">Waiting for Freelancer&apos;s Timeline</p>
+              <p className="mt-1 text-sm text-sky-900/80">Waiting for the freelancer to prepare the delivery timeline. Phases, durations, and deliverables will appear here once submitted.</p>
+            </div>
           </div>
         ) : (
           <>
             <div className="rounded-xl border bg-white/75 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-semibold">{plan.summary}</p>
+                  <p className="text-sm font-semibold">
+                    {plan.timeline_lifecycle_status === 'APPROVED' || plan.status === 'approved'
+                      ? 'Project timeline approved.'
+                      : plan.timeline_lifecycle_status === 'CLIENT_FEEDBACK_RECEIVED'
+                        ? role === 'FREELANCER'
+                          ? 'Client feedback received — review and update your timeline.'
+                          : 'Your feedback has been sent to the freelancer.'
+                        : plan.status === 'client_review'
+                          ? 'Timeline submitted for client review.'
+                          : 'Freelancer timeline draft'}
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Version {plan.version} · {plan.status.replaceAll('_', ' ')}
+                    Version {plan.version} · {plan.summary}
                     {plan.total_duration ? ` · Total duration: ${plan.total_duration}` : ''}
                   </p>
                 </div>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
-                  {completedCount} of {phases.length} complete
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => void toggleVersions()} className="inline-flex items-center gap-1 rounded-lg border bg-white px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-slate-50">
+                    <History className="size-3.5" aria-hidden="true" />
+                    {showVersions ? 'Hide versions' : 'Versions'}
+                  </button>
+                  {role === 'FREELANCER' && plan.status !== 'approved' && !editingDraft && (
+                    <button type="button" onClick={startEditingDraft} className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-white px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/5">
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                      {plan.status === 'client_review' ? 'Revise Timeline' : 'Edit Draft'}
+                    </button>
+                  )}
+                  {role === 'FREELANCER' && plan.status === 'freelancer_review' && !editingDraft && (
+                    <button
+                      type="button"
+                      disabled={savingDraft}
+                      onClick={() => void saveDraft(true)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                    >
+                      <Send className="size-3.5" aria-hidden="true" />
+                      Submit to Client
+                    </button>
+                  )}
+                  {role === 'CLIENT' && plan.status === 'client_review' && !plan.is_stale && (
+                    <button
+                      type="button"
+                      disabled={approvingPlan}
+                      onClick={() => void handleClientApprovePlan()}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                    >
+                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                      {approvingPlan ? 'Approving...' : 'Approve Timeline'}
+                    </button>
+                  )}
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
+                    {completedCount} of {phases.length} complete
+                  </span>
+                </div>
               </div>
               {(plan.planned_start_date || plan.planned_completion_date) && (
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
@@ -306,6 +476,206 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
               )}
               {plan.is_stale && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">This timeline is out of date and must be reviewed before phases can be marked complete.</p>}
             </div>
+
+            {showVersions && versions.length > 0 && (
+              <div className="rounded-xl border bg-slate-50/80 p-3 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Immutable Timeline Versions</p>
+                <ul className="space-y-1.5 text-xs">
+                  {versions.map((ver) => (
+                    <li key={ver.plan_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2">
+                      <span><strong>v{ver.version}</strong> · {ver.timeline_lifecycle_status ?? ver.status} · {ver.phases.length} phases</span>
+                      <span className="text-muted-foreground">{new Date(ver.updated_at).toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {editingDraft && role === 'FREELANCER' && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/30 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-emerald-950">Edit Freelancer Timeline Draft (v{plan.version})</h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftPhases((prev) => [
+                        ...prev,
+                        {
+                          order: prev.length + 1,
+                          name: `Phase ${prev.length + 1}`,
+                          objective: 'Define phase scope objective and delivery goals.',
+                          tasks: ['Implement phase deliverables'],
+                          deliverables: ['Phase deliverable package'],
+                          acceptance_criteria: ['Client accepts deliverables'],
+                          depends_on: prev.length ? [`PHASE-${String(prev.length).padStart(2, '0')}`] : [],
+                          duration_value: 7,
+                          duration_unit: 'days',
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border bg-white px-2.5 py-1 text-xs font-semibold text-emerald-900"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" /> Add Phase
+                  </button>
+                </div>
+                <label className="block text-xs font-semibold">
+                  Timeline Summary
+                  <input
+                    type="text"
+                    value={draftSummary}
+                    onChange={(e) => setDraftSummary(e.target.value)}
+                    className="mt-1 w-full rounded-lg border bg-white px-3 py-1.5 text-sm font-normal"
+                  />
+                </label>
+                <div className="space-y-3">
+                  {draftPhases.map((dp, idx) => (
+                    <div key={idx} className="rounded-xl border bg-white p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-primary">PHASE-{String(idx + 1).padStart(2, '0')}</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() =>
+                              setDraftPhases((prev) => {
+                                const next = [...prev]
+                                ;[next[idx - 1], next[idx]] = [next[idx], next[idx - 1]]
+                                return next
+                              })
+                            }
+                            aria-label="Move phase up"
+                            className="rounded border p-1 disabled:opacity-40"
+                          >
+                            <ArrowUp className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === draftPhases.length - 1}
+                            onClick={() =>
+                              setDraftPhases((prev) => {
+                                const next = [...prev]
+                                ;[next[idx], next[idx + 1]] = [next[idx + 1], next[idx]]
+                                return next
+                              })
+                            }
+                            aria-label="Move phase down"
+                            className="rounded border p-1 disabled:opacity-40"
+                          >
+                            <ArrowDown className="size-3.5" />
+                          </button>
+                          {draftPhases.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setDraftPhases((prev) => prev.filter((_, i) => i !== idx))}
+                              aria-label="Remove phase"
+                              className="rounded border border-rose-200 p-1 text-rose-700 hover:bg-rose-50"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid gap-2 md:grid-cols-3">
+                        <input
+                          type="text"
+                          value={dp.name}
+                          onChange={(e) =>
+                            setDraftPhases((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))
+                          }
+                          placeholder="Phase title"
+                          className="rounded-lg border px-2.5 py-1.5 text-xs md:col-span-2"
+                        />
+                        <div className="flex gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            value={dp.duration_value ?? ''}
+                            onChange={(e) =>
+                              setDraftPhases((prev) =>
+                                prev.map((x, i) => (i === idx ? { ...x, duration_value: e.target.value ? Number(e.target.value) : null } : x)),
+                              )
+                            }
+                            placeholder="Duration"
+                            className="w-20 rounded-lg border px-2 py-1.5 text-xs"
+                          />
+                          <select
+                            value={dp.duration_unit ?? 'days'}
+                            onChange={(e) =>
+                              setDraftPhases((prev) =>
+                                prev.map((x, i) => (i === idx ? { ...x, duration_unit: e.target.value as 'days' | 'weeks' | 'months' } : x)),
+                              )
+                            }
+                            className="rounded-lg border px-2 py-1.5 text-xs"
+                          >
+                            <option value="days">days</option>
+                            <option value="weeks">weeks</option>
+                            <option value="months">months</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="grid gap-2 md:grid-cols-2">
+                        <input
+                          type="date"
+                          value={dp.start_date ?? ''}
+                          onChange={(e) =>
+                            setDraftPhases((prev) => prev.map((x, i) => (i === idx ? { ...x, start_date: e.target.value || null } : x)))
+                          }
+                          className="rounded-lg border px-2.5 py-1.5 text-xs"
+                        />
+                        <input
+                          type="date"
+                          value={dp.end_date ?? ''}
+                          onChange={(e) =>
+                            setDraftPhases((prev) => prev.map((x, i) => (i === idx ? { ...x, end_date: e.target.value || null } : x)))
+                          }
+                          className="rounded-lg border px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={dp.objective}
+                        onChange={(e) =>
+                          setDraftPhases((prev) => prev.map((x, i) => (i === idx ? { ...x, objective: e.target.value } : x)))
+                        }
+                        placeholder="Phase objective"
+                        className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                      />
+                      <div className="grid gap-2 md:grid-cols-2">
+                        <textarea
+                          rows={2}
+                          value={dp.tasks.join('\n')}
+                          onChange={(e) =>
+                            setDraftPhases((prev) => prev.map((x, i) => (i === idx ? { ...x, tasks: e.target.value.split('\n') } : x)))
+                          }
+                          placeholder="Tasks (one per line)"
+                          className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                        />
+                        <textarea
+                          rows={2}
+                          value={dp.deliverables.join('\n')}
+                          onChange={(e) =>
+                            setDraftPhases((prev) => prev.map((x, i) => (i === idx ? { ...x, deliverables: e.target.value.split('\n') } : x)))
+                          }
+                          placeholder="Deliverables (one per line)"
+                          className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button type="button" disabled={savingDraft} onClick={() => setEditingDraft(false)} className="rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold">Cancel</button>
+                  <button type="button" disabled={savingDraft} onClick={() => void saveDraft(false)} className="inline-flex items-center gap-1 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                    <Save className="size-3.5" aria-hidden="true" />
+                    {savingDraft ? 'Saving...' : 'Save Draft'}
+                  </button>
+                  <button type="button" disabled={savingDraft} onClick={() => void saveDraft(true)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900">
+                    <Send className="size-3.5" aria-hidden="true" />
+                    Submit Timeline to Client
+                  </button>
+                </div>
+              </div>
+            )}
 
             <ol className="space-y-3" aria-label="Project delivery phases">
               {phases.map((phase, index) => {
@@ -506,6 +876,68 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
                               >
                                 Send Revision Request
                               </button>
+                            </div>
+                          )}
+
+                          {plan.visible_to_client && (
+                            <div className="mt-2 border-t border-border/60 pt-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCommentPhaseId(commentPhaseId === phase.id ? '' : phase.id)
+                                    setCommentType(role === 'FREELANCER' ? 'FREELANCER_REPLY' : 'COMMENT')
+                                  }}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                                >
+                                  <MessageSquare className="size-3.5" aria-hidden="true" />
+                                  {role === 'FREELANCER' ? 'Reply / Add Note' : 'Add Comment'}
+                                </button>
+                                {role === 'CLIENT' && plan.status === 'client_review' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCommentPhaseId(phase.id)
+                                      setCommentType('CHANGE_REQUEST')
+                                    }}
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 hover:underline"
+                                  >
+                                    Request Timeline Changes
+                                  </button>
+                                )}
+                              </div>
+                              {(plan.phase_comments ?? []).filter((c) => c.phase_id === phase.id).length > 0 && (
+                                <ul className="mt-2 space-y-1.5">
+                                  {(plan.phase_comments ?? [])
+                                    .filter((c) => c.phase_id === phase.id)
+                                    .map((c) => (
+                                      <li key={c.comment_id} className="rounded-lg border bg-slate-50/80 px-2.5 py-1.5 text-xs">
+                                        <span className="font-semibold">{c.author_name}</span>{' '}
+                                        <span className="text-muted-foreground">({c.comment_type === 'CHANGE_REQUEST' ? 'Change request' : c.author_role}) · v{c.plan_version}</span>
+                                        <p className="mt-0.5 text-foreground">{c.body}</p>
+                                      </li>
+                                    ))}
+                                </ul>
+                              )}
+                              {commentPhaseId === phase.id && (
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={commentBody}
+                                    onChange={(e) => setCommentBody(e.target.value)}
+                                    placeholder={commentType === 'CHANGE_REQUEST' ? 'Explain requested timeline change...' : 'Add comment on this phase...'}
+                                    className="min-w-[220px] flex-1 rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={submittingComment || commentBody.trim().length < 3}
+                                    onClick={() => void handleSubmitComment(phase.id)}
+                                    className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                                  >
+                                    {submittingComment ? 'Sending...' : commentType === 'CHANGE_REQUEST' ? 'Submit Change Request' : 'Post Comment'}
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

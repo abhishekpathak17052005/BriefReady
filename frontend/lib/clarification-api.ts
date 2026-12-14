@@ -611,11 +611,72 @@ export interface ImplementationPhase {
 
 export type ImplementationPlanStatus = 'freelancer_review' | 'client_review' | 'approved'
 
+export type TimelineLifecycleStatus =
+  | 'AWAITING_FREELANCER_PLAN'
+  | 'GENERATING'
+  | 'DRAFT'
+  | 'SUBMITTED_FOR_CLIENT_REVIEW'
+  | 'CLIENT_FEEDBACK_RECEIVED'
+  | 'REVISION_IN_PROGRESS'
+  | 'APPROVED'
+  | 'FAILED'
+
+export type TimelineCommentType = 'COMMENT' | 'CHANGE_REQUEST' | 'FREELANCER_REPLY'
+
+export interface TimelinePhaseComment {
+  comment_id: string
+  plan_version: number
+  phase_id: string
+  author_id: string
+  author_name: string
+  author_role: 'CLIENT' | 'FREELANCER' | 'ADMIN'
+  comment_type: TimelineCommentType
+  body: string
+  status: 'OPEN' | 'RESOLVED'
+  created_at: string
+}
+
+export interface TimelinePhaseCommentPayload {
+  expected_version: number
+  phase_id: string
+  comment_type: TimelineCommentType
+  body: string
+}
+
+export interface TimelinePhaseEditItem {
+  id?: string
+  order: number
+  name: string
+  objective: string
+  tasks: string[]
+  deliverables: string[]
+  acceptance_criteria: string[]
+  depends_on?: string[]
+  related_requirement_ids?: string[]
+  duration_value?: number | null
+  duration_unit?: 'days' | 'weeks' | 'months'
+  start_date?: string | null
+  end_date?: string | null
+}
+
+export interface ImplementationPlanDraftUpdatePayload {
+  expected_version: number
+  summary?: string | null
+  phases: TimelinePhaseEditItem[]
+  submit_to_client?: boolean
+  submission_note?: string | null
+}
+
 export interface ImplementationPlan {
   plan_id: string
   session_id: string
   version: number
   status: ImplementationPlanStatus
+  timeline_lifecycle_status?: TimelineLifecycleStatus
+  author_id?: string | null
+  author_name?: string | null
+  client_feedback_received?: boolean
+  phase_comments?: TimelinePhaseComment[]
   summary: string
   phases: ImplementationPhase[]
   scope_change_requests: string[]
@@ -1377,6 +1438,32 @@ export function approveImplementationPlan(
 ): Promise<ImplementationPlan> {
   return request<ImplementationPlan>(
     `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/approvals`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+}
+
+export function updateImplementationPlanDraft(
+  sessionId: string,
+  payload: ImplementationPlanDraftUpdatePayload,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/draft`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+  )
+}
+
+export function listImplementationPlanVersions(sessionId: string): Promise<ImplementationPlan[]> {
+  return request<ImplementationPlan[]>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/versions`,
+  )
+}
+
+export function addTimelinePhaseComment(
+  sessionId: string,
+  payload: TimelinePhaseCommentPayload,
+): Promise<ImplementationPlan> {
+  return request<ImplementationPlan>(
+    `/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan/comments`,
     { method: 'POST', body: JSON.stringify(payload) },
   )
 }

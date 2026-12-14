@@ -3,8 +3,8 @@
 from fastapi import APIRouter, Body, Depends, HTTPException
 
 from app.api.dependencies import (
+    require_assigned_freelancer_or_admin,
     require_csrf,
-    require_project_owner_or_admin,
     require_project_read_access,
 )
 from app.integrations.ai_integration import IntegrationUnavailable
@@ -12,23 +12,28 @@ from app.schemas.auth_schema import AuthUser
 from app.schemas.implementation_plan_schema import (
     ImplementationPhaseCompletionRequest,
     ImplementationPlanApprovalRequest,
+    ImplementationPlanDraftUpdateRequest,
     ImplementationPlanFeedbackRequest,
     ImplementationPlanResponse,
     PhaseRevisionRequest,
     PhaseTransitionRequest,
     ProjectReviewRequest,
     ProjectReviewResponse,
+    TimelinePhaseCommentRequest,
 )
 from app.security.resource_access import SessionIdentifier
 from app.services.implementation_plan_service import (
+    add_timeline_phase_comment,
     approve_implementation_plan,
     complete_implementation_phase,
     generate_initial_implementation_plan,
     get_project_review,
     get_current_implementation_plan,
+    list_implementation_plan_versions,
     request_implementation_plan_adjustment,
     start_implementation_phase,
     submit_project_review,
+    update_freelancer_timeline_draft,
 )
 from app.services.project_progress_service import review_timeline_phase, submit_timeline_phase
 
@@ -46,13 +51,41 @@ def get_implementation_plan(
 @router.post("/{session_id}/implementation-plan", response_model=ImplementationPlanResponse)
 async def create_implementation_plan(
     session_id: SessionIdentifier,
-    actor: AuthUser = Depends(require_project_owner_or_admin),
+    actor: AuthUser = Depends(require_assigned_freelancer_or_admin),
     _: None = Depends(require_csrf),
 ) -> ImplementationPlanResponse:
     try:
         return await generate_initial_implementation_plan(session_id, actor)
     except IntegrationUnavailable as exc:
         raise HTTPException(status_code=503, detail="AI implementation planning is unavailable") from exc
+
+
+@router.put("/{session_id}/implementation-plan/draft", response_model=ImplementationPlanResponse)
+def update_implementation_plan_draft_route(
+    session_id: SessionIdentifier,
+    request: ImplementationPlanDraftUpdateRequest = Body(...),
+    actor: AuthUser = Depends(require_assigned_freelancer_or_admin),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    return update_freelancer_timeline_draft(session_id, request, actor)
+
+
+@router.get("/{session_id}/implementation-plan/versions", response_model=list[ImplementationPlanResponse])
+def list_implementation_plan_versions_route(
+    session_id: SessionIdentifier,
+    actor: AuthUser = Depends(require_project_read_access),
+) -> list[ImplementationPlanResponse]:
+    return list_implementation_plan_versions(session_id, actor)
+
+
+@router.post("/{session_id}/implementation-plan/comments", response_model=ImplementationPlanResponse)
+def add_implementation_plan_comment_route(
+    session_id: SessionIdentifier,
+    request: TimelinePhaseCommentRequest = Body(...),
+    actor: AuthUser = Depends(require_project_read_access),
+    _: None = Depends(require_csrf),
+) -> ImplementationPlanResponse:
+    return add_timeline_phase_comment(session_id, request, actor)
 
 
 @router.post(
