@@ -114,6 +114,17 @@ def get_settings() -> Settings:
         origin = settings.render_external_url.strip().rstrip("/")
         if origin and origin not in settings.frontend_origins:
             settings.frontend_origins = [*settings.frontend_origins, origin]
+    if (
+        settings.app_env == "production"
+        and not public_demo_enabled(settings)
+        and (
+            "https://briefready-1-fa52.onrender.com" in settings.frontend_origins
+            or (settings.render_external_url or "").strip().rstrip("/") == "https://briefready-ohq7.onrender.com"
+        )
+    ):
+        for custom_origin in ("https://gobriefready.xyz", "https://www.gobriefready.xyz"):
+            if custom_origin not in settings.frontend_origins:
+                settings.frontend_origins = [*settings.frontend_origins, custom_origin]
     return settings
 
 
