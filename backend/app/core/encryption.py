@@ -107,7 +107,27 @@ def encrypt_text(
     return f"{prefix}{encoded}"
 
 
-def decrypt_text(value: str | None, *, aad: str = "") -> str:
+def _candidate_aes_keys() -> list[bytes]:
+    """Return primary AES-256 key plus configured legacy fallback keys for backwards-compatible decryption."""
+    keys: list[bytes] = [_aes_key()]
+    settings = get_settings()
+    if settings.auth_encryption_key is not None and settings.auth_csrf_secret is not None:
+        csrf_raw = settings.auth_csrf_secret.get_secret_value().strip()
+        if csrf_raw:
+            csrf_key = hmac.new(csrf_raw.encode("utf-8"), b"briefready-aes-256-gcm-v1", hashlib.sha256).digest()
+            if csrf_key not in keys:
+                keys.append(csrf_key)
+    fallback_raw = getattr(settings, "auth_encryption_fallback_keys", None)
+    if isinstance(fallback_raw, str) and fallback_raw.strip():
+        for entry in fallback_raw.split(","):
+            if entry.strip():
+                k = _decode_key_material(entry)
+                if k not in keys:
+                    keys.append(k)
+    return keys
+
+
+def decrypt_text(value: str | None, *, aad: str = "", alternate_aads: tuple[str, ...] = ()) -> str:
     """Decrypt AES-256-GCM ciphertext while transparently passing through legacy plaintext."""
     if value is None:
         return ""
@@ -128,13 +148,28 @@ def decrypt_text(value: str | None, *, aad: str = "") -> str:
         if len(blob) < 28:
             raise ValueError("Ciphertext envelope too short")
         nonce, ciphertext = blob[:12], blob[12:]
-        aad_bytes = aad.encode("utf-8") if aad else None
-        plaintext_bytes = AESGCM(_aes_key()).decrypt(nonce, ciphertext, aad_bytes)
-        if compressed:
-            plaintext_bytes = zlib.decompress(plaintext_bytes)
-        return plaintext_bytes.decode("utf-8")
-    except (InvalidTag, ValueError, zlib.error, UnicodeDecodeError, binascii.Error) as exc:
+    except (ValueError, UnicodeEncodeError, binascii.Error) as exc:
         raise EncryptionError("Encrypted payload failed authentication or decoding") from exc
+
+    aad_candidates: list[str] = [aad]
+    for alt in alternate_aads:
+        if alt not in aad_candidates:
+            aad_candidates.append(alt)
+
+    last_exc: Exception | None = None
+    for key in _candidate_aes_keys():
+        for candidate_aad in aad_candidates:
+            aad_bytes = candidate_aad.encode("utf-8") if candidate_aad else None
+            try:
+                plaintext_bytes = AESGCM(key).decrypt(nonce, ciphertext, aad_bytes)
+                if compressed:
+                    plaintext_bytes = zlib.decompress(plaintext_bytes)
+                return plaintext_bytes.decode("utf-8")
+            except (InvalidTag, zlib.error, UnicodeDecodeError) as exc:
+                last_exc = exc
+                continue
+
+    raise EncryptionError("Encrypted payload failed authentication or decoding") from last_exc
 
 
 def encrypt_string_list(values: list[str] | None, *, aad: str = "") -> list[str]:
@@ -171,22 +206,24 @@ def encrypt_brief_document(doc: dict) -> dict:
 
 
 def decrypt_brief_document(doc: dict | None) -> dict | None:
-    """Decrypt narrative text fields from a persisted brief document (supports legacy plaintext)."""
+    """Decrypt narrative text fields from a persisted brief document (supports legacy plaintext & AAD migration)."""
     if doc is None:
         return None
     copy_doc = dict(doc)
     aad = _brief_aad(copy_doc)
+    session_id = str(copy_doc.get("clarification_session_id") or "").strip()
+    alt_aads: tuple[str, ...] = (f"brief:{session_id}", "") if session_id else ("",)
     if isinstance(copy_doc.get("original_request"), str):
-        copy_doc["original_request"] = decrypt_text(copy_doc["original_request"], aad=aad)
+        copy_doc["original_request"] = decrypt_text(copy_doc["original_request"], aad=aad, alternate_aads=alt_aads)
     if isinstance(copy_doc.get("problem_statement"), str):
-        copy_doc["problem_statement"] = decrypt_text(copy_doc["problem_statement"], aad=aad)
+        copy_doc["problem_statement"] = decrypt_text(copy_doc["problem_statement"], aad=aad, alternate_aads=alt_aads)
     brief_body = copy_doc.get("brief")
     if isinstance(brief_body, dict):
         next_brief = dict(brief_body)
         for field in ("overview", "scope"):
             val = next_brief.get(field)
             if isinstance(val, str):
-                next_brief[field] = decrypt_text(val, aad=aad)
+                next_brief[field] = decrypt_text(val, aad=aad, alternate_aads=alt_aads)
         copy_doc["brief"] = next_brief
     return copy_doc
 

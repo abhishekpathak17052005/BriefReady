@@ -1,9 +1,12 @@
 """Project chat service for assigned client-freelancer collaboration."""
 
 from datetime import datetime, timezone
+import logging
 from uuid import uuid4
 
-from app.core.encryption import decrypt_brief_document, decrypt_text, encrypt_text
+logger = logging.getLogger("briefready")
+
+from app.core.encryption import EncryptionError, decrypt_brief_document, decrypt_text, encrypt_text
 from app.database.mongodb import (
     briefs_collection,
     clarification_sessions_collection,
@@ -36,7 +39,17 @@ def _extract_project_context(session_doc: dict) -> tuple[str, str]:
     brief_id = session_doc.get("generated_brief_id")
     briefs = briefs_collection()
     if briefs is not None and isinstance(brief_id, str) and brief_id:
-        brief_doc = decrypt_brief_document(briefs.find_one({"clarification_session_id": session_id, "brief_id": brief_id}))
+        try:
+            brief_doc = decrypt_brief_document(
+                briefs.find_one({"clarification_session_id": session_id, "brief_id": brief_id})
+            )
+        except EncryptionError:
+            logger.warning(
+                "Could not decrypt brief for project chat context session_id=%s brief_id=%s; falling back to session request.",
+                session_id,
+                brief_id,
+            )
+            brief_doc = None
         if brief_doc and isinstance(brief_doc.get("brief"), dict):
             title = str(brief_doc["brief"].get("title", "")).strip()
             overview = str(brief_doc["brief"].get("overview", "")).strip()

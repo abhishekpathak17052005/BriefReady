@@ -10,7 +10,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from ai_engine.app.nodes.feasibility import FEASIBILITY_PROMPT_VERSION
-from app.core.encryption import decrypt_brief_document
+from app.core.encryption import EncryptionError, decrypt_brief_document
 from app.database.mongodb import (
     briefs_collection,
     clarification_sessions_collection,
@@ -135,6 +135,11 @@ def _load_linked_brief(brief_id: str | None, session_id: str) -> dict[str, Any] 
         document = decrypt_brief_document(
             briefs.find_one({"brief_id": brief_id, "clarification_session_id": session_id})
         )
+    except EncryptionError as exc:
+        logger.warning("Brief decryption failed session_id=%s brief_id=%s", session_id, brief_id)
+        raise DatabaseError(
+            "Stored brief could not be decrypted with the current encryption key. Regenerate the brief and try again."
+        ) from exc
     except Exception as exc:
         raise DatabaseError("Generated brief could not be retrieved") from exc
     if document is None:

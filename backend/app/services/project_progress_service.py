@@ -1476,14 +1476,13 @@ def retry_timeline_generation(
     session_id: SessionIdentifier,
     actor: AuthUser,
 ) -> ProjectActivationStatusResponse:
-    """Safely retry or resume timeline generation without creating duplicate plans or activation records."""
+    """Safely retry or resume timeline generation (assigned freelancer or admin only)."""
     started = perf_counter()
     session_doc = require_project_document(session_id, actor, access="read")
     sid = str(session_doc["_id"])
     assigned_ids = [str(x) for x in (session_doc.get("assigned_freelancer_ids") or []) if x]
-    is_owner = str(session_doc.get("owner_id") or "") == actor.id
-    if actor.role != "ADMIN" and not is_owner and actor.id not in assigned_ids:
-        raise ForbiddenError("You do not have permission to manage timeline generation for this project.")
+    if actor.role != "ADMIN" and (actor.role != "FREELANCER" or actor.id not in assigned_ids):
+        raise ForbiddenError("Only the assigned freelancer can generate or retry the project timeline.")
 
     plans_col = implementation_plans_collection()
     if plans_col is not None:
