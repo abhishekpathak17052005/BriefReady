@@ -201,6 +201,7 @@ export function FreelancerDiscoveryPage() {
 
   async function findMatches(event: FormEvent) {
     event.preventDefault()
+    if (matching || description.trim().length < 20) return
     setMatching(true)
     setMatchingError('')
     setRecommendations(null)
@@ -215,13 +216,13 @@ export function FreelancerDiscoveryPage() {
 
   const hints = recommendations?.requirements
   return (
-    <section className="flex flex-col gap-5">
-      <header className="glass-panel rounded-2xl border p-6 md:p-8">
+    <section className="@container flex min-w-0 flex-col gap-5">
+      <header className="glass-panel rounded-2xl border p-4 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Client workspace</p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">Freelancer Marketplace</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Find freelancers and development teams by expertise, experience, and project reviews.</p>
-        <form onSubmit={applyFilters} className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <label className="relative block md:col-span-2 xl:col-span-3">
+        <form onSubmit={applyFilters} className="mt-5 grid gap-3 @min-[30rem]:grid-cols-2 @min-[50rem]:grid-cols-3">
+          <label className="relative col-span-full block min-w-0">
             <span className="sr-only">Search by freelancer or team name</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by freelancer or team name" maxLength={120} className="h-11 w-full rounded-xl border border-white/80 bg-white/75 pl-10 pr-3 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
@@ -288,13 +289,18 @@ export function FreelancerDiscoveryPage() {
 
       <section className="glass-panel rounded-2xl border p-5 md:p-6">
         <div className="flex items-start gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-900"><Sparkles className="size-5" aria-hidden="true" /></span>
-          <div><h2 className="font-semibold">Match freelancers to a project</h2><p className="mt-1 text-sm text-muted-foreground">AI separates what you stated from optional suggestions. Suggestions never become confirmed requirements.</p></div>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-900"><Sparkles className="size-5" aria-hidden="true" /></span>
+          <div className="min-w-0"><h2 className="font-semibold">Match freelancers to a project</h2><p className="mt-1 text-sm text-muted-foreground">Describe your project to see providers with relevant skills and experience.</p></div>
         </div>
         <form onSubmit={findMatches} className="mt-4 space-y-3">
           <label className="sr-only" htmlFor="freelancer-project-description">Project description</label>
-          <textarea id="freelancer-project-description" value={description} onChange={(event) => setDescription(event.target.value)} minLength={20} maxLength={5000} rows={4} placeholder="Describe the project, its goals, and any skills or technologies you already know you need…" className="w-full resize-y rounded-xl border bg-white/75 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-          <div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">20–5,000 characters. Unstated implementation choices remain suggestions.</span><button type="submit" disabled={matching || description.trim().length < 20} className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><Sparkles className="size-4" aria-hidden="true" />{matching ? 'Finding matches…' : 'Recommend freelancers'}</button></div>
+          <textarea id="freelancer-project-description" aria-describedby="marketplace-description-help" value={description} onChange={(event) => setDescription(event.target.value)} minLength={20} maxLength={5000} required rows={4} placeholder="Describe the project, its goals, and any skills or technologies you already know you need…" className="w-full resize-y rounded-xl border bg-white/75 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span id="marketplace-description-help" className="text-xs text-muted-foreground">
+              {description.trim() && description.trim().length < 20 ? `Add ${20 - description.trim().length} more characters to find matches.` : 'Use 20–5,000 characters.'}
+            </span>
+            <button type="submit" disabled={matching || description.trim().length < 20} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 @min-[30rem]:w-auto"><Sparkles className="size-4 shrink-0" aria-hidden="true" />{matching ? 'Finding matches…' : 'Recommend freelancers'}</button>
+          </div>
         </form>
         {matchingError && <p role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{matchingError}</p>}
         {recommendations && <div className="mt-5 space-y-4 border-t pt-4">
@@ -303,7 +309,7 @@ export function FreelancerDiscoveryPage() {
             <div className="rounded-xl border bg-white/45 p-3"><p className="text-xs font-semibold">Stated by you</p><p className="mt-1 text-xs text-muted-foreground">{[...hints.explicit_skills, ...hints.explicit_technologies].join(' · ') || 'No specific skills or technologies detected.'}</p>{hints.project_domain && <p className="mt-1 text-xs text-muted-foreground">Domain: {hints.project_domain}</p>}</div>
             <div className="rounded-xl border bg-amber-50/50 p-3"><p className="text-xs font-semibold">AI suggestions (optional)</p><p className="mt-1 text-xs text-muted-foreground">{[...hints.suggested_skills, ...hints.suggested_technologies].join(' · ') || 'No additional suggestions.'}</p></div>
           </div>}
-          {recommendations.recommendations.length ? <div className="grid gap-4 lg:grid-cols-2">{recommendations.recommendations.map(({ freelancer, reasons }) => <FreelancerCard key={freelancer.id} freelancer={freelancer} reasons={reasons} onChoose={chooseProject} />)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No active profiles matched the extracted expertise. Try broadening the project description or browse the directory below.</p>}
+          {recommendations.recommendations.length ? <div className="grid gap-4 @min-[40rem]:grid-cols-2">{recommendations.recommendations.map(({ freelancer, reasons }) => <FreelancerCard key={freelancer.id} freelancer={freelancer} reasons={reasons} onChoose={chooseProject} />)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No active profiles matched the extracted expertise. Try broadening the project description or browse the directory below.</p>}
         </div>}
       </section>
 
@@ -313,13 +319,13 @@ export function FreelancerDiscoveryPage() {
       </div>
       {error ? <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error} <button type="button" className="underline" onClick={() => setAppliedFilters((current) => ({ ...current }))}>Try again</button></p>
         : loading ? <div role="status" className="glass-panel animate-pulse rounded-xl border p-6 text-sm text-muted-foreground">Loading available profiles…</div> : result?.items.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{result.items.map((freelancer) => <FreelancerCard key={freelancer.id} freelancer={freelancer} onChoose={chooseProject} />)}</div>
+          <div className="grid gap-4 @min-[34rem]:grid-cols-2 @min-[58rem]:grid-cols-3">{result.items.map((freelancer) => <FreelancerCard key={freelancer.id} freelancer={freelancer} onChoose={chooseProject} />)}</div>
         ) : <div className="glass-panel rounded-2xl border border-dashed p-10 text-center"><Users className="mx-auto size-8 text-muted-foreground" aria-hidden="true" /><h3 className="mt-3 font-semibold">No profiles found</h3><p className="mt-1 text-sm text-muted-foreground">Try broadening your filters.</p></div>}
-      <nav aria-label="Freelancer pages" className="flex items-center justify-between">
+      {result && (offset > 0 || result.total > PAGE_SIZE) && <nav aria-label="Freelancer pages" className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} className="rounded-lg border bg-white/75 px-3 py-2 text-sm disabled:opacity-40">Previous</button>
         <span className="text-xs text-muted-foreground">{result && result.total > 0 ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, result.total)} of ${result.total}` : '0 results'}</span>
         <button type="button" disabled={loading || !result || offset + PAGE_SIZE >= result.total} onClick={() => setOffset(offset + PAGE_SIZE)} className="rounded-lg border bg-white/75 px-3 py-2 text-sm disabled:opacity-40">Next</button>
-      </nav>
+      </nav>}
     </section>
   )
 }

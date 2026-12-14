@@ -24,10 +24,10 @@ export function MarketplaceFilterFields({ filters, onChange }: {
   filters: MarketplaceFilters
   onChange: (changes: Partial<MarketplaceFilters>) => void
 }) {
-  const selectClass = 'mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm font-normal text-foreground'
+  const selectClass = 'mt-1.5 h-10 w-full min-w-0 rounded-lg border bg-white/75 px-3 text-sm font-normal text-foreground'
   return (
     <>
-      <label className="text-xs font-semibold text-foreground">
+      <label className="min-w-0 text-xs font-semibold text-foreground">
         Provider type
         <select className={selectClass} value={filters.providerType} onChange={(event) => onChange({ providerType: event.target.value as MarketplaceFilters['providerType'] })}>
           <option value="">Freelancers and teams</option>
@@ -35,7 +35,7 @@ export function MarketplaceFilterFields({ filters, onChange }: {
           <option value="team">Development teams</option>
         </select>
       </label>
-      <label className="text-xs font-semibold text-foreground">
+      <label className="min-w-0 text-xs font-semibold text-foreground">
         Minimum project rating
         <select className={selectClass} value={filters.minimumRating} onChange={(event) => onChange({ minimumRating: event.target.value })}>
           <option value="">Any rating</option>
@@ -45,7 +45,7 @@ export function MarketplaceFilterFields({ filters, onChange }: {
           <option value="5">5 only</option>
         </select>
       </label>
-      <label className="text-xs font-semibold text-foreground">
+      <label className="min-w-0 text-xs font-semibold text-foreground">
         Sort by
         <select className={selectClass} value={filters.sortBy} onChange={(event) => onChange({ sortBy: event.target.value as FreelancerSort })}>
           <option value="name">Name</option>
