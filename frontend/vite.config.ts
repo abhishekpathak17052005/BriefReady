@@ -31,11 +31,36 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       {
-        name: 'briefready-password-reset-pages',
+        name: 'briefready-static-spa-routes',
         async writeBundle({ dir }) {
           if (!dir) return
-          // Password reset links must open directly on static hosts that lack an SPA rewrite.
-          await Promise.all(['forgot-password', 'reset-password'].map(async (route) => {
+          // Static routes must open directly on page refresh even on static hosts lacking an SPA rewrite rule.
+          const staticRoutes = [
+            'sign-in',
+            'sign-up',
+            'forgot-password',
+            'reset-password',
+            'help-center',
+            'privacy-ai',
+            'terms-of-use',
+            'project-agreement',
+            'dashboard',
+            'dashboard/projects',
+            'dashboard/find-freelancers',
+            'dashboard/approved',
+            'dashboard/briefs',
+            'dashboard/clarifications',
+            'dashboard/new',
+            'dashboard/pending',
+            'dashboard/profile',
+            'dashboard/project-requests',
+            'dashboard/assigned',
+            'dashboard/availability',
+            'dashboard/admin',
+            'dashboard/settings',
+            'dashboard/help',
+          ]
+          await Promise.all(staticRoutes.map(async (route) => {
             const routeDir = resolve(dir, route)
             await mkdir(routeDir, { recursive: true })
             await copyFile(resolve(dir, 'index.html'), resolve(routeDir, 'index.html'))
