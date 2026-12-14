@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     frontend_origins: list[str] = ["http://localhost:5173"]
     frontend_url: str = "http://localhost:5173"
     app_url: str | None = None
+    render_external_url: str | None = None
     cors_origins: str | None = None
     ai_module: str = "ai_engine.app.services.ai_service"
     ai_function: str = "generate_project_brief"
@@ -35,6 +36,7 @@ class Settings(BaseSettings):
     resend_from_name: str = "BriefReady"
     support_email: str | None = None
     enable_demo_accounts: bool = False
+    enable_public_demo: bool = False
     demo_client_password: SecretStr | None = None
     demo_freelancer_password: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
@@ -96,9 +98,22 @@ def get_settings() -> Settings:
         )
     ):
         settings.frontend_origins = [settings.app_url.strip().rstrip("/")]
+    elif public_demo_enabled(settings) and settings.render_external_url:
+        settings.frontend_origins = [settings.render_external_url.strip().rstrip("/")]
     elif settings.frontend_url:
         settings.frontend_origins = [settings.frontend_url]
     return settings
+
+
+def public_demo_enabled(settings: Settings) -> bool:
+    return (
+        settings.enable_public_demo
+        and settings.app_env == "production"
+        and settings.mongodb_database == "briefready_public_demo"
+        and settings.auth_cookie_secure is not False
+        and settings.auth_cookie_domain is None
+        and not settings.resend_api_key
+    )
 
 
 def _has_nonempty_secret(value: object) -> bool:

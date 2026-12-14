@@ -1,6 +1,7 @@
 import { API_BASE_URL as API_BASE, isLoopbackHost } from './api-base'
 
 export type AuthRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
+export type DemoRole = 'client' | 'freelancer'
 export interface AuthUser { id: string; full_name: string; email: string; role: AuthRole; status: 'ACTIVE'; mfa_enabled?: boolean }
 export interface AuthResult { user: AuthUser }
 export interface AuthLoginResult {
@@ -198,12 +199,29 @@ export function canShowDemoLogin(): boolean {
     && isLoopbackHost(new URL(API_BASE).hostname)
 }
 
-export async function demoLogin(role: 'client' | 'freelancer'): Promise<AuthResult> {
+export function publicDemoLink(role: DemoRole): string | null {
+  const configuredUrl = import.meta.env.VITE_PUBLIC_DEMO_URL?.trim()
+  if (!configuredUrl || !URL.canParse(configuredUrl)) return null
+  const url = new URL(configuredUrl)
+  if (url.protocol !== 'https:' || url.username || url.password) return null
+  const link = new URL('/sign-in', url.origin)
+  link.searchParams.set('demo', role)
+  return link.href
+}
+
+export async function isPublicDemoEnabled(): Promise<boolean> {
+  if (!import.meta.env.PROD || API_BASE) return false
+  const response = await request('/api/v1/auth/public-demo')
+  const body = await decode(response)
+  return body?.enabled === true
+}
+
+export async function demoLogin(role: DemoRole, publicDemo = false): Promise<AuthResult> {
   let result: AuthResult
   try {
-    result = await mutate(`demo-login/${role}`)
+    result = await mutate(`${publicDemo ? 'public-demo' : 'demo-login'}/${role}`)
   } catch (cause) {
-    if (cause instanceof AuthRequestError && cause.status === 404) {
+    if (!publicDemo && cause instanceof AuthRequestError && cause.status === 404) {
       throw new Error('Quick demo access is disabled. Start the local backend in development mode with ENABLE_DEMO_ACCOUNTS=true.')
     }
     throw cause
