@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-003",
+  "type": "perf",
+  "description": "Frontend loading improvements and cleanup: fix unstable useEffect deps in ClarificationSessionPage that cause re-fetching brief/feasibility on every question answer; add debounce to focus-triggered feasibility refetch; add AbortController cancellation to session fetch; create SectionErrorBoundary component; split project-progress-workspace per-section error state; delete two dead code files (dashboard/page.tsx and overview.tsx). Independent of FEAT-001 and FEAT-002.",
+  "status": "pending",
+  "steps": [
+    "Step 1 — Fix useEffect dep array in ClarificationSessionPage. In frontend/components/app/clarification-session.tsx: in the second useEffect (loads brief + feasibility), change the dependency array from [session?.session_id, session?.revision, session?.generated_brief_id, saving, user?.role] to [session?.session_id, session?.generated_brief_id, user?.role]. Add a useRef<boolean> hasFetchedRef initialized to false; set to true after the first successful fetch; skip refetch if true and session?.generated_brief_id has not changed from last run (compare with a ref).",
+    "Step 2 — Debounce focus-triggered refetch. In frontend/components/app/clarification-session.tsx: in the focus/visibilitychange useEffect (~line 477), add a `lastFetchedRef = useRef<number>(0)`. In refreshLatestReport, check `if (Date.now() - lastFetchedRef.current < 60_000) return`. Set `lastFetchedRef.current = Date.now()` on successful fetch.",
+    "Step 3 — AbortController for session fetch. In frontend/lib/clarification-api.ts: update getClarificationSession, getSessionFeasibility, getClarificationBrief to accept optional `signal?: AbortSignal` and pass it in the RequestInit to request(). In frontend/components/app/clarification-session.tsx first useEffect: create `const controller = new AbortController()` and pass `controller.signal` to getClarificationSession. Add `controller.abort()` to cleanup.",
+    "Step 4 — Create SectionErrorBoundary. Create frontend/components/ui/section-error-boundary.tsx as a React class component ErrorBoundary. Props: { children, fallback?: string }. On error, render a styled inline alert with the fallback message. Wrap FeasibilityDashboard usage in clarification-session.tsx with <SectionErrorBoundary fallback='Feasibility data could not be loaded'>.",
+    "Step 5 — Per-section errors in ProjectProgressWorkspace. In frontend/components/app/project-progress-workspace.tsx: replace the single `error` state used for all data with `detailError`, `paymentsError`, `chatError` states. Each section of the workspace reads and displays its own error without blocking other sections.",
+    "Step 6 — Delete dead code files. Delete frontend/app/dashboard/page.tsx and frontend/components/app/overview.tsx. These are confirmed unreachable: router.tsx renders WorkspaceOverview at /dashboard for all authenticated roles and never imports DashboardPage or Overview. Run npm run build to confirm no import errors.",
+    "Step 7 — Reduce submit state renders. In frontend/components/app/clarification-session.tsx: group saving, answerMutationStatus, answerMutationMessage, lastFailedSkipped into a single useReducer with actions SUBMIT_START, SUBMIT_SUCCESS, SUBMIT_ERROR, SUBMIT_RESET. Update all callers that set those states."
+  ],
+  "acceptance_criteria": [
+    "cd /Users/adityak/Projects/BriefReady/frontend && npm run build — succeeds with zero TypeScript errors",
+    "ClarificationSessionPage second useEffect does not list session.revision in its dependency array",
+    "frontend/app/dashboard/page.tsx and frontend/components/app/overview.tsx do not exist",
+    "frontend/components/ui/section-error-boundary.tsx exists and exports a default ErrorBoundary",
+    "project-progress-workspace.tsx has detailError, paymentsError, chatError as separate state"
+  ],
+  "verification": [
+    "cd /Users/adityak/Projects/BriefReady/frontend && npm run build"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

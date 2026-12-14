@@ -141,6 +141,7 @@ def _load_linked_brief(brief_id: str | None, session_id: str) -> dict[str, Any] 
             "Stored brief could not be decrypted with the current encryption key. Regenerate the brief and try again."
         ) from exc
     except Exception as exc:
+        logger.error("Brief retrieval failed unexpectedly session_id=%s brief_id=%s error=%s", session_id, brief_id, type(exc).__name__)
         raise DatabaseError("Generated brief could not be retrieved") from exc
     if document is None:
         return None

@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-002",
+  "type": "perf",
+  "description": "Backend DB and AI optimizations: add compound MongoDB indexes for feasibility_reports(session_id, report_version) and confirm implementation_plans sort index; add projections to list_my_chat_threads session query; fix generate_timeline_from_executed_agreement to actually invoke AI in async FastAPI context (currently always falls through to fallback because loop is not None in async FastAPI); add idempotency guard for concurrent feasibility insert; trim _current_material context to prevent oversized AI prompts. These are independent of FEAT-001.",
+  "status": "pending",
+  "steps": [
+    "Step 1 — Compound index for feasibility_reports. In backend/app/database/mongodb.py _create_indexes(): after `database['feasibility_reports'].create_index('session_id', background=True)` add `database['feasibility_reports'].create_index([('session_id', 1), ('report_version', -1)], background=True)`. This covers _list_session_reports() which sorts by report_version descending.",
+    "Step 2 — Projection for list_my_chat_threads. In backend/app/services/project_chat_service.py list_my_chat_threads(): change `sessions.find(project_list_query(actor))` to `sessions.find(project_list_query(actor), {'_id': 1, 'session_id': 1, 'owner_id': 1, 'assigned_freelancer_ids': 1, 'generated_brief_id': 1, 'original_request': 1, 'updated_at': 1})`. Verify all fields accessed on session_docs are in the projection.",
+    "Step 3 — Fix async timeline generation. In backend/app/services/implementation_plan_service.py generate_timeline_from_executed_agreement(): convert to `async def`. Replace the `try: loop = asyncio.get_running_loop() ...` block with direct `draft = await asyncio.wait_for(_generate_draft(material), timeout=20.0)` wrapped in try/except. Update the caller in project_progress_service.py activate_executed_agreement_resilient() to `await generate_timeline_from_executed_agreement(...)` and convert that function to `async def`. Update start_working_on_assigned_project() and retry_timeline_generation() to `async def`. Update the route handlers in project_progress_routes.py to `async def`.",
+    "Step 4 — Idempotency for concurrent feasibility inserts. In backend/app/services/feasibility_service.py assess_clarification_session_feasibility(): change `reports.insert_one(document)` to use `reports.replace_one({'_id': storage_id}, document, upsert=True)` so concurrent duplicate requests do not cause DuplicateKeyError.",
+    "Step 5 — Context cap for large sessions. In backend/app/services/implementation_plan_service.py _current_material(): after building confirmed/unresolved_requirements and unresolved_questions lists, add truncation with log warning: `if len(confirmed) > 40: logger.warning(...); confirmed = confirmed[:40]`. Same for unresolved_requirements > 20 and unresolved_questions > 15."
+  ],
+  "acceptance_criteria": [
+    "cd /Users/adityak/Projects/BriefReady/backend && python -m pytest tests/ -q — all pass",
+    "generate_timeline_from_executed_agreement is async def and correctly awaits _generate_draft",
+    "list_my_chat_threads passes a projection dict to sessions.find()",
+    "feasibility_reports collection has compound index on (session_id, report_version)"
+  ],
+  "verification": [
+    "cd /Users/adityak/Projects/BriefReady/backend && python -m pytest tests/ -q"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

@@ -1,0 +1,7 @@
+{
+  "task_id": "task-briefready-deploy-prep",
+  "task_description": "Comprehensive performance optimization, reliability fix, and safe cleanup of BriefReady: fix 3 confirmed bugs (AES-GCM AAD mismatch, feasibility 503, string-as-list deliverables), add MongoDB compound indexes and projections, fix async timeline generation, stabilize frontend useEffect deps, add error isolation, delete dead code.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from typing_extensions import Annotated
 
 
@@ -83,6 +83,13 @@ class GeminiImplementationPhaseDraft(BaseModel):
     acceptance_criteria: list[str] = Field(default_factory=list)
     depends_on: list[str] = Field(default_factory=list)
     related_requirement_ids: list[str] = Field(default_factory=list)
+
+    @field_validator("tasks", "deliverables", "acceptance_criteria", mode="before")
+    @classmethod
+    def _coerce_str_to_list(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [v] if v.strip() else []
+        return v
 
 
 class GeminiImplementationPlanDraft(BaseModel):

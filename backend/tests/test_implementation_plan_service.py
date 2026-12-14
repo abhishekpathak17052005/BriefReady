@@ -83,6 +83,63 @@ def _draft(summary):
     }
 
 
+import pytest
+
+from ai_engine.app.nodes.implementation_plan import _clean_str_list, _normalize_plan_output
+
+
+def test_normalize_plan_output_handles_string_deliverable():
+    """Bug C regression: _normalize_plan_output must coerce a bare string deliverable into a list."""
+    raw_phases = [
+        {
+            "id": "PHASE-01",
+            "order": 1,
+            "name": "Scope Definition",
+            "objective": "Define and document the confirmed project scope.",
+            "tasks": ["Gather confirmed requirements"],
+            "deliverables": "Signed scope deliverable package",  # bare string — the malformed input
+            "acceptance_criteria": ["Scope document reviewed"],
+            "depends_on": [],
+            "related_requirement_ids": ["REQ-001"],
+        },
+        {
+            "id": "PHASE-02",
+            "order": 2,
+            "name": "Implementation",
+            "objective": "Implement the confirmed project scope requirements.",
+            "tasks": ["Implement core features"],
+            "deliverables": ["Working implementation"],
+            "acceptance_criteria": ["All requirements met"],
+            "depends_on": ["PHASE-01"],
+            "related_requirement_ids": ["REQ-001"],
+        },
+    ]
+    context = {
+        "confirmed_requirements": [{"id": "REQ-001", "requirement": "Confirmed scope"}],
+        "selected_answers": [],
+    }
+    result = _normalize_plan_output(
+        {"summary": "Two-phase plan for scope work and delivery.", "phases": raw_phases}, context
+    )
+    assert len(result.phases) == 2
+    deliverables = result.phases[0].deliverables
+    assert isinstance(deliverables, list), "deliverables must be a list, not a string"
+    assert len(deliverables) == 1
+    assert len(deliverables[0]) >= 3
+
+
+def test_clean_str_list_rejects_single_char_items():
+    """Bug C regression: individual bullet characters must not pass the min_len=3 filter."""
+    result = _clean_str_list(["•", "M", "o"], min_len=3, max_len=400, max_items=12, fallback=[])
+    assert result == [], f"Expected empty list but got {result!r}"
+
+
+def test_clean_str_list_accepts_bare_string():
+    """Bug C regression: a bare string passed to _clean_str_list must be treated as a single item."""
+    result = _clean_str_list("Milestone deliverable package", min_len=3, max_len=400, max_items=12, fallback=[])
+    assert result == ["Milestone deliverable package"]
+
+
 def test_client_freelancer_plan_review_revision_and_dual_approval():
     async def run_workflow():
         session_id = "project-1"

@@ -212,7 +212,9 @@ def decrypt_brief_document(doc: dict | None) -> dict | None:
     copy_doc = dict(doc)
     aad = _brief_aad(copy_doc)
     session_id = str(copy_doc.get("clarification_session_id") or "").strip()
-    alt_aads: tuple[str, ...] = (f"brief:{session_id}", "") if session_id else ("",)
+    brief_id_field = str(copy_doc.get("brief_id") or "").strip()
+    alt_aad_set = {f"brief:{session_id}", f"brief:{brief_id_field}", ""}
+    alt_aads = tuple(a for a in alt_aad_set if a != aad)
     if isinstance(copy_doc.get("original_request"), str):
         copy_doc["original_request"] = decrypt_text(copy_doc["original_request"], aad=aad, alternate_aads=alt_aads)
     if isinstance(copy_doc.get("problem_statement"), str):

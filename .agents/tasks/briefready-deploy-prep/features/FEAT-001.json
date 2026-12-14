@@ -1,0 +1,25 @@
+{
+  "id": "FEAT-001",
+  "type": "fix",
+  "description": "Fix three confirmed bugs: (A) AES-GCM InvalidTag on GET /chats and GET /messages — expand alternate AADs in decrypt_brief_document to include brief_id field variants; (B) Feasibility 503 — caused by EncryptionError from Bug A leaking through generic except; (C) ImplementationPlanDraft ValidationError with single-char deliverables — coerce string to list in _clean_str_list and add field validator on GeminiImplementationPhaseDraft. Add regression tests for A and C.",
+  "status": "completed",
+  "steps": [
+    "Step 1 — Fix Bug A. In backend/app/core/encryption.py, decrypt_brief_document() near line 226: replace `alt_aads: tuple[str, ...] = (f'brief:{session_id}', '') if session_id else ('',)` with logic that also includes `f'brief:{brief_id_field}'` where `brief_id_field = str(copy_doc.get('brief_id') or '').strip()`. Final: `alt_aad_set = {f'brief:{session_id}', f'brief:{brief_id_field}', ''}` then `alt_aads = tuple(a for a in alt_aad_set if a != aad)`. Run existing encryption tests to confirm.",
+    "Step 2 — Fix Bug B. In backend/app/services/feasibility_service.py, _load_linked_brief() (~line 113): add `logger.error(...)` to the generic `except Exception` branch to surface unexpected errors clearly. This bug is resolved by Bug A fix; the EncryptionError path already has specific handling. Confirm the specific EncryptionError catch comes before the generic `except Exception`.",
+    "Step 3 — Fix Bug C part 1. In backend/ai_engine/app/nodes/implementation_plan.py, _clean_str_list() (line 10): add `if isinstance(values, str): values = [values]` as the first line of the function body, before `cleaned = []`.",
+    "Step 4 — Fix Bug C part 2. In backend/app/schemas/implementation_plan_schema.py, GeminiImplementationPhaseDraft class: add a @field_validator on 'tasks', 'deliverables', 'acceptance_criteria' with mode='before' that wraps a bare str in a list: `if isinstance(v, str): return [v] if v.strip() else []`.",
+    "Step 5 — Add regression test for Bug A. In backend/tests/test_freelancer_timeline_and_encryption.py: add test_decrypt_brief_uses_brief_id_as_alternate_aad. Encrypt a doc with brief_id='BR-TESTID' and clarification_session_id='sess-uuid-1' (AAD='brief:BR-TESTID'). Then try decrypting a doc where brief_id='sess-uuid-1' (AAD would be 'brief:sess-uuid-1') but ciphertext was encrypted with 'brief:BR-TESTID'. Assert decrypt succeeds via alternate AAD.",
+    "Step 6 — Add regression test for Bug C. In backend/tests/test_implementation_plan_service.py: add test_normalize_plan_output_handles_string_deliverable. Build raw phase with deliverables as string 'Signed scope deliverable package'. Call _normalize_plan_output with that phase. Assert output deliverables is a list with length==1 and deliverables[0] length >= 3."
+  ],
+  "acceptance_criteria": [
+    "cd /Users/adityak/Projects/BriefReady/backend && python -m pytest tests/test_freelancer_timeline_and_encryption.py tests/test_security_controls.py tests/test_implementation_plan_service.py tests/test_feasibility_service.py -q — all pass including two new tests",
+    "decrypt_brief_document(doc) where doc has brief_id='BR-XXXX' and clarification_session_id='sess-1' succeeds regardless of which field was used as the AAD at encryption time",
+    "_clean_str_list(['•', 'M', 'o'], min_len=3, ...) returns empty list (not individual chars)",
+    "_clean_str_list('Milestone deliverable package', min_len=3, ...) returns ['Milestone deliverable package']"
+  ],
+  "verification": [
+    "cd /Users/adityak/Projects/BriefReady/backend && python -m pytest tests/test_freelancer_timeline_and_encryption.py tests/test_security_controls.py tests/test_implementation_plan_service.py tests/test_feasibility_service.py -v"
+  ],
+  "blocked_reason": null,
+  "findings": "Bug A: decrypt_brief_document built alt_aads only from clarification_session_id, missing the brief_id field. Documents encrypted with brief_id as the AAD source (when session_id was blank at write time) could not be decrypted when session_id was later populated, causing InvalidTag. Fix: build alt_aad_set from both fields plus empty string. Bug B: the generic except in _load_linked_brief was silently swallowing EncryptionError exceptions that escaped the specific handler (which only caught EncryptionError from decrypt_brief_document directly); root cause was Bug A. Fix: added logger.error to generic branch; Bug A fix stops the EncryptionError from reaching it in normal operation. Bug C: GeminiImplementationPlanDraft phases with string deliverables/tasks/acceptance_criteria bypassed _clean_str_list (called with p.get('deliverables') which returned a str, then 'str or []' evaluated to the string itself, and iterating a string yields individual characters). Fixed in two layers: _clean_str_list wraps bare str in a list; GeminiImplementationPhaseDraft field_validator coerces str to list before Pydantic list parsing. All 21 tests pass (21 passed, 0 failed)."
+}
