@@ -20,6 +20,7 @@ const api = await vite.ssrLoadModule('/lib/clarification-api.ts')
 const { ROLE_NAV } = await vite.ssrLoadModule('/components/app/nav-config.ts')
 const { roleCanAccessDashboardPath } = await vite.ssrLoadModule('/lib/auth-navigation.ts')
 const { ProjectRequestsPage } = await vite.ssrLoadModule('/components/app/project-requests-page.tsx')
+const { FreelancerDiscoveryPage } = await vite.ssrLoadModule('/components/app/freelancer-discovery.tsx')
 
 test('Freelancer navigation and RBAC include Project Requests before Assigned Projects', () => {
   const freelancerLinks = ROLE_NAV.FREELANCER.map((item) => item.href)
@@ -54,6 +55,43 @@ test('ProjectRequestsPage renders header and filters cleanly', () => {
   assert.ok(html.includes('Ready for Agreement'))
   assert.ok(html.includes('Rejected'))
   assert.ok(html.includes('Withdrawn'))
+})
+
+test('Clients can navigate to the marketplace and see the provider, rating, and experience filters', () => {
+  const path = '/dashboard/find-freelancers'
+  assert.ok(ROLE_NAV.CLIENT.some((item) => item.href === path))
+  assert.equal(roleCanAccessDashboardPath('CLIENT', path), true)
+  assert.equal(roleCanAccessDashboardPath('FREELANCER', path), false)
+  const html = renderToStaticMarkup(
+    React.createElement(MemoryRouter, { initialEntries: [path] }, React.createElement(FreelancerDiscoveryPage)),
+  )
+  assert.match(html, /Freelancer Marketplace/)
+  assert.match(html, /Development teams/)
+  assert.match(html, /Minimum project rating/)
+  assert.match(html, /Most experienced/)
+})
+
+test('Marketplace sends directory filters and uses the selected provider account for the proposal draft', async () => {
+  const calls = []
+  const originalFetch = globalThis.fetch
+  const originalDocument = globalThis.document
+  globalThis.document = { cookie: 'briefready_csrf=test-csrf-token' }
+  globalThis.fetch = async (url, init) => {
+    calls.push([String(url), init])
+    return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  try {
+    await api.listFreelancers({ provider_type: 'team', min_rating: 4.5, sort_by: 'rating', min_experience: 4 })
+    await api.createOrResumeProposalDraft('project-1', { freelancer_id: 'team-lead-1' })
+    assert.ok(calls[0][0].endsWith('/api/v1/users/freelancers?min_experience=4&min_rating=4.5&provider_type=team&sort_by=rating'))
+    assert.ok(calls[1][0].endsWith('/api/v1/clarification-sessions/project-1/proposals/draft'))
+    assert.deepEqual(JSON.parse(calls[1][1].body), { freelancer_id: 'team-lead-1' })
+    assert.equal(calls[1][1].headers['X-CSRF-Token'], 'test-csrf-token')
+  } finally {
+    globalThis.fetch = originalFetch
+    globalThis.document = originalDocument
+  }
 })
 
 test('Project request API client helpers call expected endpoints and include CSRF headers', async () => {

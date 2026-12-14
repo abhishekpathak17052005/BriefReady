@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 
@@ -9,7 +10,7 @@ from app.schemas.profile_schema import (
     FreelancerRecommendationResponse,
     ProjectRequirementExtraction,
 )
-from app.services.freelancer_directory_service import active_freelancer_candidates
+from app.services.freelancer_directory_service import active_freelancer_candidates, freelancer_rating_summaries
 
 logger = logging.getLogger("briefready")
 
@@ -145,7 +146,7 @@ async def recommend_freelancers(payload: FreelancerRecommendationRequest) -> Fre
     candidates = active_freelancer_candidates()
     method = "gemini"
     try:
-        requirements = await _extract_requirements(payload.project_description)
+        requirements = await asyncio.wait_for(_extract_requirements(payload.project_description), timeout=15)
     except Exception as exc:
         logger.warning("Freelancer project requirement extraction fell back: %s", type(exc).__name__)
         method = "deterministic_fallback"
@@ -155,14 +156,23 @@ async def recommend_freelancers(payload: FreelancerRecommendationRequest) -> Fre
     for candidate in candidates:
         score, reasons = _matches(candidate, requirements)
         if score > 0:
-            ranked.append((score, candidate.full_name.casefold(), candidate.id,
-                           _relevant_portfolio(candidate, requirements), reasons))
-    ranked.sort(key=lambda item: (-item[0], item[1], item[2]))
+            ranked.append((score, candidate, reasons))
+    ratings = freelancer_rating_summaries([candidate.id for _, candidate, _ in ranked])
+    ranked.sort(key=lambda item: (
+        -item[0],
+        -ratings.get(item[1].id, {}).get("rating_average", 0),
+        -ratings.get(item[1].id, {}).get("rating_count", 0),
+        item[1].full_name.casefold(),
+        item[1].id,
+    ))
     return FreelancerRecommendationResponse(
         requirements=requirements,
         extraction_method=method,
         recommendations=[
-            FreelancerRecommendation(freelancer=candidate, reasons=reasons)
-            for _, _, _, candidate, reasons in ranked[:20]
+            FreelancerRecommendation(
+                freelancer=_relevant_portfolio(candidate, requirements).model_copy(update=ratings.get(candidate.id, {})),
+                reasons=reasons[:8],
+            )
+            for _, candidate, reasons in ranked[:20]
         ],
     )

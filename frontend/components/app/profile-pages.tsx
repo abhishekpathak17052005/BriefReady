@@ -28,6 +28,7 @@ import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-
 import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
 import {
   ApiRequestError,
+  freelancerRatingLabel,
   getClientPublicProfile,
   getFreelancerPublicProfile,
   getMyProfile,
@@ -276,7 +277,7 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
           <ProfileAvatar name={profile.full_name} photoUrl={profile.photo_url} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-bold tracking-tight text-foreground">{profile.full_name}</h2>
+              <h2 className="break-words text-xl font-bold tracking-tight text-foreground">{profile.team?.name ?? profile.full_name}</h2>
               <span
                 className={cn(
                   'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
@@ -288,10 +289,12 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
                 {profile.availability_status === 'ACTIVE' ? 'Available for new projects' : 'Currently unavailable'}
               </span>
             </div>
+            {profile.team && <p className="mt-1 text-sm text-muted-foreground">Development team of {profile.team.size} · Led by {profile.full_name}</p>}
             <p className="mt-1 text-sm font-medium text-primary">
               {profile.headline || 'Professional headline not added yet'}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+              <span>{freelancerRatingLabel(profile)}{profile.team && !!profile.rating_count ? ' for the team lead' : ''}</span>
               {profile.location && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="size-3.5" aria-hidden="true" />
@@ -301,13 +304,18 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
               {profile.years_of_experience !== null && (
                 <span className="inline-flex items-center gap-1">
                   <Briefcase className="size-3.5" aria-hidden="true" />
-                  {profile.years_of_experience} year{profile.years_of_experience === 1 ? '' : 's'} experience
+                  {profile.years_of_experience} year{profile.years_of_experience === 1 ? '' : 's'} experience{profile.team ? ' (team lead)' : ''}
                 </span>
               )}
             </div>
           </div>
         </div>
       </header>
+
+      {profile.team?.summary && <section>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">About the team</h3>
+        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{profile.team.summary}</p>
+      </section>}
 
       <section>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">About</h3>
@@ -622,6 +630,7 @@ export function MyProfilePage() {
         years_of_experience: p.years_of_experience,
         preferred_project_types: p.preferred_project_types,
         portfolio: p.portfolio,
+        team: p.team ?? null,
         availability_status: p.availability_status,
         preferred_budget_range: p.preferred_budget_range,
         preferred_project_duration: p.preferred_project_duration,
@@ -1007,6 +1016,42 @@ export function MyProfilePage() {
                   className="mt-1.5 w-full rounded-lg border bg-white p-3 text-sm"
                 />
               </label>
+
+              <fieldset className="space-y-3 rounded-xl border p-4">
+                <legend className="px-1 text-sm font-semibold">Marketplace listing</legend>
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(flForm.team)}
+                    onChange={(event) => setFlForm({ ...flForm, team: event.target.checked ? (freelancer.team ?? { name: '', size: 2, summary: '' }) : null })}
+                    className="size-4"
+                  />
+                  List as a development team
+                </label>
+                {flForm.team && <>
+                  <p className="text-xs text-muted-foreground">As team lead, you receive proposals and sign agreements for the team.</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-semibold">Team name
+                      <input required minLength={2} maxLength={100} value={flForm.team.name} onChange={(event) => {
+                        const name = event.target.value
+                        setFlForm((current) => current.team ? { ...current, team: { ...current.team, name } } : current)
+                      }} className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm" />
+                    </label>
+                    <label className="text-xs font-semibold">Team size
+                      <input required type="number" min="2" max="100" step="1" value={flForm.team.size || ''} onChange={(event) => {
+                        const size = Number(event.target.value)
+                        setFlForm((current) => current.team ? { ...current, team: { ...current.team, size } } : current)
+                      }} className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm" />
+                    </label>
+                  </div>
+                  <label className="block text-xs font-semibold">Team summary (optional)
+                    <textarea rows={3} maxLength={500} value={flForm.team.summary} onChange={(event) => {
+                      const summary = event.target.value
+                      setFlForm((current) => current.team ? { ...current, team: { ...current.team, summary } } : current)
+                    }} className="mt-1.5 w-full rounded-lg border bg-white p-3 text-sm" />
+                  </label>
+                </>}
+              </fieldset>
 
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="text-xs font-semibold text-foreground">

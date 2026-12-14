@@ -1647,6 +1647,18 @@ def _build_workflow_response(doc: dict[str, Any], actor: AuthUser) -> ProposalWo
     )
 
 
+def _require_available_proposal_recipient(freelancer_id: str) -> dict:
+    users = users_collection()
+    if users is None:
+        raise DatabaseError("Freelancer directory is unavailable")
+    freelancer = users.find_one({"_id": freelancer_id, "role": "FREELANCER", "status": "ACTIVE"})
+    profiles = freelancer_profiles_collection()
+    profile = profiles.find_one({"user_id": freelancer_id}, {"availability_status": 1}) if profiles is not None else None
+    if not freelancer or (profile or {}).get("availability_status") not in {None, "ACTIVE"}:
+        raise ConflictError("This freelancer is no longer available for new proposals. Select another profile.")
+    return freelancer
+
+
 async def create_or_resume_proposal_draft(
     session_id: UUID,
     payload: CreateProposalDraftPayload,
@@ -1656,9 +1668,8 @@ async def create_or_resume_proposal_draft(
         raise InvalidInputError("Only clients can create work proposal drafts")
     sessions = clarification_sessions_collection()
     requests = project_assignment_requests_collection()
-    users = users_collection()
     briefs = briefs_collection()
-    if sessions is None or requests is None or users is None:
+    if sessions is None or requests is None:
         raise DatabaseError("Project request storage is unavailable")
 
     project = sessions.find_one(project_session_query(session_id, actor, "owner"))
@@ -1687,11 +1698,7 @@ async def create_or_resume_proposal_draft(
             "A freelancer is already assigned to this project. Revoke the assignment before inviting another."
         )
 
-    freelancer = users.find_one({"_id": freelancer_id, "role": "FREELANCER"})
-    if freelancer is None:
-        raise NotFoundError("Selected freelancer was not found")
-    if not freelancer.get("is_active", True):
-        raise InvalidInputError("Inactive freelancers cannot receive new project requests")
+    freelancer = _require_available_proposal_recipient(freelancer_id)
 
     feas_report, feas_is_current = await _check_current_feasibility(session_id, actor)
     if feas_report is None:
@@ -1923,6 +1930,15 @@ async def submit_proposal_draft(
                 )
 
     session_uuid = UUID(str(doc["session_id"]))
+    sessions = clarification_sessions_collection()
+    if sessions is None:
+        raise DatabaseError("Project storage is unavailable")
+    project = sessions.find_one(project_session_query(session_uuid, actor, "owner"))
+    if project is None:
+        raise NotFoundError("Project was not found")
+    if project.get("assigned_freelancer_ids"):
+        raise ConflictError("This project already has an assigned freelancer.")
+    _require_available_proposal_recipient(str(doc["freelancer_id"]))
     feas_report, feas_is_current = await _check_current_feasibility(session_uuid, actor)
     if feas_report is None:
         raise InvalidInputError("Generate a project feasibility report before submitting a proposal.")

@@ -23,6 +23,7 @@ from app.schemas.profile_schema import (
     MyProfileResponse,
     PortfolioProject,
 )
+from app.services.freelancer_directory_service import freelancer_rating_summaries
 from app.utils.exceptions import DatabaseError, InvalidInputError, NotFoundError
 
 logger = logging.getLogger("briefready")
@@ -98,6 +99,7 @@ def _build_freelancer_response(user_doc: dict, profile_doc: dict | None) -> Free
         preferred_budget_range=doc.get("preferred_budget_range"),
         preferred_project_duration=doc.get("preferred_project_duration"),
         weekly_capacity=doc.get("weekly_capacity"),
+        team=doc.get("team"),
         # Pricing & Rate Card
         preferred_currency=doc.get("preferred_currency", "USD"),
         hourly_rate=doc.get("hourly_rate"),
@@ -118,6 +120,12 @@ def _build_freelancer_response(user_doc: dict, profile_doc: dict | None) -> Free
         created_at=doc.get("created_at"),
         updated_at=doc.get("updated_at"),
     )
+
+
+def _build_rated_freelancer_response(user_doc: dict, profile_doc: dict | None) -> FreelancerProfileResponse:
+    freelancer_id = str(user_doc["_id"])
+    ratings = freelancer_rating_summaries([freelancer_id])
+    return _build_freelancer_response(user_doc, profile_doc).model_copy(update=ratings.get(freelancer_id, {}))
 
 
 def _build_client_response(user_doc: dict, profile_doc: dict | None) -> ClientProfileResponse:
@@ -220,7 +228,7 @@ def get_my_profile(actor: AuthUser) -> MyProfileResponse:
         return MyProfileResponse(
             role=actor.role,
             full_name=str(user_doc.get("full_name", actor.full_name)),
-            freelancer_profile=_build_freelancer_response(user_doc, profile_doc),
+            freelancer_profile=_build_rated_freelancer_response(user_doc, profile_doc),
         )
 
     if actor.role == "CLIENT":
@@ -265,6 +273,8 @@ def update_my_profile(raw_payload: dict, actor: AuthUser) -> MyProfileResponse:
             raise DatabaseError("Freelancer profile storage is unavailable")
         existing = profiles.find_one({"user_id": actor.id})
         fields = parsed.model_dump()
+        if "team" not in parsed.model_fields_set:
+            fields.pop("team")
         previous_avail = existing.get("availability_status", "ACTIVE") if existing else "ACTIVE"
         if existing is None or previous_avail != parsed.availability_status:
             fields["availability_updated_at"] = now
@@ -274,7 +284,7 @@ def update_my_profile(raw_payload: dict, actor: AuthUser) -> MyProfileResponse:
         return MyProfileResponse(
             role=actor.role,
             full_name=str(user_doc.get("full_name", actor.full_name)),
-            freelancer_profile=_build_freelancer_response(user_doc, saved),
+            freelancer_profile=_build_rated_freelancer_response(user_doc, saved),
         )
 
     try:
@@ -388,28 +398,17 @@ def get_public_freelancer_profile(freelancer_id: str, actor: AuthUser) -> Freela
         raise NotFoundError("Freelancer profile was not found")
 
     profile_doc = profiles.find_one({"user_id": freelancer_id})
-    availability = (profile_doc or {}).get("availability_status", "ACTIVE")
-
-    if actor.role == "ADMIN":
-        return _build_freelancer_response(target, profile_doc)
-    if actor.role == "FREELANCER":
-        if actor.id != freelancer_id:
-            raise NotFoundError("Freelancer profile was not found")
-        return _build_freelancer_response(target, profile_doc)
-    if actor.role == "CLIENT":
-        if target.get("status") != "ACTIVE":
-            raise NotFoundError("Freelancer profile was not found")
-        if availability == "ACTIVE":
-            return _build_freelancer_response(target, profile_doc)
-        sessions = clarification_sessions_collection()
-        assigned_to_client = (
-            sessions.find_one({"owner_id": actor.id, "assigned_freelancer_ids": freelancer_id})
-            if sessions is not None
-            else None
-        )
-        if assigned_to_client is not None:
-            return _build_freelancer_response(target, profile_doc)
-    raise NotFoundError("Freelancer profile was not found")
+    allowed = actor.role == "ADMIN" or (actor.role == "FREELANCER" and actor.id == freelancer_id)
+    if actor.role == "CLIENT" and target.get("status") == "ACTIVE":
+        allowed = (profile_doc or {}).get("availability_status") in {None, "ACTIVE"}
+        if not allowed:
+            sessions = clarification_sessions_collection()
+            allowed = sessions is not None and sessions.find_one(
+                {"owner_id": actor.id, "assigned_freelancer_ids": freelancer_id}
+            ) is not None
+    if not allowed:
+        raise NotFoundError("Freelancer profile was not found")
+    return _build_rated_freelancer_response(target, profile_doc)
 
 
 def get_public_client_profile(client_id: str, actor: AuthUser) -> ClientProfileResponse:

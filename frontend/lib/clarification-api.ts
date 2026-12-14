@@ -939,7 +939,28 @@ export interface PortfolioPreview {
   role_and_contribution: string
 }
 
-export interface FreelancerOption {
+export interface FreelancerTeam {
+  name: string
+  size: number
+  summary: string
+}
+
+export type FreelancerProviderType = 'individual' | 'team'
+export type FreelancerSort = 'name' | 'rating' | 'experience'
+
+export interface FreelancerMarketplaceDetails {
+  team?: FreelancerTeam | null
+  rating_average?: number | null
+  rating_count?: number
+}
+
+export function freelancerRatingLabel(profile: FreelancerMarketplaceDetails): string {
+  const count = profile.rating_count ?? 0
+  if (!count || profile.rating_average == null) return 'No project reviews yet'
+  return `${profile.rating_average.toFixed(1)}/5 (${count} review${count === 1 ? '' : 's'})`
+}
+
+export interface FreelancerOption extends FreelancerMarketplaceDetails {
   id: string
   full_name: string
   active?: boolean
@@ -965,7 +986,7 @@ export interface FreelancerDirectoryResponse {
 }
 
 export interface ProjectAssignmentsResponse {
-  assigned_freelancers: Array<Required<FreelancerOption> & { active: boolean }>
+  assigned_freelancers: Array<Required<Omit<FreelancerOption, keyof FreelancerMarketplaceDetails>>>
 }
 
 export type AdminUserRole = 'CLIENT' | 'FREELANCER' | 'ADMIN'
@@ -1175,6 +1196,7 @@ export function listClarificationSessions(options: {
 export function listFreelancers(options: {
   offset?: number; limit?: number; search?: string; domain?: string; skills?: string
   technologies?: string; min_experience?: number; max_experience?: number
+  min_rating?: number; provider_type?: FreelancerProviderType; sort_by?: FreelancerSort
 } = {}): Promise<FreelancerDirectoryResponse> {
   const params = new URLSearchParams()
   if (options.offset !== undefined) params.set('offset', String(options.offset))
@@ -1185,6 +1207,9 @@ export function listFreelancers(options: {
   if (options.technologies?.trim()) params.set('technologies', options.technologies.trim())
   if (options.min_experience !== undefined) params.set('min_experience', String(options.min_experience))
   if (options.max_experience !== undefined) params.set('max_experience', String(options.max_experience))
+  if (options.min_rating !== undefined) params.set('min_rating', String(options.min_rating))
+  if (options.provider_type) params.set('provider_type', options.provider_type)
+  if (options.sort_by && options.sort_by !== 'name') params.set('sort_by', options.sort_by)
   const query = params.size ? `?${params.toString()}` : ''
   return request<FreelancerDirectoryResponse>(`/users/freelancers${query}`)
 }
@@ -1211,10 +1236,11 @@ export interface FreelancerRecommendationsResponse {
   recommendations: FreelancerRecommendationResult[]
 }
 
-export function getFreelancerRecommendations(projectDescription: string): Promise<FreelancerRecommendationsResponse> {
+export function getFreelancerRecommendations(projectDescription: string, signal?: AbortSignal): Promise<FreelancerRecommendationsResponse> {
   return request<FreelancerRecommendationsResponse>('/freelancers/recommendations', {
     method: 'POST',
     body: JSON.stringify({ project_description: projectDescription }),
+    signal,
   })
 }
 
@@ -1730,7 +1756,7 @@ export interface PortfolioProject {
   role_and_contribution: string
 }
 
-export interface FreelancerProfile {
+export interface FreelancerProfile extends FreelancerMarketplaceDetails {
   user_id: string
   full_name: string
   photo_url: string | null
@@ -1771,6 +1797,7 @@ export interface FreelancerProfile {
 }
 
 export interface FreelancerProfileUpdateInput {
+  team?: FreelancerTeam | null
   photo_url: string | null
   headline: string
   about_me: string

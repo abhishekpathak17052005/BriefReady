@@ -195,6 +195,18 @@ class IsolatedCollection:
         with self._lock:
             return sum(1 for row in self.documents.values() if self.matches(row, query))
 
+    def aggregate(self, pipeline):
+        match, group = pipeline
+        fields = group["$group"]
+        assert fields == {"_id": "$freelancer_id", "rating_average": {"$avg": "$rating"}, "rating_count": {"$sum": 1}}
+        ratings = {}
+        for row in self.find(match["$match"]):
+            ratings.setdefault(row["freelancer_id"], []).append(row["rating"])
+        return [
+            {"_id": freelancer_id, "rating_average": sum(values) / len(values), "rating_count": len(values)}
+            for freelancer_id, values in ratings.items()
+        ]
+
     def replace_one(self, query: dict, document: dict, upsert: bool = False):
         with self._lock:
             for key, doc in list(self.documents.items()):
@@ -318,6 +330,7 @@ def _patch_all_collections(monkeypatch) -> dict[str, IsolatedCollection]:
             "app.services.project_chat_service.users_collection",
             "app.services.implementation_plan_service.users_collection",
             "app.services.notification_service.users_collection",
+            "app.services.profile_service.users_collection",
         ],
         cols["users"],
     )
@@ -411,7 +424,10 @@ def _patch_all_collections(monkeypatch) -> dict[str, IsolatedCollection]:
         ("project_messages_collection", "chat_messages"),
     ):
         bind([f"app.services.project_progress_service.{accessor}"], cols[key])
-    bind(["app.services.implementation_plan_service.project_reviews_collection"], cols["reviews"])
+    bind([
+        "app.services.implementation_plan_service.project_reviews_collection",
+        "app.services.freelancer_directory_service.project_reviews_collection",
+    ], cols["reviews"])
     bind(["app.services.project_chat_service.project_messages_collection"], cols["chat_messages"])
     bind(
         [
@@ -433,6 +449,7 @@ def _patch_all_collections(monkeypatch) -> dict[str, IsolatedCollection]:
             "app.services.freelancer_directory_service.freelancer_profiles_collection",
             "app.services.project_request_service.freelancer_profiles_collection",
             "app.services.clarification_session_service.freelancer_profiles_collection",
+            "app.services.profile_service.freelancer_profiles_collection",
         ],
         cols["freelancer_profiles"],
     )
@@ -457,6 +474,21 @@ def test_complete_client_to_freelancer_cookie_backed_workflow_and_failure_guards
     freelancer_user = _register_and_login(
         freelancer_http, full_name="Maya Builder", email="maya.e2e@example.com", password=password, role="FREELANCER"
     )
+    team_listing = {"name": "Clinic Builders", "size": 3, "summary": "Healthcare web development"}
+    profile_input = {
+        "team": team_listing, "primary_domains": ["Healthcare"], "skills": ["React"], "years_of_experience": 5,
+    }
+    assert freelancer_http.put(
+        "/api/v1/profiles/me", headers=_csrf(freelancer_http), json={**profile_input, "team": {**team_listing, "size": 1}},
+    ).status_code == 422
+    assert freelancer_http.put(
+        "/api/v1/profiles/me", headers=_csrf(freelancer_http), json=profile_input,
+    ).status_code == 200
+    assert freelancer_http.get("/api/v1/profiles/me").json()["freelancer_profile"]["team"] == team_listing
+    assert freelancer_http.put(
+        "/api/v1/profiles/me", headers=_csrf(freelancer_http),
+        json={key: value for key, value in profile_input.items() if key != "team"},
+    ).json()["freelancer_profile"]["team"] == team_listing
     _register_and_login(
         other_client_http, full_name="Other Client", email="other.client@example.com", password=password, role="CLIENT"
     )
@@ -605,6 +637,31 @@ def test_complete_client_to_freelancer_cookie_backed_workflow_and_failure_guards
         assert dir_res.status_code == 200
         assert any(item["id"] == freelancer_user["id"] for item in dir_res.json()["items"])
         assert freelancer_http.get("/api/v1/freelancers").status_code == 403
+        filtered = client_http.get("/api/v1/users/freelancers", params={
+            "search": "clinic builders", "provider_type": "team", "skills": "React", "min_experience": 5,
+        })
+        assert filtered.status_code == 200, filtered.text
+        assert filtered.json()["total"] == 1
+        listed = filtered.json()["items"][0]
+        assert listed["id"] == freelancer_user["id"]
+        assert listed["team"] == team_listing
+        assert "email" not in listed
+        assert client_http.get("/api/v1/freelancers", params={"min_rating": 1}).json()["total"] == 0
+        assert client_http.get("/api/v1/freelancers", params={"min_rating": 6}).status_code == 422
+        assert client_http.get("/api/v1/freelancers", params={"provider_type": "invalid"}).status_code == 422
+        profile_url = f"/api/v1/freelancers/{freelancer_user['id']}/profile"
+        assert client_http.get(profile_url).json()["team"] == team_listing
+        def offline_matcher(_):
+            raise RuntimeError("Gemini is disabled in the isolated workflow test")
+
+        monkeypatch.setattr("app.services.freelancer_matching_service.structured_model", offline_matcher)
+        matches = client_http.post(
+            "/api/v1/freelancers/recommendations", headers=_csrf(client_http),
+            json={"project_description": "Build a healthcare appointment portal with React."},
+        )
+        assert matches.status_code == 200, matches.text
+        assert matches.json()["extraction_method"] == "deterministic_fallback"
+        assert matches.json()["recommendations"][0]["freelancer"]["team"] == team_listing
 
         # Wrong role cannot create proposal draft; malformed negative budget rejected
         assert freelancer_http.post(
@@ -613,6 +670,20 @@ def test_complete_client_to_freelancer_cookie_backed_workflow_and_failure_guards
             json={"freelancer_id": freelancer_user["id"]},
         ).status_code == 403
 
+        def set_availability(availability_status):
+            response = freelancer_http.patch(
+                "/api/v1/freelancers/me/availability", headers=_csrf(freelancer_http),
+                json={"availability_status": availability_status},
+            )
+            assert response.status_code == 200, response.text
+
+        set_availability("INACTIVE")
+        assert client_http.get("/api/v1/freelancers", params={"provider_type": "team"}).json()["total"] == 0
+        assert client_http.post(
+            f"/api/v1/clarification-sessions/{session_id}/proposals/draft",
+            headers=_csrf(client_http), json={"freelancer_id": freelancer_user["id"]},
+        ).status_code == 409
+        set_availability("ACTIVE")
         draft_res = client_http.post(
             f"/api/v1/clarification-sessions/{session_id}/proposals/draft",
             headers=_csrf(client_http),
@@ -668,6 +739,12 @@ def test_complete_client_to_freelancer_cookie_backed_workflow_and_failure_guards
         assert client_http.get("/api/v1/client/project-requests").json()["total"] == 1
 
         # Submit proposal -> PENDING
+        set_availability("INACTIVE")
+        assert client_http.post(
+            f"/api/v1/project-requests/{request_id}/submit", headers=_csrf(client_http),
+        ).status_code == 409
+        assert client_http.get(f"/api/v1/project-requests/{request_id}").json()["status"] == "DRAFT"
+        set_availability("ACTIVE")
         submitted = client_http.post(
             f"/api/v1/project-requests/{request_id}/submit",
             headers=_csrf(client_http),
@@ -928,6 +1005,21 @@ def test_complete_client_to_freelancer_cookie_backed_workflow_and_failure_guards
         assert freelancer_http.get(
             f"/api/v1/clarification-sessions/{session_id}/implementation-plan/review"
         ).json()["rating"] == 5
+        rated = client_http.get("/api/v1/freelancers", params={
+            "provider_type": "team", "min_rating": 5, "sort_by": "rating",
+        }).json()["items"]
+        assert [item["id"] for item in rated] == [freelancer_user["id"]]
+        assert rated[0]["rating_average"] == 5
+        assert rated[0]["rating_count"] == 1
+        assert "Delivered cleanly on schedule." not in str(rated)
+        assert client_http.get(profile_url).json()["rating_count"] == 1
+        assert freelancer_http.get("/api/v1/profiles/me").json()["freelancer_profile"]["rating_average"] == 5
+        removed = freelancer_http.put(
+            "/api/v1/profiles/me", headers=_csrf(freelancer_http), json={**profile_input, "team": None},
+        )
+        assert removed.status_code == 200, removed.text
+        assert client_http.get("/api/v1/freelancers", params={"provider_type": "team"}).json()["total"] == 0
+        assert client_http.get(profile_url).json()["rating_count"] == 1
 
         # Step 6: Project chat messages + notifications + read persistence across refresh + cross-project isolation
         assert client_http.post(

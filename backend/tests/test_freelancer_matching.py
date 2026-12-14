@@ -178,6 +178,33 @@ def test_recommendations_prioritize_project_relevant_portfolio_preview():
     assert result.portfolio_preview[0].title == "Clinic app"
 
 
+def test_recommendations_use_project_ratings_to_break_fit_ties(monkeypatch):
+    import app.services.freelancer_matching_service as matching
+
+    candidates = [
+        _candidate("individual", "Asha"),
+        _candidate("team-lead", "Zoya", team={"name": "Web Studio", "size": 4}),
+        _candidate("unmatched", "Adi", primary_domains=[], skills=[], technologies_and_tools=[], portfolio_preview=[]),
+    ]
+
+    async def extract(_):
+        return ProjectRequirementExtraction(explicit_skills=["React"])
+
+    def ratings(ids):
+        assert set(ids) == {"individual", "team-lead"}
+        return {"team-lead": {"rating_average": 4.5, "rating_count": 2}}
+
+    monkeypatch.setattr(matching, "active_freelancer_candidates", lambda: candidates)
+    monkeypatch.setattr(matching, "_extract_requirements", extract)
+    monkeypatch.setattr(matching, "freelancer_rating_summaries", ratings)
+    result = asyncio.run(matching.recommend_freelancers(
+        matching.FreelancerRecommendationRequest(project_description="Build a web application using React.")
+    ))
+    assert [item.freelancer.id for item in result.recommendations] == ["team-lead", "individual"]
+    assert result.recommendations[0].freelancer.team.name == "Web Studio"
+    assert result.recommendations[0].freelancer.rating_count == 2
+
+
 def test_recommendation_endpoint_rejects_unauthenticated_and_freelancer(monkeypatch):
     with TestClient(app, raise_server_exceptions=False) as client:
         assert client.post("/api/v1/freelancers/recommendations", json={"project_description": "A sufficiently long project description."}).status_code == 401

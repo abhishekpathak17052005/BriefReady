@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -23,11 +23,13 @@ import { Link } from '@/components/navigation/link'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { RequestMeetingsPanel } from '@/components/app/request-meetings-panel'
+import { defaultMarketplaceFilters, MarketplaceFilterFields, marketplaceDirectoryOptions, type MarketplaceFilters } from '@/components/app/marketplace-filter-fields'
 import {
   ApiRequestError,
   acceptProjectRequest,
   createOrResumeProposalDraft,
   decideProjectRequestOffer,
+  freelancerRatingLabel,
   getClarificationSession,
   getFreelancerRecommendations,
   getProjectAssignments,
@@ -50,13 +52,18 @@ import { cameFromMyProjects, clearMyProjectsReturn, projectBackHref } from '@/li
 
 const PAGE_SIZE = 12
 
-type DirectoryFilters = {
+type DirectoryFilters = MarketplaceFilters & {
   search: string
   domain: string
   skills: string
   technologies: string
   minExperience: string
   maxExperience: string
+}
+
+const defaultDirectoryFilters: DirectoryFilters = {
+  search: '', domain: '', skills: '', technologies: '', minExperience: '', maxExperience: '',
+  ...defaultMarketplaceFilters,
 }
 
 function requestError(cause: unknown): string {
@@ -114,9 +121,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   const [directory, setDirectory] = useState<FreelancerDirectoryResponse | null>(null)
   const [directoryLoading, setDirectoryLoading] = useState(true)
   const [directoryError, setDirectoryError] = useState('')
-  const [draftFilters, setDraftFilters] = useState<DirectoryFilters>({
-    search: '', domain: '', skills: '', technologies: '', minExperience: '', maxExperience: '',
-  })
+  const [draftFilters, setDraftFilters] = useState(defaultDirectoryFilters)
   const [filters, setFilters] = useState<DirectoryFilters>(draftFilters)
   const [offset, setOffset] = useState(0)
   const [reloadDirectory, setReloadDirectory] = useState(0)
@@ -140,7 +145,8 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
   const [aiRecommendations, setAiRecommendations] = useState<FreelancerRecommendationResult[]>([])
   const [aiRecLoading, setAiRecLoading] = useState(false)
   const [aiRecError, setAiRecError] = useState('')
-  const [showComingSoonModal, setShowComingSoonModal] = useState(false)
+  const [recommendationsLoaded, setRecommendationsLoaded] = useState(false)
+  const recommendationRequest = useRef<AbortController | null>(null)
   const [activeMeetingRequestId, setActiveMeetingRequestId] = useState<string | null>(null)
   const [requestBusyId, setRequestBusyId] = useState<string | null>(null)
   const [activeChatRequestId, setActiveChatRequestId] = useState<string | null>(null)
@@ -164,6 +170,11 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
     let active = true
     setContextLoading(true)
     setProjectError('')
+    setFullRequestText('')
+    setAiRecommendations([])
+    setAiRecLoading(false)
+    setAiRecError('')
+    setRecommendationsLoaded(false)
     Promise.all([
       getClarificationSession(sessionId),
       getProjectAssignments(sessionId),
@@ -173,14 +184,23 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
         if (!active) return
         const firstLine = session.original_request.trim().split(/\r?\n/)[0]
         setProjectSummary(firstLine.length > 110 ? `${firstLine.slice(0, 107)}…` : firstLine)
-        setFullRequestText(session.original_request.trim())
+        const confirmedScope = (session.requirements ?? [])
+          .filter((item) => item.status === 'confirmed' && item.active !== false)
+          .map((item) => item.client_answer ? `${item.requirement} — ${item.client_answer}` : item.requirement)
+        setFullRequestText([
+          session.original_request.trim(),
+          confirmedScope.length ? `Confirmed scope:\n${confirmedScope.join('\n')}` : '',
+        ].filter(Boolean).join('\n\n').slice(0, 5000))
         setAssignments(nextAssignments)
         setSelectedIds(nextAssignments.assigned_freelancers.map((item) => item.id))
         setSentRequests(reqList.items)
       })
       .catch((cause) => { if (active) setProjectError(requestError(cause)) })
       .finally(() => { if (active) setContextLoading(false) })
-    return () => { active = false }
+    return () => {
+      active = false
+      recommendationRequest.current?.abort()
+    }
   }, [sessionId])
 
   useEffect(() => {
@@ -196,6 +216,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
       technologies: filters.technologies || undefined,
       min_experience: filters.minExperience ? Number(filters.minExperience) : undefined,
       max_experience: filters.maxExperience ? Number(filters.maxExperience) : undefined,
+      ...marketplaceDirectoryOptions(filters),
     }).then((result) => {
       if (active) setDirectory(result)
     }).catch((cause) => {
@@ -243,6 +264,26 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
     }
     setOffset(0)
     setFilters({ ...draftFilters, search: draftFilters.search.trim(), domain: draftFilters.domain.trim() })
+  }
+
+  async function recommendFreelancers() {
+    if (fullRequestText.length < 20 || aiRecLoading) return
+    const controller = new AbortController()
+    recommendationRequest.current = controller
+    setAiRecLoading(true)
+    setAiRecError('')
+    setAiRecommendations([])
+    setRecommendationsLoaded(false)
+    try {
+      const response = await getFreelancerRecommendations(fullRequestText, controller.signal)
+      if (controller.signal.aborted) return
+      setAiRecommendations(response.recommendations)
+      setRecommendationsLoaded(true)
+    } catch (cause) {
+      if (!controller.signal.aborted) setAiRecError(requestError(cause))
+    } finally {
+      if (!controller.signal.aborted) setAiRecLoading(false)
+    }
   }
 
   async function startUnifiedProposal() {
@@ -439,7 +480,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100">
               <Sparkles className="size-3.5" aria-hidden="true" /> Project team
             </p>
-            <h1 className="mt-1.5 text-2xl font-bold tracking-tight md:text-3xl">Find the right freelancer</h1>
+            <h1 className="mt-1.5 text-2xl font-bold tracking-tight md:text-3xl">Find a freelancer or development team</h1>
               <p className="mt-1.5 max-w-2xl text-sm leading-snug text-emerald-50/90">
                 Compare real profile expertise and portfolio work. Sending a project request invites the freelancer to review scope, feasibility, and commercial terms before assignment.
             </p>
@@ -474,7 +515,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               <div>
                 <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
                   <Sparkles className="size-4 text-brand" aria-hidden="true" />
-                  AI Freelancer Recommendations
+                  Project recommendations
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   Rank active builders against your confirmed project scope and skills. Selection always remains yours.
@@ -482,30 +523,32 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               </div>
               <button
                 type="button"
-                disabled={false}
-                onClick={() => setShowComingSoonModal(true)}
+                disabled={aiRecLoading || fullRequestText.length < 20}
+                onClick={() => void recommendFreelancers()}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50"
               >
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                Recommend Freelancers with AI
+                {aiRecLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+                {aiRecLoading ? 'Finding matches…' : 'Find project matches'}
               </button>
             </div>
             {aiRecError ? <p role="alert" className="mt-2 text-xs text-destructive">{aiRecError}</p> : null}
+            {recommendationsLoaded && aiRecommendations.length === 0 && <p role="status" className="mt-3 text-sm text-muted-foreground">No available profiles matched this project. Browse the directory below to compare providers.</p>}
             {aiRecommendations.length > 0 && (
               <div className="mt-3 grid gap-2.5 md:grid-cols-3">
                 {aiRecommendations.map((rec) => (
                   <div key={rec.freelancer.id} className="rounded-xl border border-brand/25 bg-white/85 p-3.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-foreground">{rec.freelancer.full_name}</span>
-                      <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand">
-                        AI Recommended
-                      </span>
+                      <Link href={`/dashboard/freelancers/${encodeURIComponent(rec.freelancer.id)}`} className="font-bold text-foreground hover:underline">{rec.freelancer.team?.name ?? rec.freelancer.full_name}</Link>
                     </div>
+                    {rec.freelancer.team && <p className="mt-1 text-muted-foreground">Team of {rec.freelancer.team.size} · Led by {rec.freelancer.full_name}</p>}
+                    <p className="mt-1 text-muted-foreground">{freelancerRatingLabel(rec.freelancer)}{rec.freelancer.team && !!rec.freelancer.rating_count ? ' for the team lead' : ''}</p>
                     <p className="mt-1 text-[11px] text-muted-foreground">
                       {rec.reasons.join(' · ') || 'Matches project requirements'}
                     </p>
                     <button
                       type="button"
+                      aria-pressed={selectedIds.includes(rec.freelancer.id)}
+                      disabled={!selectedIds.includes(rec.freelancer.id) && (assignedIds.length > 0 || selectedIds.length > 0)}
                       onClick={() => toggleFreelancer(rec.freelancer.id)}
                       className="mt-2.5 rounded-lg border border-brand/30 bg-brand/[0.06] px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-brand/10"
                     >
@@ -530,9 +573,9 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </div>
             <form onSubmit={applyFilters} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               <label className="relative md:col-span-2 xl:col-span-3">
-                <span className="sr-only">Search by name</span>
+                <span className="sr-only">Search by freelancer or team name</span>
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <input value={draftFilters.search} onChange={(event) => setDraftFilters((old) => ({ ...old, search: event.target.value }))} maxLength={120} placeholder="Search by freelancer name" className="h-10 w-full rounded-xl border border-white/80 bg-white/75 pl-10 pr-3 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+                <input value={draftFilters.search} onChange={(event) => setDraftFilters((old) => ({ ...old, search: event.target.value }))} maxLength={120} placeholder="Search by freelancer or team name" className="h-10 w-full rounded-xl border border-white/80 bg-white/75 pl-10 pr-3 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
               <label className="text-xs font-semibold text-foreground">Area of expertise
                 <input value={draftFilters.domain} onChange={(event) => setDraftFilters((old) => ({ ...old, domain: event.target.value }))} maxLength={100} placeholder="e.g. Healthcare" className="mt-1.5 h-10 w-full rounded-xl border bg-white/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
@@ -549,6 +592,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               <label className="text-xs font-semibold text-foreground">Maximum experience
                 <input type="number" min="0" max="60" value={draftFilters.maxExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, maxExperience: event.target.value }))} placeholder="Any" className="mt-1.5 h-10 w-full rounded-xl border bg-white/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
+              <MarketplaceFilterFields filters={draftFilters} onChange={(changes) => setDraftFilters((current) => ({ ...current, ...changes }))} />
               <button type="submit" className="inline-flex h-10 items-center justify-center gap-2 self-end rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <Search className="size-4" aria-hidden="true" /> Apply filters
               </button>
@@ -636,8 +680,8 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                           >
                             {freelancer.photo_url ? <img src={freelancer.photo_url} alt="" className="size-11 shrink-0 rounded-xl object-cover ring-2 ring-white shadow-sm" /> : <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 text-sm font-bold text-emerald-950 ring-2 ring-white shadow-sm" aria-hidden="true">{initials(freelancer.full_name)}</span>}
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold tracking-tight text-foreground">{freelancer.full_name}</span>
-                              <span className="mt-0.5 block truncate text-xs text-muted-foreground">{freelancer.headline || 'BriefReady freelancer'}</span>
+                              <span className="block break-words text-sm font-semibold tracking-tight text-foreground">{freelancer.team?.name ?? freelancer.full_name}</span>
+                              <span className="mt-0.5 block text-xs text-muted-foreground">{freelancer.team ? `Team of ${freelancer.team.size} · Led by ${freelancer.full_name}` : freelancer.headline || 'BriefReady freelancer'}</span>
                             </span>
                           </button>
                           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${selected ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}>
@@ -646,10 +690,9 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                         </div>
 
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-xs" aria-label="No verified platform rating is available">
+                          <div className="flex items-center gap-1.5 text-xs">
                             <Star className="size-4 text-amber-500" aria-hidden="true" />
-                            <span className="font-semibold text-slate-700">—</span>
-                            <span className="text-muted-foreground">Not rated yet</span>
+                            <span className="text-muted-foreground">{freelancerRatingLabel(freelancer)}{freelancer.team && !!freelancer.rating_count ? ' for the team lead' : ''}</span>
                           </div>
                           <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <span>{freelancer.years_of_experience != null ? `${freelancer.years_of_experience} yrs experience` : 'Experience not listed'}</span>
@@ -694,8 +737,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                                 </div>
                                 <div className="rounded-xl border border-amber-100 bg-amber-50/65 p-3">
                                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-950"><Star className="size-3.5 fill-amber-400 text-amber-500" aria-hidden="true" /> Project rating</p>
-                                  <p className="mt-1 text-sm font-bold text-amber-950">Not rated yet</p>
-                                  <p className="mt-0.5 text-[11px] text-amber-900/70">No verified project reviews recorded.</p>
+                                  <p className="mt-1 text-sm font-bold text-amber-950">{freelancerRatingLabel(freelancer)}</p>
                                 </div>
                               </div>
 
@@ -751,7 +793,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-900"><Users className="size-6" aria-hidden="true" /></span>
               <h2 className="mt-4 text-lg font-semibold">No freelancers match these filters</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Try a broader domain, remove a skill filter, or clear your search to see more active profiles.</p>
-              <button type="button" onClick={() => { const empty = { search: '', domain: '', skills: '', technologies: '', minExperience: '', maxExperience: '' }; setDraftFilters(empty); setFilters(empty); setOffset(0) }} className="mt-4 rounded-lg border bg-white/80 px-3.5 py-2 text-sm font-semibold">Clear filters</button>
+              <button type="button" onClick={() => { setDraftFilters(defaultDirectoryFilters); setFilters(defaultDirectoryFilters); setOffset(0); setFilterError('') }} className="mt-4 rounded-lg border bg-white/80 px-3.5 py-2 text-sm font-semibold">Clear filters</button>
             </section>
           )}
 
@@ -1077,42 +1119,6 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
         </>
       )}
 
-      {/* Coming Soon Modal */}
-      {showComingSoonModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setShowComingSoonModal(false)}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-          >
-            <div className="flex flex-col items-center text-center">
-              <div className="flex size-16 items-center justify-center rounded-full bg-brand/10">
-                <Sparkles className="size-8 text-brand" aria-hidden="true" />
-              </div>
-              <h2 className="mt-4 text-xl font-bold text-slate-900">Coming Soon!</h2>
-              <p className="mt-2 text-sm text-slate-600">
-                AI-powered freelancer recommendations are currently under development.
-                This feature will intelligently match freelancers to your project based on skills, experience, and availability.
-              </p>
-              <p className="mt-3 text-xs text-slate-500">
-                For now, please browse the freelancer directory below to find the perfect match for your project.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowComingSoonModal(false)}
-                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-brand px-6 py-2.5 text-sm font-semibold text-brand-foreground transition hover:opacity-90"
-              >
-                Got it
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
     </main>
   )
 }

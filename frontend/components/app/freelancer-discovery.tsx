@@ -1,27 +1,42 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowUpRight, BriefcaseBusiness, Search, Sparkles, Users } from 'lucide-react'
+import * as ReactRouterDom from 'react-router-dom'
+import { ArrowUpRight, BriefcaseBusiness, Search, Sparkles, Star, Users } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
+import { defaultMarketplaceFilters, MarketplaceFilterFields, marketplaceDirectoryOptions } from '@/components/app/marketplace-filter-fields'
 import {
   ApiRequestError,
+  createOrResumeProposalDraft,
+  freelancerRatingLabel,
   getFreelancerRecommendations,
+  listClarificationSessions,
   listFreelancers,
   type FreelancerDirectoryResponse,
+  type FreelancerOption,
   type FreelancerRecommendationsResponse,
+  type ProjectListResponse,
 } from '@/lib/clarification-api'
+import { getClientProposalResumeTarget } from '@/lib/proposal-resume'
 
 const PAGE_SIZE = 12
+const routerExports = ReactRouterDom as unknown as {
+  useNavigate?: typeof ReactRouterDom.useNavigate
+  default?: { useNavigate?: typeof ReactRouterDom.useNavigate }
+}
+const useNavigate = (routerExports.useNavigate ?? routerExports.default?.useNavigate)!
 
 function errorMessage(cause: unknown, fallback: string) {
   if (cause instanceof ApiRequestError && cause.status === 403) return 'Freelancer discovery is available to client and admin accounts.'
   return cause instanceof Error ? cause.message : fallback
 }
 
-function FreelancerCard({ freelancer, reasons }: {
-  freelancer: FreelancerDirectoryResponse['items'][number]
+function FreelancerCard({ freelancer, reasons, onChoose }: {
+  freelancer: FreelancerOption
   reasons?: string[]
+  onChoose: (freelancer: FreelancerOption) => void
 }) {
-  const domains = [...(freelancer.primary_domains ?? []), ...(freelancer.secondary_domains ?? [])]
-  const tags = [...(freelancer.skills ?? []), ...(freelancer.technologies_and_tools ?? [])]
+  const name = freelancer.team?.name ?? freelancer.full_name
+  const domains = [...new Set([...(freelancer.primary_domains ?? []), ...(freelancer.secondary_domains ?? [])])]
+  const tags = [...new Set([...(freelancer.skills ?? []), ...(freelancer.technologies_and_tools ?? [])])]
   return (
     <article className="glass-panel flex flex-col rounded-2xl border p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
       <div className="flex items-start gap-3">
@@ -33,14 +48,21 @@ function FreelancerCard({ freelancer, reasons }: {
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold">{freelancer.full_name}</h3>
+          <h3 className="break-words font-semibold">{name}</h3>
+          {freelancer.team && <p className="mt-1 text-xs text-muted-foreground">Team of {freelancer.team.size} · Led by {freelancer.full_name}</p>}
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{freelancer.headline || 'BriefReady freelancer'}</p>
         </div>
         {typeof freelancer.years_of_experience === 'number' && (
           <span className="shrink-0 rounded-full border bg-white/60 px-2 py-1 text-xs text-muted-foreground">
-            {freelancer.years_of_experience} yrs
+            {freelancer.years_of_experience} yrs{freelancer.team ? ' (lead)' : ''}
           </span>
         )}
+      </div>
+
+      {freelancer.team?.summary && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{freelancer.team.summary}</p>}
+      <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Star className="size-4 text-amber-600" aria-hidden="true" />
+        {freelancerRatingLabel(freelancer)}{freelancer.team && !!freelancer.rating_count ? ' for the team lead' : ''}
       </div>
 
       {!!domains.length && <div className="mt-4 flex flex-wrap gap-1.5">
@@ -66,34 +88,50 @@ function FreelancerCard({ freelancer, reasons }: {
         ))}
       </div>}
 
-      <Link href={`/dashboard/freelancers/${encodeURIComponent(freelancer.id)}`} className="mt-auto inline-flex items-center gap-1 pt-5 text-sm font-semibold text-emerald-900 hover:underline">
-        View public profile <ArrowUpRight className="size-4" aria-hidden="true" />
-      </Link>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
+        <Link href={`/dashboard/freelancers/${encodeURIComponent(freelancer.id)}`} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-900 hover:underline">
+          View profile <ArrowUpRight className="size-4" aria-hidden="true" />
+        </Link>
+        <button type="button" onClick={() => onChoose(freelancer)} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950">
+          Choose project
+        </button>
+      </div>
     </article>
   )
 }
 
 export function FreelancerDiscoveryPage() {
+  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [domain, setDomain] = useState('')
   const [skills, setSkills] = useState('')
   const [technologies, setTechnologies] = useState('')
   const [minExperience, setMinExperience] = useState('')
   const [maxExperience, setMaxExperience] = useState('')
-  const [appliedFilters, setAppliedFilters] = useState({ search: '', domain: '', skills: '', technologies: '', min: '', max: '' })
+  const [marketplaceFilters, setMarketplaceFilters] = useState(defaultMarketplaceFilters)
+  const [appliedFilters, setAppliedFilters] = useState({ search: '', domain: '', skills: '', technologies: '', min: '', max: '', ...defaultMarketplaceFilters })
   const [offset, setOffset] = useState(0)
   const [result, setResult] = useState<FreelancerDirectoryResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [filterError, setFilterError] = useState('')
   const [description, setDescription] = useState('')
   const [recommendations, setRecommendations] = useState<FreelancerRecommendationsResponse | null>(null)
   const [matching, setMatching] = useState(false)
   const [matchingError, setMatchingError] = useState('')
+  const [recipient, setRecipient] = useState<FreelancerOption | null>(null)
+  const [projects, setProjects] = useState<ProjectListResponse | null>(null)
+  const [projectOffset, setProjectOffset] = useState(0)
+  const [projectId, setProjectId] = useState('')
+  const [projectLoading, setProjectLoading] = useState(false)
+  const [projectError, setProjectError] = useState('')
+  const [startingProposal, setStartingProposal] = useState(false)
 
   useEffect(() => {
     let active = true
     setLoading(true)
     setError('')
+    setResult(null)
     listFreelancers({
       offset,
       limit: PAGE_SIZE,
@@ -103,6 +141,7 @@ export function FreelancerDiscoveryPage() {
       technologies: appliedFilters.technologies,
       min_experience: appliedFilters.min ? Number(appliedFilters.min) : undefined,
       max_experience: appliedFilters.max ? Number(appliedFilters.max) : undefined,
+      ...marketplaceDirectoryOptions(appliedFilters),
     })
       .then((page) => { if (active) setResult(page) })
       .catch((cause) => { if (active) setError(errorMessage(cause, 'Freelancers could not be loaded.')) })
@@ -110,10 +149,54 @@ export function FreelancerDiscoveryPage() {
     return () => { active = false }
   }, [offset, appliedFilters])
 
+  useEffect(() => {
+    if (!recipient) return
+    let active = true
+    setProjectId('')
+    setProjects(null)
+    setProjectError('')
+    setProjectLoading(true)
+    listClarificationSessions({ scope: 'owned', limit: PAGE_SIZE, offset: projectOffset })
+      .then((page) => { if (active) setProjects(page) })
+      .catch((cause) => { if (active) setProjectError(errorMessage(cause, 'Your projects could not be loaded.')) })
+      .finally(() => { if (active) setProjectLoading(false) })
+    return () => { active = false }
+  }, [recipient, projectOffset])
+
+  useEffect(() => {
+    if (recipient) document.getElementById('marketplace-project-picker')?.focus()
+  }, [recipient])
+
+  function chooseProject(freelancer: FreelancerOption) {
+    if (startingProposal) return
+    setProjectOffset(0)
+    setRecipient({ ...freelancer })
+  }
+
+  async function openProposal(event: FormEvent) {
+    event.preventDefault()
+    if (!recipient || !projectId || projectLoading || startingProposal) return
+    setStartingProposal(true)
+    setProjectError('')
+    try {
+      const draft = await createOrResumeProposalDraft(projectId, { freelancer_id: recipient.id })
+      navigate(getClientProposalResumeTarget(draft).path)
+    } catch (cause) {
+      setProjectError(errorMessage(cause, 'The proposal workspace could not be opened.'))
+    } finally {
+      setStartingProposal(false)
+    }
+  }
+
   function applyFilters(event: FormEvent) {
     event.preventDefault()
+    if (minExperience && maxExperience && Number(minExperience) > Number(maxExperience)) {
+      setFilterError('Minimum experience must be less than or equal to maximum experience.')
+      return
+    }
+    setFilterError('')
     setOffset(0)
-    setAppliedFilters({ search, domain, skills, technologies, min: minExperience, max: maxExperience })
+    setAppliedFilters({ search, domain, skills, technologies, min: minExperience, max: maxExperience, ...marketplaceFilters })
   }
 
   async function findMatches(event: FormEvent) {
@@ -135,13 +218,13 @@ export function FreelancerDiscoveryPage() {
     <section className="flex flex-col gap-5">
       <header className="glass-panel rounded-2xl border p-6 md:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Client workspace</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">Find Freelancers</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Search active professional profiles or describe your project to see relevant expertise and portfolio experience.</p>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">Freelancer Marketplace</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Find freelancers and development teams by expertise, experience, and project reviews.</p>
         <form onSubmit={applyFilters} className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           <label className="relative block md:col-span-2 xl:col-span-3">
-            <span className="sr-only">Search freelancers by name</span>
+            <span className="sr-only">Search by freelancer or team name</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by freelancer name" maxLength={120} className="h-11 w-full rounded-xl border border-white/80 bg-white/75 pl-10 pr-3 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by freelancer or team name" maxLength={120} className="h-11 w-full rounded-xl border border-white/80 bg-white/75 pl-10 pr-3 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Domain
             <input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="e.g. Healthcare" maxLength={100} className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm text-foreground" />
@@ -158,9 +241,50 @@ export function FreelancerDiscoveryPage() {
           <label className="text-xs font-medium text-muted-foreground">Maximum experience
             <input type="number" min="0" max="60" value={maxExperience} onChange={(event) => setMaxExperience(event.target.value)} placeholder="Any" className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm text-foreground" />
           </label>
+          <MarketplaceFilterFields filters={marketplaceFilters} onChange={(changes) => setMarketplaceFilters((current) => ({ ...current, ...changes }))} />
           <div className="flex items-end"><button type="submit" className="h-10 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white transition hover:bg-emerald-900">Apply filters</button></div>
         </form>
+        {filterError && <p role="alert" className="mt-3 text-sm text-destructive">{filterError}</p>}
       </header>
+
+      {recipient && (
+        <section id="marketplace-project-picker" tabIndex={-1} className="glass-panel scroll-mt-24 rounded-2xl border p-5 focus:outline-none" aria-labelledby="marketplace-project-picker-title">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="marketplace-project-picker-title" className="font-semibold">Choose a project for {recipient.team?.name ?? recipient.full_name}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">You can review your terms before sending the proposal.{recipient.team && ` The invitation goes to ${recipient.full_name}, the team lead.`}</p>
+            </div>
+            <button type="button" disabled={startingProposal} onClick={() => setRecipient(null)} className="rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50">Cancel</button>
+          </div>
+          {projectLoading && <p role="status" className="mt-3 text-sm text-muted-foreground">Loading your projects…</p>}
+          {projectError && <p role="alert" className="mt-3 text-sm text-destructive">
+            {projectError}{' '}
+            {!projects && <button className="underline" type="button" onClick={() => chooseProject(recipient)}>Try again</button>}
+            {projectId && <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(projectId)}/feasibility`} className="font-semibold underline">Open project feasibility</Link>}
+          </p>}
+          {projects?.items.length ? (
+            <form onSubmit={openProposal} className="mt-4">
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="min-w-0 flex-1 basis-60 text-xs font-semibold">
+                  Your project
+                  <select required className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm font-normal" value={projectId} disabled={startingProposal} onChange={(event) => { setProjectId(event.target.value); setProjectError('') }}>
+                    <option value="">Select a project</option>
+                    {projects.items.map((project) => <option key={project.session_id} value={project.session_id}>{project.original_request.trim().split(/\r?\n/)[0].slice(0, 110) || 'Untitled project'}</option>)}
+                  </select>
+                </label>
+                <button type="submit" disabled={!projectId || startingProposal} className="h-10 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white disabled:opacity-50">
+                  {startingProposal ? 'Opening proposal…' : 'Open proposal'}
+                </button>
+              </div>
+              {projects.total > PAGE_SIZE && <nav aria-label="Your project pages" className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                <button type="button" disabled={!projectOffset || startingProposal} onClick={() => setProjectOffset(Math.max(0, projectOffset - PAGE_SIZE))} className="rounded-lg border px-2 py-1 disabled:opacity-40">Previous projects</button>
+                <span>Page {Math.floor(projectOffset / PAGE_SIZE) + 1} of {Math.ceil(projects.total / PAGE_SIZE)}</span>
+                <button type="button" disabled={projectOffset + PAGE_SIZE >= projects.total || startingProposal} onClick={() => setProjectOffset(projectOffset + PAGE_SIZE)} className="rounded-lg border px-2 py-1 disabled:opacity-40">Next projects</button>
+              </nav>}
+            </form>
+          ) : projects && <p className="mt-3 text-sm text-muted-foreground">No projects on this page. <Link href="/dashboard/new" className="font-semibold underline">Create a project</Link>{projectOffset > 0 && <button className="ml-3 underline" type="button" onClick={() => setProjectOffset(0)}>First page</button>}</p>}
+        </section>
+      )}
 
       <section className="glass-panel rounded-2xl border p-5 md:p-6">
         <div className="flex items-start gap-3">
@@ -179,18 +303,18 @@ export function FreelancerDiscoveryPage() {
             <div className="rounded-xl border bg-white/45 p-3"><p className="text-xs font-semibold">Stated by you</p><p className="mt-1 text-xs text-muted-foreground">{[...hints.explicit_skills, ...hints.explicit_technologies].join(' · ') || 'No specific skills or technologies detected.'}</p>{hints.project_domain && <p className="mt-1 text-xs text-muted-foreground">Domain: {hints.project_domain}</p>}</div>
             <div className="rounded-xl border bg-amber-50/50 p-3"><p className="text-xs font-semibold">AI suggestions (optional)</p><p className="mt-1 text-xs text-muted-foreground">{[...hints.suggested_skills, ...hints.suggested_technologies].join(' · ') || 'No additional suggestions.'}</p></div>
           </div>}
-          {recommendations.recommendations.length ? <div className="grid gap-4 lg:grid-cols-2">{recommendations.recommendations.map(({ freelancer, reasons }) => <FreelancerCard key={freelancer.id} freelancer={freelancer} reasons={reasons} />)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No active profiles matched the extracted expertise. Try broadening the project description or browse the directory below.</p>}
+          {recommendations.recommendations.length ? <div className="grid gap-4 lg:grid-cols-2">{recommendations.recommendations.map(({ freelancer, reasons }) => <FreelancerCard key={freelancer.id} freelancer={freelancer} reasons={reasons} onChoose={chooseProject} />)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No active profiles matched the extracted expertise. Try broadening the project description or browse the directory below.</p>}
         </div>}
       </section>
 
       <div className="flex items-center justify-between gap-3">
-        <div><h2 className="text-lg font-semibold">Active freelancers</h2><p className="text-xs text-muted-foreground">Only active accounts available for new work appear here.</p></div>
+        <div><h2 className="text-lg font-semibold">Available freelancers and teams</h2></div>
         {result && <span className="text-sm text-muted-foreground">{result.total} result{result.total === 1 ? '' : 's'}</span>}
       </div>
-      {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</p>}
-      {loading ? <div role="status" className="glass-panel animate-pulse rounded-xl border p-6 text-sm text-muted-foreground">Loading available freelancer profiles…</div> : result?.items.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{result.items.map((freelancer) => <FreelancerCard key={freelancer.id} freelancer={freelancer} />)}</div>
-      ) : <div className="glass-panel rounded-2xl border border-dashed p-10 text-center"><Users className="mx-auto size-8 text-muted-foreground" aria-hidden="true" /><h3 className="mt-3 font-semibold">No active freelancers found</h3><p className="mt-1 text-sm text-muted-foreground">Try broadening your filters or check back later.</p></div>}
+      {error ? <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error} <button type="button" className="underline" onClick={() => setAppliedFilters((current) => ({ ...current }))}>Try again</button></p>
+        : loading ? <div role="status" className="glass-panel animate-pulse rounded-xl border p-6 text-sm text-muted-foreground">Loading available profiles…</div> : result?.items.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{result.items.map((freelancer) => <FreelancerCard key={freelancer.id} freelancer={freelancer} onChoose={chooseProject} />)}</div>
+        ) : <div className="glass-panel rounded-2xl border border-dashed p-10 text-center"><Users className="mx-auto size-8 text-muted-foreground" aria-hidden="true" /><h3 className="mt-3 font-semibold">No profiles found</h3><p className="mt-1 text-sm text-muted-foreground">Try broadening your filters.</p></div>}
       <nav aria-label="Freelancer pages" className="flex items-center justify-between">
         <button type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} className="rounded-lg border bg-white/75 px-3 py-2 text-sm disabled:opacity-40">Previous</button>
         <span className="text-xs text-muted-foreground">{result && result.total > 0 ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, result.total)} of ${result.total}` : '0 results'}</span>

@@ -168,7 +168,18 @@ class FreelancerPortfolioPreview(BaseModel):
     role_and_contribution: str
 
 
+class FreelancerTeam(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+    size: int = Field(ge=2, le=100, strict=True)
+    summary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
 class FreelancerDiscoveryProfile(FreelancerPublicProfile):
+    team: FreelancerTeam | None = None
+    rating_average: float | None = None
+    rating_count: int = 0
     joined_at: datetime | None = None
     photo_url: str | None = None
     headline: str = ""

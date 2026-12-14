@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.auth_schema import FreelancerDiscoveryProfile, UserRole
+from app.schemas.auth_schema import FreelancerDiscoveryProfile, FreelancerTeam, UserRole
 
 AvailabilityStatus = Literal["ACTIVE", "INACTIVE"]
 
@@ -139,6 +139,7 @@ class FreelancerProfileUpdateRequest(BaseModel):
     preferred_project_types: list[str] = Field(default_factory=list)
     portfolio: list[PortfolioProjectInput] = Field(default_factory=list, max_length=12)
     availability_status: AvailabilityStatus = "ACTIVE"
+    team: FreelancerTeam | None = None
     preferred_budget_range: str | None = None
     preferred_project_duration: str | None = None
     weekly_capacity: str | None = None
@@ -278,6 +279,9 @@ class FreelancerProfileResponse(BaseModel):
     preferred_project_types: list[str] = Field(default_factory=list)
     portfolio: list[PortfolioProject] = Field(default_factory=list)
     availability_status: AvailabilityStatus = "ACTIVE"
+    team: FreelancerTeam | None = None
+    rating_average: float | None = None
+    rating_count: int = 0
     availability_updated_at: datetime | None = None
     preferred_budget_range: str | None = None
     preferred_project_duration: str | None = None
