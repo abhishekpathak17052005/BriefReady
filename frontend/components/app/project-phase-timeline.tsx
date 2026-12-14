@@ -34,9 +34,12 @@ type ProjectPhaseTimelineProps = {
   currentUserId?: string
   currentUserName?: string
   onPhaseChange?: () => void
+  feasibilityReport?: FeasibilityReport | null
 }
 
-export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUserName, onPhaseChange }: ProjectPhaseTimelineProps) {
+export function ProjectPhaseTimeline({
+  sessionId, role, currentUserId, currentUserName, onPhaseChange, feasibilityReport,
+}: ProjectPhaseTimelineProps) {
   const [plan, setPlan] = useState<ImplementationPlan | null>(null)
   const [feasibility, setFeasibility] = useState<FeasibilityReport | null>(null)
   const [review, setReview] = useState<ProjectReview | null>(null)
@@ -71,7 +74,8 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
   const [showVersions, setShowVersions] = useState(false)
   const [approvingPlan, setApprovingPlan] = useState(false)
 
-  const load = useCallback(async (quiet = false) => {
+  const loadFeasibilityHere = feasibilityReport === undefined
+  const load = useCallback(async (quiet = false, refreshFeasibility = !quiet) => {
     if (!sessionId) return
     if (quiet) setRefreshing(true)
     else setLoading(true)
@@ -79,13 +83,13 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
     try {
       const currentPlan = await getImplementationPlan(sessionId)
       setPlan(currentPlan)
-      if (!currentPlan) {
+      if (!currentPlan && refreshFeasibility && loadFeasibilityHere) {
         try {
           setFeasibility(await getSessionFeasibility(sessionId))
         } catch {
           setFeasibility(null)
         }
-      } else {
+      } else if (currentPlan) {
         setFeasibility(null)
       }
       const sortedPhases = [...(currentPlan?.phases ?? [])].sort((a, b) => a.order - b.order)
@@ -103,7 +107,7 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
       setLoading(false)
       setRefreshing(false)
     }
-  }, [sessionId])
+  }, [sessionId, loadFeasibilityHere])
 
   useEffect(() => { void load() }, [load])
 
@@ -114,9 +118,10 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
   }, [load, role, sessionId])
 
   const phases = useMemo(() => [...(plan?.phases ?? [])].sort((a, b) => a.order - b.order), [plan?.phases])
+  const fallbackFeasibility = loadFeasibilityHere ? feasibility : feasibilityReport
   const feasibilityMilestones = useMemo(
-    () => [...(feasibility?.timeline_plan?.milestones ?? [])].sort((a, b) => a.order - b.order),
-    [feasibility?.timeline_plan?.milestones],
+    () => [...(fallbackFeasibility?.timeline_plan?.milestones ?? [])].sort((a, b) => a.order - b.order),
+    [fallbackFeasibility?.timeline_plan?.milestones],
   )
   const completedCount = phases.filter((phase) => Boolean(phase.completed_at)).length
   const nextPhase = phases.find((phase) => !phase.completed_at)
@@ -380,7 +385,7 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
                   {generating ? 'Generating timeline…' : 'Generate Project Timeline'}
                 </button>
               )}
-              <button type="button" disabled={refreshing} onClick={() => void load(true)} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />Refresh</button>
+              <button type="button" disabled={refreshing} onClick={() => void load(true, true)} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-60"><RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />Refresh</button>
             </div>
           </div>
         ) : !showPlan ? (

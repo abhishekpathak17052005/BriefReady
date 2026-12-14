@@ -267,6 +267,12 @@ export function ClarificationSessionPage() {
 
   function applyActivationSnapshot(snapshot: ProjectActivationStatusResponse) {
     setActivationStatus(snapshot)
+    if (snapshot.execution_status === 'TIMELINE_READY_FOR_REVIEW') {
+      setExecutionUiState('AWAITING_REVIEW')
+      setStartWorkError('')
+      setStartWorkRequestId('')
+      return
+    }
     if (snapshot.timeline_operation_status === 'FAILED') {
       setExecutionUiState('FAILED')
       setStartWorkError(snapshot.safe_error || 'Timeline generation failed. You can retry safely below.')
@@ -279,18 +285,7 @@ export function ClarificationSessionPage() {
       setStartWorkRequestId('')
       return
     }
-    if (snapshot.execution_status === 'TIMELINE_READY_FOR_REVIEW') {
-      setExecutionUiState('AWAITING_REVIEW')
-      setStartWorkError('')
-      setStartWorkRequestId('')
-      return
-    }
-    if (
-      snapshot.project_activated ||
-      snapshot.execution_status === 'IN_PROGRESS' ||
-      snapshot.execution_status === 'PLAN_APPROVED' ||
-      snapshot.execution_status === 'COMPLETED'
-    ) {
+    if (snapshot.project_activated) {
       setExecutionUiState('COMPLETED')
       setStartWorkError('')
       setStartWorkRequestId('')
@@ -1525,7 +1520,7 @@ export function ClarificationSessionPage() {
                         : executionUiState === 'COMPLETED'
                           ? 'Your phase-wise timeline is active in Project Progress.'
                           : executionUiState === 'FAILED'
-                            ? 'Activation paused or timed out before completing. Retry safely without creating duplicate records.'
+                            ? 'Check the error below before retrying activation.'
                             : 'Activate your phase-wise timeline and move this project into your Project Progress workspace.'}
                 </p>
                 {startWorkError && (
@@ -1550,14 +1545,16 @@ export function ClarificationSessionPage() {
                         Review Timeline
                       </Link>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/dashboard/project-progress/${encodeURIComponent(session.session_id)}?tab=timeline`)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900"
-                    >
-                      <PlayCircle className="size-4" aria-hidden="true" />
-                      Open Project Progress
-                    </button>
+                    {activationStatus?.project_activated && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/project-progress/${encodeURIComponent(session.session_id)}?tab=timeline`)}
+                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900"
+                      >
+                        <PlayCircle className="size-4" aria-hidden="true" />
+                        Open Project Progress
+                      </button>
+                    )}
                   </>
                 )}
 
@@ -1604,12 +1601,9 @@ export function ClarificationSessionPage() {
                       setStartWorkRequestId('')
                       try {
                         await startWorkingOnProject(session.session_id)
-                        const snapshot = await getProjectActivationStatus(session.session_id).catch(() => null)
-                        if (snapshot) {
-                          applyActivationSnapshot(snapshot)
-                        }
-                        if (!snapshot || snapshot.timeline_operation_status === 'COMPLETED') {
-                          setExecutionUiState('COMPLETED')
+                        const snapshot = await getProjectActivationStatus(session.session_id)
+                        applyActivationSnapshot(snapshot)
+                        if (snapshot.project_activated && snapshot.timeline_operation_status === 'COMPLETED') {
                           navigate(`/dashboard/project-progress/${encodeURIComponent(session.session_id)}?tab=timeline`)
                         }
                       } catch (err) {
@@ -1653,6 +1647,7 @@ export function ClarificationSessionPage() {
 
           <ProjectPhaseTimeline
             sessionId={session.session_id}
+            feasibilityReport={feasibilityReport}
             role={user?.role === 'FREELANCER' ? 'FREELANCER' : user?.role === 'ADMIN' ? 'ADMIN' : 'CLIENT'}
             currentUserId={user?.id}
             currentUserName={user?.full_name}

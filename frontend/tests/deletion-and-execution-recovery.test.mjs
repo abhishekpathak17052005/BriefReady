@@ -14,6 +14,7 @@ after(async () => {
 })
 
 const api = await vite.ssrLoadModule('/lib/clarification-api.ts')
+const { safeFeasibilityErrorMessage } = await vite.ssrLoadModule('/lib/feasibility.ts')
 
 test('deletion and execution recovery API helpers hit expected endpoints, send CSRF headers, and preserve requestId', async () => {
   const calls = []
@@ -97,4 +98,50 @@ test('deletion and execution recovery API helpers hit expected endpoints, send C
     globalThis.document = originalDocument
     globalThis.window = originalWindow
   }
+})
+
+test('activation distinguishes a missing API route from a missing project', async () => {
+  const originalFetch = globalThis.fetch
+  const originalDocument = globalThis.document
+  globalThis.document = { cookie: 'briefready_csrf=test-csrf-token' }
+
+  globalThis.fetch = async (url) => {
+    const missingProject = String(url).includes('/missing-project/')
+    return new Response(
+      JSON.stringify({
+        error: {
+          code: 'NOT_FOUND',
+          message: missingProject ? 'Project was not found' : 'Not Found',
+          request_id: 'req-404',
+        },
+      }),
+      { status: 404 },
+    )
+  }
+
+  try {
+    for (const activate of [api.startWorkingOnProject, api.retryProjectTimeline]) {
+      await assert.rejects(
+        () => activate('available-project'),
+        (err) => err instanceof api.ApiRequestError && err.status === 404
+          && err.requestId === 'req-404' && err.message.includes('same release'),
+      )
+      await assert.rejects(
+        () => activate('missing-project'),
+        (err) => err instanceof api.ApiRequestError && err.message === 'Project was not found',
+      )
+    }
+  } finally {
+    globalThis.fetch = originalFetch
+    globalThis.document = originalDocument
+  }
+})
+
+test('saved feasibility storage errors retain the backend diagnostic', () => {
+  const message = 'Saved feasibility report is invalid'
+  const error = new api.ApiRequestError(message, 503, 'DATABASE_ERROR', undefined, 'req-feasibility')
+  assert.equal(
+    safeFeasibilityErrorMessage(error, 'Saved report could not be loaded.'),
+    `${message} (Request ID: req-feasibility)`,
+  )
 })

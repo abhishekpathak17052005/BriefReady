@@ -3284,10 +3284,24 @@ export function getProjectProgressDetail(sessionId: string): Promise<ProjectExec
   return request<ProjectExecutionDetail>(`/project-progress/${encodeURIComponent(sessionId)}`)
 }
 
+function requestProjectActivation<T>(path: string): Promise<T> {
+  return request<T>(path, { method: 'POST' }).catch((error: unknown) => {
+    if (error instanceof ApiRequestError && error.status === 404 && error.message === 'Not Found') {
+      throw new ApiRequestError(
+        'Project activation is unavailable on this server. Update the backend to the same release as the frontend.',
+        error.status,
+        error.code,
+        error.details,
+        error.requestId,
+      )
+    }
+    throw error
+  })
+}
+
 export function startWorkingOnProject(sessionId: string): Promise<ProjectExecutionSummary> {
-  return request<ProjectExecutionSummary>(
+  return requestProjectActivation<ProjectExecutionSummary>(
     `/project-progress/${encodeURIComponent(sessionId)}/start-working`,
-    { method: 'POST', body: JSON.stringify({}) },
   )
 }
 
@@ -3746,8 +3760,7 @@ export function getProjectActivationStatus(sessionId: string): Promise<ProjectAc
 }
 
 export function retryProjectTimeline(sessionId: string): Promise<ProjectActivationStatusResponse> {
-  return request<ProjectActivationStatusResponse>(
+  return requestProjectActivation<ProjectActivationStatusResponse>(
     `/project-progress/${encodeURIComponent(sessionId)}/retry-timeline`,
-    { method: 'POST', body: JSON.stringify({}) },
   )
 }

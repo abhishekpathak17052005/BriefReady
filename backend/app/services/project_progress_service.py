@@ -1235,32 +1235,16 @@ def start_working_on_assigned_project(
         )
         return _build_summary(existing_exec, actor)
 
-    # 3. Activate or synthesize timeline phases from existing plan or feasibility milestones
-
-    if plan_doc is not None and len(plan_doc.get("phases") or []) >= 1:
-        raw_phases = [dict(p) for p in (plan_doc.get("phases") or [])]
-        enriched_phases, schedule_meta = _enrich_phase_schedule(
-            raw_phases,
-            total_days=None,
-            start_date_obj=now.date(),
-            target_end_obj=None,
-            now=now,
-        )
-        plans_col.update_one(
-            {"_id": plan_doc["_id"]},
-            {
-                "$set": {
-                    "status": "approved",
-                    "phases": enriched_phases,
-                    "freelancer_approved_by": actor.id,
-                    "freelancer_approved_at": now,
-                    "client_approved_at": plan_doc.get("client_approved_at") or now,
-                    **schedule_meta,
-                    "updated_at": now,
-                }
-            },
-        )
-        plan_doc = plans_col.find_one({"_id": plan_doc["_id"]}) or plan_doc
+    if plan_doc is not None and plan_doc.get("phases"):
+        if plan_doc.get("status") != "approved":
+            raise ConflictError("The client must approve the timeline before project work can start.")
+        phases = plan_doc["phases"]
+        if all((phase.get("status") or "UPCOMING") == "UPCOMING" and not phase.get("completed_at") for phase in phases):
+            started_phases = [{**phases[0], "status": "IN_PROGRESS", "updated_at": now}, *phases[1:]]
+            plans_col.update_one(
+                {"_id": plan_doc["_id"], "status": "approved", "phases": phases},
+                {"$set": {"phases": started_phases, "updated_at": now}},
+            )
     else:
         try:
             session = session_response_from_document(session_doc)
@@ -1598,14 +1582,18 @@ def retry_timeline_generation(
     plans_col = implementation_plans_collection()
     if plans_col is not None:
         existing_plans = list(plans_col.find({"session_id": sid}).sort([("version", -1)]).limit(1))
-        if existing_plans and len(existing_plans[0].get("phases") or []) >= 1:
-            logger.info(
-                "project_execution stage=retry_timeline status=REUSED_EXISTING session_id=%s request_id=%s duration_ms=%.2f",
-                sid,
-                current_request_id(),
-                (perf_counter() - started) * 1000.0,
-            )
-            return get_project_activation_status(session_id, actor)
+        if existing_plans and existing_plans[0].get("phases"):
+            snapshot = get_project_activation_status(session_id, actor)
+            if existing_plans[0].get("status") != "approved" or (
+                snapshot.project_activated and snapshot.timeline_operation_status == "COMPLETED"
+            ):
+                logger.info(
+                    "project_execution stage=retry_timeline status=REUSED_EXISTING session_id=%s request_id=%s duration_ms=%.2f",
+                    sid,
+                    current_request_id(),
+                    (perf_counter() - started) * 1000.0,
+                )
+                return snapshot
 
     start_working_on_assigned_project(session_id, actor)
     return get_project_activation_status(session_id, actor)

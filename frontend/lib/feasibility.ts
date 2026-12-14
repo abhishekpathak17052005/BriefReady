@@ -513,6 +513,10 @@ export function safeFeasibilityErrorMessage(cause: unknown, fallback: string): s
       return 'Clarification answers changed while assessing feasibility. Refresh and run Reassess.'
     }
     if (cause.status === 503) {
+      if (cause.code === 'DATABASE_ERROR') {
+        const message = cause.message || fallback
+        return cause.requestId ? `${message} (Request ID: ${cause.requestId})` : message
+      }
       return 'Feasibility validation is temporarily unavailable. Check AI service availability and try again.'
     }
     if (cause.status === 502 && cause.code === 'AI_PROCESSING_ERROR') {

@@ -540,6 +540,64 @@ def test_delete_route_and_activation_routes_end_to_end(monkeypatch, tmp_path):
         app.dependency_overrides.clear()
 
 
+def test_retry_finishes_activation_when_approved_plan_was_already_saved(monkeypatch, tmp_path):
+    collections: dict[str, FullMemoryCollection] = {}
+    _seed_project(collections, tmp_path)
+    _wire_collections(monkeypatch, collections)
+    monkeypatch.setattr(project_progress_service, "create_notification", lambda **kwargs: None)
+    monkeypatch.setitem(app.dependency_overrides, current_user, _freelancer_user)
+    with TestClient(app) as client:
+        csrf = client.get("/api/v1/auth/csrf").json()["csrf_token"]
+        headers = {"X-CSRF-Token": csrf}
+        path = f"/api/v1/project-progress/{SESS_1}"
+        started = client.post(f"{path}/start-working", headers=headers)
+        assert started.status_code == 200, started.text
+        original = client.get(f"{path}/activation-status").json()
+        plans = collections["implementation_plans"]
+        existing_plan = plans.find_one({"session_id": SESS_1})
+        assert existing_plan["status"] == "approved"
+        records = collections["project_execution_records"]
+        records.delete_many({"session_id": SESS_1})
+        collections["project_execution_operations"].update_one(
+            {"session_id": SESS_1},
+            {"$set": {"status": "FAILED", "safe_error": "Activation interrupted"}},
+        )
+
+        retried = client.post(f"{path}/retry-timeline", headers=headers)
+        assert retried.status_code == 200, retried.text
+        recovered = retried.json()
+        assert recovered["project_activated"] is True, recovered
+        assert recovered["timeline_operation_status"] == "COMPLETED"
+        assert recovered["plan_id"] == original["plan_id"]
+        assert plans.find_one({"session_id": SESS_1}) == existing_plan
+
+        second_retry = client.post(f"{path}/retry-timeline", headers=headers)
+        assert second_retry.json()["execution_id"] == recovered["execution_id"]
+        assert records.count_documents({"session_id": SESS_1}) == 1
+        assert plans.count_documents({"session_id": SESS_1}) == 1
+
+        records.delete_many({"session_id": SESS_1})
+        plans.update_one({"session_id": SESS_1}, {"$set": {"status": "client_review"}})
+        draft_retry = client.post(f"{path}/retry-timeline", headers=headers)
+        assert draft_retry.status_code == 200, draft_retry.text
+        assert draft_retry.json()["project_activated"] is False
+        assert draft_retry.json()["plan_status"] == "client_review"
+        blocked = client.post(f"{path}/start-working", headers=headers)
+        assert blocked.status_code == 409, blocked.text
+        assert records.count_documents({"session_id": SESS_1}) == 0
+
+        upcoming = [{**phase, "status": "UPCOMING"} for phase in existing_plan["phases"]]
+        plans.update_one(
+            {"session_id": SESS_1},
+            {"$set": {"status": "approved", "phases": upcoming}},
+        )
+        restarted = client.post(f"{path}/start-working", headers=headers)
+        assert restarted.status_code == 200, restarted.text
+        active_plan = plans.find_one({"session_id": SESS_1})
+        assert active_plan["phases"][0]["status"] == "IN_PROGRESS"
+        assert active_plan["phases"][0]["start_date"] == upcoming[0]["start_date"]
+
+
 def test_ai_timeline_failure_preserves_activation_and_recovers_on_retry(monkeypatch, tmp_path):
     collections: dict[str, FullMemoryCollection] = {}
     upload_root, _, _ = _seed_project(collections, tmp_path)
