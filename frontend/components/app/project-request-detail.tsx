@@ -952,9 +952,9 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="detail-confirm-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4"
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto overscroll-contain bg-foreground/40 p-3"
         >
-          <div className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-xl">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-white p-4 shadow-xl sm:p-6">
             <h2 id="detail-confirm-title" className="text-base font-bold text-foreground">
               {confirmMode === 'accept' ? 'Accept Project Request?' : 'Reject Project Request?'}
             </h2>
@@ -972,7 +972,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
                 className="mt-3 w-full rounded-lg border p-2.5 text-xs"
               />
             ) : null}
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmMode(null)}

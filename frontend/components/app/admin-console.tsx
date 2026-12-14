@@ -258,34 +258,34 @@ export function AdminUserDirectoryPanel({
             Loading user directory…
           </p>
         ) : directory?.items.length ? (
-          <div className="overflow-x-auto rounded-xl border bg-white/80">
-            <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
-              <thead className="bg-muted/60 text-[11px] uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2.5 font-semibold">User</th>
-                  <th className="px-3 py-2.5 font-semibold">Role</th>
-                  <th className="px-3 py-2.5 font-semibold">Status</th>
-                  <th className="px-3 py-2.5 font-semibold">Projects</th>
-                  <th className="px-3 py-2.5 font-semibold">Created</th>
-                  <th className="px-3 py-2.5 font-semibold text-right">Action</th>
+          <div className="responsive-table rounded-xl border bg-white/80">
+            <table role="table" className="w-full border-collapse text-left text-sm">
+              <thead role="rowgroup" className="bg-muted/60 text-[11px] uppercase tracking-wider text-muted-foreground">
+                <tr role="row">
+                  <th role="columnheader" className="px-3 py-2.5 font-semibold">User</th>
+                  <th role="columnheader" className="px-3 py-2.5 font-semibold">Role</th>
+                  <th role="columnheader" className="px-3 py-2.5 font-semibold">Status</th>
+                  <th role="columnheader" className="px-3 py-2.5 font-semibold">Projects</th>
+                  <th role="columnheader" className="px-3 py-2.5 font-semibold">Created</th>
+                  <th role="columnheader" className="px-3 py-2.5 font-semibold text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody role="rowgroup" className="divide-y">
                 {directory.items.map((account) => {
                   const isSelf = currentAdminId === account.id
                   const nextStatus: AdminUserStatus = account.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
                   return (
-                    <tr key={account.id} className="align-middle">
-                      <td className="px-3 py-2.5">
+                    <tr role="row" key={account.id} className="align-middle">
+                      <td role="cell" className="px-3 py-2.5">
                         <p className="font-medium text-foreground">{account.full_name}</p>
                         <p className="text-xs text-muted-foreground">{account.email}</p>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td role="cell" data-label="Role" className="px-3 py-2.5">
                         <span className="rounded-full border bg-muted/50 px-2.5 py-0.5 text-xs font-semibold">
                           {account.role}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td role="cell" data-label="Status" className="px-3 py-2.5">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             account.status === 'ACTIVE'
@@ -296,17 +296,17 @@ export function AdminUserDirectoryPanel({
                           {account.status}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                      <td role="cell" data-label="Projects" className="px-3 py-2.5 text-xs text-muted-foreground">
                         {account.role === 'FREELANCER'
                           ? `${account.assigned_project_count} assigned`
                           : account.role === 'CLIENT'
                             ? `${account.owned_project_count} owned`
                             : 'Global access'}
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                      <td role="cell" data-label="Created" className="px-3 py-2.5 text-xs text-muted-foreground">
                         {account.created_at ? new Date(account.created_at).toLocaleDateString() : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td role="cell" data-label="Action" className="px-3 py-2.5 text-right">
                         {isSelf ? (
                           <span className="text-xs font-medium text-muted-foreground">Current admin</span>
                         ) : (

@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import * as ReactRouterDom from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react'
 import { Bell, CalendarDays, CheckCheck, ChevronDown, Menu, MessageSquare, PanelLeftOpen } from 'lucide-react'
 import { actions, useAppState } from '@/lib/store'
 import type { Period } from '@/lib/types'
@@ -48,9 +48,11 @@ interface TopbarProps {
   collapsed: boolean
   onExpand: () => void
   onOpenMobile: () => void
+  mobileOpen: boolean
+  mobileTrigger: Ref<HTMLButtonElement>
 }
 
-export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
+export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTrigger }: TopbarProps) {
   const auth = useAuth()
   const navigate = ReactRouterDom.useNavigate()
   const role = auth.user?.role ?? 'CLIENT'
@@ -62,8 +64,13 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
   const [chatThreads, setChatThreads] = useState<ProjectChatThreadSummary[]>([])
   const [chatUnreadCount, setChatUnreadCount] = useState(0)
   const [loadingChatThreads, setLoadingChatThreads] = useState(false)
-  const close = () => setMenu(null)
+  const close = useCallback(() => setMenu(null), [])
   const ref = useDismiss(menu !== null, close)
+  const isCostEstimate = pathname.endsWith('/cost-estimate')
+
+  useEffect(() => {
+    close()
+  }, [pathname, mobileOpen, close])
 
   const refreshChatThreads = useCallback(() => {
     if (auth.status !== 'authenticated' || !auth.user) {
@@ -158,8 +165,8 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
               : PAGE_TITLES[pathname] ?? 'Overview'
 
   return (
-    <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-3 border-b border-white/75 px-5 shadow-[0_2px_16px_rgba(11,93,69,0.04)] md:px-7">
-      <button type="button" onClick={onOpenMobile} className="rounded-lg p-2 hover:bg-muted lg:hidden" aria-label="Open menu">
+    <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-1.5 border-b border-white/75 px-2 shadow-[0_2px_16px_rgba(11,93,69,0.04)] sm:gap-3 sm:px-5 md:px-7">
+      <button ref={mobileTrigger} type="button" onClick={onOpenMobile} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted lg:hidden" aria-label="Open menu" aria-controls="workspace-navigation" aria-expanded={mobileOpen}>
         <Menu className="size-5" />
       </button>
       {collapsed && (
@@ -184,30 +191,19 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
         </ol>
       </nav>
 
-      <div ref={ref} className="flex items-center gap-2 md:gap-3">
-        {pathname.endsWith('/cost-estimate') && (
-          <button
-            type="button"
-            onClick={() => {
-              window.dispatchEvent(new Event('briefready:open-project-chat'))
-            }}
-            className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
-          >
-            <MessageSquare className="size-4" aria-hidden="true" />
-            Chat
-          </button>
-        )}
-        <div className={cn('relative hidden md:block', role !== 'CLIENT' && 'hidden')}>
+      <div ref={ref} className="flex shrink-0 items-center gap-0.5 md:gap-3">
+        {role === 'CLIENT' && <div className={cn('relative', pathname !== '/dashboard' && 'hidden md:block')}>
           <button
             type="button"
             onClick={() => setMenu(menu === 'period' ? null : 'period')}
             aria-expanded={menu === 'period'}
             aria-haspopup="listbox"
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-muted"
+            aria-label={`Reporting period, ${PERIODS.find((p) => p.value === period)?.label}`}
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold hover:bg-muted sm:px-3"
           >
             <CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" />
-            {PERIODS.find((p) => p.value === period)?.label}
-            <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="hidden md:inline">{PERIODS.find((p) => p.value === period)?.label}</span>
+            <ChevronDown className="hidden size-4 text-muted-foreground md:block" aria-hidden="true" />
           </button>
           <AnimatePresence>
             {menu === 'period' && (
@@ -239,17 +235,18 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
               </motion.ul>
             )}
           </AnimatePresence>
-        </div>
+        </div>}
 
         {role === 'CLIENT' && (
           <span className="hidden h-8 w-px bg-border md:block" aria-hidden="true" />
         )}
 
-        <div className="relative">
+        <div className="xl:relative">
           <button
             type="button"
             onClick={() => {
-              if (pathname.endsWith('/cost-estimate')) {
+              if (isCostEstimate) {
+                close()
                 window.dispatchEvent(new Event('briefready:open-project-chat'))
                 return
               }
@@ -259,9 +256,13 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
             }}
             aria-expanded={menu === 'chat'}
             aria-label={`Project chat, ${chatUnreadCount} unread`}
-            className="relative rounded-lg p-2 text-muted-foreground hover:bg-muted"
+            className={cn(
+              'relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-muted-foreground hover:bg-muted',
+              isCostEstimate && 'border border-emerald-200 bg-emerald-50 text-sm font-semibold text-emerald-900 sm:px-3',
+            )}
           >
-            <MessageSquare className="size-5" />
+            <MessageSquare className="size-5" aria-hidden="true" />
+            {isCostEstimate && <span className="hidden sm:inline">Chat</span>}
             {chatUnreadCount > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground ring-2 ring-card">
                 {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
@@ -275,6 +276,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 4, scale: 0.97 }}
                 transition={{ duration: 0.16 }}
+                className="absolute inset-x-2 top-full z-[var(--z-popover)] mt-2 h-[min(40rem,calc(100dvh-4.5rem))] xl:inset-x-auto xl:right-0 xl:w-[min(58rem,calc(100vw-6rem))]"
               >
                 <ProjectChatPopover
                   currentUserId={auth.user.id}
@@ -296,7 +298,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
             onClick={() => setMenu(menu === 'notifications' ? null : 'notifications')}
             aria-expanded={menu === 'notifications'}
             aria-label={`Notifications, ${unreadCount} unread`}
-            className="relative rounded-lg p-2 text-muted-foreground hover:bg-muted"
+            className="relative grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
           >
             <Bell className="size-5" />
             {unreadCount > 0 && (
@@ -329,7 +331,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile }: TopbarProps) {
                     </button>
                   )}
                 </div>
-                <ul className="flex max-h-80 flex-col overflow-y-auto">
+                <ul className="flex max-h-[min(20rem,calc(100dvh-8rem))] flex-col overflow-y-auto overscroll-contain">
                   {notifications.map((n) => (
                     <li key={n.id}>
                       <button

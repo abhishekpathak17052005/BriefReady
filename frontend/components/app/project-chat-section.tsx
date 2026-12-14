@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Dialog } from '@base-ui/react/dialog'
 import { Loader2, MessageSquare, Send, X } from 'lucide-react'
 import {
   listProjectChatMessages,
@@ -70,14 +71,6 @@ export function ProjectChatSection({
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
   }, [messages.length])
 
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [onClose])
-
   async function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const content = draft.trim()
@@ -101,24 +94,26 @@ export function ProjectChatSection({
     .join(' · ')
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-      <section role="dialog" aria-modal="true" aria-labelledby="approved-project-chat-heading" className="glass-panel flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-emerald-200 shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800"><MessageSquare className="size-5" aria-hidden="true" /></span>
-            <div>
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
+      <Dialog.Portal>
+      <Dialog.Backdrop className="fixed inset-0 z-[var(--z-overlay)] bg-slate-950/35" />
+      <Dialog.Popup className="fixed inset-x-0 top-0 z-[var(--z-modal)] mx-auto flex h-dvh w-full max-w-3xl flex-col overflow-hidden border border-emerald-200 bg-white shadow-2xl [overflow-wrap:anywhere] sm:inset-x-4 sm:top-1/2 sm:h-[min(42rem,calc(100dvh-2rem))] sm:w-[calc(100%-2rem)] sm:-translate-y-1/2 sm:rounded-2xl">
+        <header className="flex shrink-0 items-start justify-between gap-2 border-b border-border/60 bg-emerald-50/40 px-3 py-3 sm:items-center sm:gap-3 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 sm:flex"><MessageSquare className="size-5" aria-hidden="true" /></span>
+            <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-800">Project collaboration</p>
-              <h2 id="approved-project-chat-heading" className="mt-0.5 text-base font-semibold text-foreground">{projectTitle}</h2>
+              <Dialog.Title className="mt-0.5 text-base font-semibold text-foreground">{projectTitle}</Dialog.Title>
               {participantNames && <p className="mt-0.5 text-xs text-muted-foreground">Chat with {participantNames}</p>}
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">Cost approved</span>
-            <button type="button" onClick={onClose} aria-label="Close project chat" className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" aria-hidden="true" /></button>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900 sm:inline">Cost approved</span>
+            <Dialog.Close aria-label="Close project chat" className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-5" aria-hidden="true" /></Dialog.Close>
           </div>
         </header>
 
-        <div ref={scrollRef} aria-live="polite" className="min-h-48 flex-1 space-y-3 overflow-y-auto bg-white/40 p-4">
+        <div ref={scrollRef} aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-white/40 p-4">
           {loading ? (
             <p role="status" className="flex h-36 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> Loading project chat…</p>
           ) : messages.length === 0 ? (
@@ -140,7 +135,7 @@ export function ProjectChatSection({
 
         {error && <p role="alert" className="shrink-0 border-t border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-800">{error}</p>}
 
-        <form onSubmit={handleSend} className="flex shrink-0 items-end gap-2 border-t border-border/60 bg-white/60 p-3">
+        <form onSubmit={handleSend} className="flex shrink-0 items-end gap-2 border-t border-border/60 bg-white/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <textarea
             rows={2}
             maxLength={2000}
@@ -154,14 +149,15 @@ export function ProjectChatSection({
             }}
             aria-label="Project chat message"
             placeholder="Write a message… (Enter to send)"
-            className="min-h-11 flex-1 resize-y rounded-lg border border-border/70 bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-border/70 bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
           />
-          <button type="submit" disabled={sending || !draft.trim()} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" disabled={sending || !draft.trim()} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50">
             {sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
             Send
           </button>
         </form>
-      </section>
-    </div>
+      </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

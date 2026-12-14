@@ -55,7 +55,7 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
             className="h-9 w-full rounded-lg border bg-white/75 pr-3 pl-8 text-xs outline-none backdrop-blur-xs placeholder:text-muted-foreground focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
-        <nav aria-label="Filter briefs" className="flex gap-1 overflow-x-auto rounded-xl border border-white/70 bg-muted/70 p-1 backdrop-blur-xs">
+        <nav aria-label="Filter briefs" className="flex flex-wrap gap-1 rounded-xl border border-white/70 bg-muted/70 p-1 backdrop-blur-xs">
           {TABS.map((tab) => {
             const isActive = tab.key === filter
             return (
@@ -64,7 +64,7 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
                 href={tab.href}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'relative shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                  'relative inline-flex min-h-10 items-center rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0',
                   isActive ? 'text-primary' : 'text-foreground/75 hover:text-foreground',
                 )}
               >
@@ -101,19 +101,19 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
             </Link>
           </motion.div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[660px] text-left">
-              <thead className="border-b bg-white/45 text-xs text-foreground/75">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">Brief Title</th>
-                  <th scope="col" className="px-3 py-3 font-semibold">Created By</th>
-                  <th scope="col" className="px-3 py-3 font-semibold">Date Created</th>
-                  <th scope="col" className="px-3 py-3 font-semibold">Requirements</th>
-                  <th scope="col" className="px-3 py-3 font-semibold">Status</th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">Actions</th>
+          <div className="responsive-table">
+            <table role="table" className="w-full text-left">
+              <thead role="rowgroup" className="border-b bg-white/45 text-xs text-foreground/75">
+                <tr role="row">
+                  <th role="columnheader" scope="col" className="px-4 py-3 font-semibold">Brief Title</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3 font-semibold">Created By</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3 font-semibold">Date Created</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3 font-semibold">Requirements</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3 font-semibold">Status</th>
+                  <th role="columnheader" scope="col" className="px-4 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
-              <motion.tbody
+              <motion.tbody role="rowgroup"
                 variants={staggerContainer}
                 initial="hidden"
                 animate="visible"
@@ -121,13 +121,13 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
               >
                 <AnimatePresence>
                   {rows.map((b) => (
-                    <motion.tr
+                    <motion.tr role="row"
                       key={b.id}
                       variants={staggerItem}
                       exit={{ opacity: 0, x: -12, transition: { duration: 0.18, ease: EASE_OUT } }}
                       className="transition-colors hover:bg-white/60"
                     >
-                      <td className="max-w-xs px-4 py-3">
+                      <td role="cell" className="max-w-xs px-4 py-3">
                         <div className="flex items-center gap-2">
                           <Link href={`/dashboard/briefs/${b.id}`} className="text-sm font-semibold hover:text-primary">
                             {b.title}
@@ -136,11 +136,11 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">{b.description}</p>
                       </td>
-                      <td className="px-3 py-3"><RoleBadge role={b.createdBy} /></td>
-                      <td className="px-3 py-3 text-xs whitespace-nowrap text-foreground/80">{dateFmt.format(new Date(b.createdAt))}</td>
-                      <td className="px-3 py-3 text-xs whitespace-nowrap">{b.requirements.length} requirements</td>
-                      <td className="px-3 py-3"><StatusBadge status={b.status} /></td>
-                      <td className="px-4 py-3">
+                      <td role="cell" data-label="Created by" className="px-3 py-3"><RoleBadge role={b.createdBy} /></td>
+                      <td role="cell" data-label="Date created" className="px-3 py-3 text-xs whitespace-nowrap text-foreground/80">{dateFmt.format(new Date(b.createdAt))}</td>
+                      <td role="cell" data-label="Requirements" className="px-3 py-3 text-xs whitespace-nowrap">{b.requirements.length} requirements</td>
+                      <td role="cell" data-label="Status" className="px-3 py-3"><StatusBadge status={b.status} /></td>
+                      <td role="cell" data-label="Actions" className="px-4 py-3">
                         <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/dashboard/briefs/${b.id}`}

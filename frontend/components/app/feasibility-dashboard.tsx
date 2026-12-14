@@ -615,7 +615,7 @@ export function FeasibilityDashboard({
     <section
       id="feasibility-dashboard"
       aria-label="Feasibility validation dashboard"
-      className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 relative"
+      className="relative min-w-0 scroll-mt-24 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -937,15 +937,21 @@ export function FeasibilityDashboard({
             </div>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-[190px_minmax(0,1fr)]">
+          <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[190px_minmax(0,1fr)]">
+            <label className="grid gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5 print:hidden xl:hidden">
+              <span className="text-xs font-semibold text-slate-700">Report section</span>
+              <select value={reportPageIndex} onChange={(event) => setReportPageIndex(Number(event.target.value))} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900">
+                {FEASIBILITY_REPORT_PAGES.map((page, index) => <option key={page} value={index}>{index + 1}. {page}</option>)}
+              </select>
+            </label>
             <nav
               aria-label="Feasibility report pages"
-              className="self-start rounded-xl border border-slate-200 bg-slate-50/70 p-3 print:hidden lg:sticky lg:top-4"
+              className="hidden self-start rounded-xl border border-slate-200 bg-slate-50/70 p-3 xl:sticky xl:top-20 xl:block print:hidden"
             >
               <p className="px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                 Report pages
               </p>
-              <div className="flex gap-1.5 overflow-x-auto lg:flex-col lg:overflow-visible">
+              <div className="grid gap-1.5">
                 {FEASIBILITY_REPORT_PAGES.map((page, index) => (
                   <button
                     key={page}
@@ -978,12 +984,12 @@ export function FeasibilityDashboard({
                       {FEASIBILITY_REPORT_PAGES[reportPageIndex]}
                     </h3>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
                     <button
                       type="button"
                       disabled={reportPageIndex === 0}
                       onClick={() => setReportPageIndex((current) => Math.max(0, current - 1))}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                     >
                       <ArrowRight className="size-3.5 rotate-180" aria-hidden="true" />
                       Previous
@@ -992,7 +998,7 @@ export function FeasibilityDashboard({
                       type="button"
                       disabled={reportPageIndex === FEASIBILITY_REPORT_PAGES.length - 1}
                       onClick={() => setReportPageIndex((current) => Math.min(FEASIBILITY_REPORT_PAGES.length - 1, current + 1))}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#075B46] px-3 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-[#075B46] px-2 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                     >
                       Next page
                       <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1013,7 +1019,7 @@ export function FeasibilityDashboard({
           {/* A. Overall Assessment */}
           <section
             aria-labelledby="feasibility-overall-heading"
-            className={`rounded-2xl border p-5 shadow-sm ${VERDICT_META[report.overall_verdict].surfaceClass}`}
+            className={`rounded-2xl border p-3 shadow-sm sm:p-5 ${VERDICT_META[report.overall_verdict].surfaceClass}`}
           >
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-4">
               <div className="min-w-0 flex-1">
@@ -1324,39 +1330,39 @@ export function FeasibilityDashboard({
               </button>
             )}
             {risks.length > 0 ? (
-              <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
-                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                    <tr>
-                      <th className="px-3 py-2.5 font-semibold">Risk / conflict</th>
-                      <th className="w-24 px-3 py-2.5 font-semibold">Severity</th>
-                      <th className="px-3 py-2.5 font-semibold">Description &amp; impact</th>
-                      <th className="w-32 px-3 py-2.5 font-semibold">Related items</th>
-                      <th className="px-3 py-2.5 font-semibold">Suggested mitigation</th>
+              <div className="mt-3 responsive-table rounded-xl border border-slate-200">
+                <table role="table" className="w-full border-collapse text-left text-sm">
+                  <thead role="rowgroup" className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <tr role="row">
+                      <th role="columnheader" className="px-3 py-2.5 font-semibold">Risk / conflict</th>
+                      <th role="columnheader" className="w-24 px-3 py-2.5 font-semibold">Severity</th>
+                      <th role="columnheader" className="px-3 py-2.5 font-semibold">Description &amp; impact</th>
+                      <th role="columnheader" className="w-32 px-3 py-2.5 font-semibold">Related items</th>
+                      <th role="columnheader" className="px-3 py-2.5 font-semibold">Suggested mitigation</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody role="rowgroup" className="divide-y divide-slate-100 bg-white">
                     {visibleRisks.map((risk) => {
                       const sev = RISK_SEVERITY_META[risk.severity]
                       return (
-                        <tr key={risk.id} className="align-top">
-                          <td className="px-3 py-3">
+                        <tr role="row" key={risk.id} className="align-top">
+                          <td role="cell" className="px-3 py-3">
                             <p className="font-semibold text-slate-900">{risk.title}</p>
                             <p className="font-mono text-[11px] text-slate-500">{risk.id} · {risk.dimension}</p>
                           </td>
-                          <td className="px-3 py-3">
+                          <td role="cell" data-label="Severity" className="px-3 py-3">
                             <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${sev.badgeClass}`}>
                               {sev.label}
                             </span>
                           </td>
-                          <td className="px-3 py-3 text-xs leading-relaxed text-slate-700">
+                          <td role="cell" data-label="Description and impact" className="px-3 py-3 text-xs leading-relaxed text-slate-700">
                             <p className="font-medium text-slate-900">{risk.description}</p>
                             <p className="mt-1 text-slate-600">{risk.impact}</p>
                           </td>
-                          <td className="px-3 py-3 font-mono text-xs text-slate-600">
+                          <td role="cell" data-label="Related items" className="px-3 py-3 font-mono text-xs text-slate-600">
                             {risk.relatedRequirementIds.length ? risk.relatedRequirementIds.join(', ') : 'General scope'}
                           </td>
-                          <td className="px-3 py-3 text-xs leading-relaxed text-slate-700">
+                          <td role="cell" data-label="Suggested mitigation" className="px-3 py-3 text-xs leading-relaxed text-slate-700">
                             {risk.mitigation ? (
                               <div>
                                 <span className="mb-1 inline-block rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-900 border border-violet-200">
@@ -1546,25 +1552,25 @@ export function FeasibilityDashboard({
                   Workstream estimates will appear after at least one requirement or client decision is confirmed.
                 </p>
               ) : (
-              <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
-                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                    <tr>
-                      <th className="px-3 py-2.5 font-semibold">Workstream</th>
-                      <th className="px-3 py-2.5 font-semibold">Scope status</th>
-                      <th className="px-3 py-2.5 font-semibold">Hours</th>
-                      <th className="px-3 py-2.5 font-semibold">Cost range</th>
-                      <th className="px-3 py-2.5 font-semibold">Basis</th>
+              <div className="mt-3 responsive-table rounded-xl border border-slate-200">
+                <table role="table" className="w-full border-collapse text-left text-sm">
+                  <thead role="rowgroup" className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <tr role="row">
+                      <th role="columnheader" className="px-3 py-2.5 font-semibold">Workstream</th>
+                      <th role="columnheader" className="px-3 py-2.5 font-semibold">Scope status</th>
+                      <th role="columnheader" className="px-3 py-2.5 font-semibold">Hours</th>
+                      <th role="columnheader" className="px-3 py-2.5 font-semibold">Cost range</th>
+                      <th role="columnheader" className="px-3 py-2.5 font-semibold">Basis</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody role="rowgroup" className="divide-y divide-slate-100 bg-white">
                     {visibleCostItems.map((item) => (
-                      <tr key={item.category} className="align-top">
-                        <td className="px-3 py-2.5">
+                      <tr role="row" key={item.category} className="align-top">
+                        <td role="cell" className="px-3 py-2.5">
                           <p className="font-semibold text-slate-900">{item.label}</p>
                           <p className="text-xs text-slate-600">{item.description}</p>
                         </td>
-                        <td className="px-3 py-2.5 text-xs">
+                        <td role="cell" data-label="Scope status" className="px-3 py-2.5 text-xs">
                           <span
                             className={`inline-flex rounded-full border px-2 py-0.5 font-semibold ${
                               item.necessity === 'required'
@@ -1575,20 +1581,20 @@ export function FeasibilityDashboard({
                             {item.is_recurring ? 'Optional recurring' : item.necessity}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-slate-700">
+                        <td role="cell" data-label="Hours" className="px-3 py-2.5 font-mono text-xs text-slate-700">
                           {report.cost_estimate?.effort_estimate_available === false
                             ? 'Not estimated · scope unconfirmed'
                             : item.necessity === 'optional' && item.effort_hours_max === 0
                               ? 'Not included in confirmed scope'
                               : `${item.effort_hours_min}–${item.effort_hours_max}h${item.hourly_rate !== null && item.currency ? ` @ ${item.currency} ${item.hourly_rate}/h` : ' · rate not configured'}`}
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-900">
+                        <td role="cell" data-label="Cost range" className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-900">
                           {item.cost_min !== null && item.cost_max !== null && item.currency
                             ? formatCurrencyRange(item.cost_min, item.cost_max, item.currency)
                             : 'Not priced'}
                           {item.is_recurring ? '/mo' : ''}
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-slate-600">{item.calculation_basis}</td>
+                        <td role="cell" data-label="Basis" className="px-3 py-2.5 text-xs text-slate-600">{item.calculation_basis}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1806,7 +1812,7 @@ export function FeasibilityDashboard({
                               }
                               placeholder="Optional client response note…"
                               aria-label={`Response note for ${entry.id}`}
-                              className="min-w-[14rem] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                              className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-w-[14rem]"
                             />
                             <div className="flex flex-wrap gap-2">
                               <button
@@ -1850,24 +1856,24 @@ export function FeasibilityDashboard({
             )}
 
               </div>
-              <div className="flex items-center justify-between gap-3 print:hidden">
+              <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:justify-between sm:gap-3 print:hidden">
                 <button
                   type="button"
                   disabled={reportPageIndex === 0}
                   onClick={() => setReportPageIndex((current) => Math.max(0, current - 1))}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   <ArrowRight className="size-3.5 rotate-180" aria-hidden="true" />
                   Previous page
                 </button>
-                <span className="text-xs text-slate-500">
+                <span className="col-span-2 row-start-2 text-center text-xs text-slate-500">
                   {String(reportPageIndex + 1).padStart(2, '0')} of {String(FEASIBILITY_REPORT_PAGES.length).padStart(2, '0')}
                 </span>
                 <button
                   type="button"
                   disabled={reportPageIndex === FEASIBILITY_REPORT_PAGES.length - 1}
                   onClick={() => setReportPageIndex((current) => Math.min(FEASIBILITY_REPORT_PAGES.length - 1, current + 1))}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#075B46] px-3 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-[#075B46] px-1.5 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   Next page
                   <ArrowRight className="size-3.5" aria-hidden="true" />

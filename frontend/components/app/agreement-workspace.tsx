@@ -338,7 +338,7 @@ export function AgreementWorkspacePage({
           <p><strong>Estimated Duration:</strong> {agreement.quotation.estimated_duration || 'Not specified'}</p>
           <div className="mt-2 space-y-1.5">
             {agreement.milestones.map((m) => (
-              <div key={m.code} className="flex justify-between rounded-lg border bg-white/80 px-3 py-2">
+              <div key={m.code} className="flex flex-col gap-1 rounded-lg border bg-white/80 px-3 py-2 sm:flex-row sm:justify-between sm:gap-3">
                 <span><strong>{m.code}:</strong> {m.trigger}</span>
                 <span className="font-semibold">{m.fee} ({m.due_date})</span>
               </div>
@@ -348,7 +348,7 @@ export function AgreementWorkspacePage({
       </div>
 
       {/* Dual Signature Workflow */}
-      <section className="glass-panel rounded-2xl border p-6 space-y-4">
+      <section className="glass-panel space-y-4 rounded-2xl border p-4 sm:p-6">
         <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
           <FileSignature className="size-4 text-brand" aria-hidden="true" />
           Dual Signature &amp; Verification Evidence (v{agreement.version})
@@ -392,12 +392,13 @@ export function AgreementWorkspacePage({
                 value={signatureName}
                 onChange={(e) => setSignatureName(e.target.value)}
                 placeholder="Type your full legal name"
-                className="h-9 flex-1 rounded-lg border bg-white px-3 text-xs"
+                aria-label="Full legal name"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border bg-white px-3 text-xs sm:min-h-9"
               />
               <button
                 type="submit"
                 disabled={busy || !declaredAccepted || signatureName.trim().length < 2}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 font-semibold text-brand-foreground disabled:opacity-50"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 font-semibold text-brand-foreground disabled:opacity-50 sm:min-h-9"
               >
                 <FileCheck2 className="size-3.5" aria-hidden="true" />
                 Sign Agreement

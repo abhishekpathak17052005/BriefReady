@@ -198,7 +198,7 @@ export function ProjectRequestsPage() {
                   aria-selected={active}
                   onClick={() => setStatusFilter(filter.id)}
                   className={cn(
-                    'rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                    'min-h-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:min-h-0',
                     active
                       ? 'border-brand bg-brand text-brand-foreground'
                       : 'border-border/80 bg-white/80 text-foreground hover:bg-secondary',
@@ -221,7 +221,7 @@ export function ProjectRequestsPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search title, client, tech..."
               aria-label="Search project requests"
-              className="h-9 w-full rounded-lg border border-border/80 bg-white/90 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="h-11 w-full rounded-lg border border-border/80 bg-white/90 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:h-9"
             />
           </div>
         </div>
@@ -464,9 +464,9 @@ export function ProjectRequestsPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-request-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4"
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto overscroll-contain bg-foreground/40 p-3"
         >
-          <div className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-xl">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-white p-4 shadow-xl sm:p-6">
             <h2 id="confirm-request-dialog-title" className="text-base font-bold text-foreground">
               {confirmAction.type === 'accept' ? 'Accept Project Request?' : 'Reject Project Request?'}
             </h2>
@@ -490,7 +490,7 @@ export function ProjectRequestsPage() {
                 />
               </div>
             ) : null}
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 disabled={Boolean(submittingId)}

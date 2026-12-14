@@ -258,7 +258,7 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
                             {phase.completed_at ? (
                               <span className="text-xs font-semibold text-emerald-800">{completedBy ? `Completed by ${completedBy}` : 'Completed'} · {new Date(phase.completed_at).toLocaleDateString()}</span>
                             ) : role === 'FREELANCER' && isNext && plan.status === 'approved' && !plan.is_stale ? (
-                              <button type="button" disabled={busyPhaseId !== ''} onClick={() => void markComplete(phase)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60">
+                              <button type="button" disabled={busyPhaseId !== ''} onClick={() => void markComplete(phase)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60 sm:min-h-0">
                                 {busyPhaseId === phase.id ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="size-3.5" aria-hidden="true" />}
                                 {busyPhaseId === phase.id ? 'Saving…' : 'Mark complete'}
                               </button>
@@ -285,9 +285,9 @@ export function ProjectPhaseTimeline({ sessionId, role, currentUserId, currentUs
                   <div className="mt-3 rounded-lg border bg-white/80 p-3"><div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} className={`size-4 ${index < review.rating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'}`} aria-hidden="true" />)}<span className="ml-1 text-sm font-semibold">{review.rating}/5</span></div>{review.comment && <p className="mt-2 text-sm text-muted-foreground">{review.comment}</p>}</div>
                 ) : role === 'CLIENT' ? (
                   <div className="mt-3 space-y-3">
-                    <div className="flex items-center gap-1" role="radiogroup" aria-label="Rate the freelancer from 1 to 5 stars">
-                      {Array.from({ length: 5 }, (_, index) => { const value = index + 1; return <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`${value} star${value === 1 ? '' : 's'}`} onClick={() => setRating(value)} className="rounded p-1 hover:bg-amber-100"><Star className={`size-6 ${value <= rating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'}`} aria-hidden="true" /></button> })}
-                      <span className="ml-2 text-xs text-muted-foreground">{rating ? `${rating}/5` : 'Choose a rating'}</span>
+                    <div className="flex flex-wrap items-center gap-y-1" role="radiogroup" aria-label="Rate the freelancer from 1 to 5 stars">
+                      {Array.from({ length: 5 }, (_, index) => { const value = index + 1; return <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`${value} star${value === 1 ? '' : 's'}`} onClick={() => setRating(value)} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-amber-100"><Star className={`size-6 ${value <= rating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'}`} aria-hidden="true" /></button> })}
+                      <span className="w-full text-xs text-muted-foreground sm:ml-2 sm:w-auto">{rating ? `${rating}/5` : 'Choose a rating'}</span>
                     </div>
                     <textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={2000} rows={2} disabled={submittingReview} aria-label="Optional project review" placeholder="Add a comment (optional)" className="w-full resize-y rounded-lg border bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
                     <button type="button" disabled={!rating || submittingReview} onClick={() => void submitRating()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{submittingReview && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}Submit rating</button>

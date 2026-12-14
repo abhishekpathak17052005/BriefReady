@@ -38,14 +38,14 @@ export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
         transition={{ duration: 0.35, ease: EASE_OUT }}
         className="glass-chrome sticky top-0 z-30 border-b border-white/75"
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 md:px-8">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 md:px-8">
           <Link href="/" aria-label="BriefReady home">
             <Logo />
           </Link>
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/60 hover:text-foreground"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/60 hover:text-foreground sm:px-3 sm:text-sm"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
               Back to home
@@ -60,8 +60,8 @@ export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
         </div>
       </motion.header>
 
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-10 md:px-8 md:py-14">
-        <div className="grid w-full items-stretch gap-8 lg:grid-cols-[1.05fr_0.95fr]">
+      <main className="relative z-10 mx-auto flex w-full max-w-lg flex-1 items-center px-3 py-5 sm:px-5 sm:py-10 lg:max-w-6xl lg:px-8 lg:py-14">
+        <div className="grid w-full min-w-0 items-stretch gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
           <motion.section
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -70,7 +70,7 @@ export function AuthShell({ mode, title, subtitle, children }: AuthShellProps) {
           >
             <div className="h-1.5 bg-gradient-to-r from-[#0b5d45] via-[#16a673] to-[#8fd3b5]" />
 
-            <div className="p-6 sm:p-8 md:p-10">
+            <div className="p-4 sm:p-8 md:p-10">
               <div
                 role="tablist"
                 aria-label="Authentication mode"

@@ -1,9 +1,10 @@
 'use client'
 
+import { useRef } from 'react'
 import { motion } from 'framer-motion'
 import Image from '@/components/ui/image'
 import { Link } from '@/components/navigation/link'
-import { ArrowRight, CheckCircle2, Play, Quote, TrendingUp } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Menu, Play, Quote, TrendingUp } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
 import { AnimatedCounter, EASE_OUT, Tilt3DStage } from '@/components/motion/primitives'
 
@@ -16,6 +17,8 @@ const NAV = [
 ]
 
 export function LandingNav() {
+  const mobileMenu = useRef<HTMLDetailsElement>(null)
+
   return (
     <motion.header
       initial={{ y: -12, opacity: 0 }}
@@ -23,7 +26,7 @@ export function LandingNav() {
       transition={{ duration: 0.35, ease: EASE_OUT }}
       className="glass-chrome sticky top-0 z-40 border-b border-border/60"
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-5 md:px-8">
+      <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-3 sm:gap-6 sm:px-5 md:px-8">
         <Link href="/" aria-label="BriefReady home">
           <Logo subtitle={false} />
         </Link>
@@ -32,15 +35,31 @@ export function LandingNav() {
             <Link key={n.href} href={n.href} className="transition-colors hover:text-primary">{n.label}</Link>
           ))}
         </nav>
-        <div className="flex items-center gap-3">
-          <Link href="/sign-in" className="hidden text-sm font-semibold text-foreground/80 transition-colors hover:text-primary sm:block">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+          <Link href="/sign-in" className="inline-flex min-h-11 items-center px-1.5 text-xs font-semibold text-foreground/80 transition-colors hover:text-primary sm:text-sm">
             Sign in
           </Link>
-          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-            <Link href="/dashboard/new" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-95">
+          <motion.div className="hidden sm:block" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+            <Link href="/dashboard/new" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-95">
               Start a brief <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </motion.div>
+          <details ref={mobileMenu} className="lg:hidden" onKeyDown={(event) => {
+            if (event.key === 'Escape' && mobileMenu.current?.open) {
+              mobileMenu.current.open = false
+              mobileMenu.current.querySelector('summary')?.focus()
+            }
+          }}>
+            <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-lg hover:bg-muted [&::-webkit-details-marker]:hidden">
+              <Menu className="size-5" aria-hidden="true" /><span className="sr-only">Menu</span>
+            </summary>
+            <nav aria-label="Mobile main navigation" className="br-popup-surface absolute inset-x-3 top-full mt-1 grid gap-1 p-2">
+              {NAV.map((item) => (
+                <Link key={item.href} href={item.href} onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false }} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-secondary">{item.label}</Link>
+              ))}
+              <Link href="/dashboard/new" className="flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground sm:hidden">Start a brief <ArrowRight className="size-4" aria-hidden="true" /></Link>
+            </nav>
+          </details>
         </div>
       </div>
     </motion.header>
@@ -52,7 +71,7 @@ export function Hero() {
     <section className="relative overflow-hidden bg-gradient-to-br from-background via-card to-secondary/50">
       <div className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-brand/12 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute bottom-10 -left-24 size-80 rounded-full bg-primary/8 blur-3xl" aria-hidden="true" />
-      <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pt-14 pb-20 md:px-8 lg:grid-cols-2 lg:pt-20">
+      <div className="relative mx-auto grid max-w-7xl items-center gap-9 px-4 pt-10 pb-12 sm:gap-12 sm:px-5 sm:pt-14 sm:pb-20 md:px-8 lg:grid-cols-2 lg:pt-20">
         <div className="flex flex-col gap-6">
           <motion.span
             initial={{ opacity: 0, y: 10 }}
@@ -66,7 +85,7 @@ export function Hero() {
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, delay: 0.06, ease: EASE_OUT }}
-            className="text-5xl leading-[1.05] font-bold tracking-tight text-balance md:text-6xl"
+            className="text-[clamp(2.25rem,9vw,3rem)] leading-[1.05] font-bold tracking-tight text-balance md:text-6xl"
           >
             Turn vague ideas into briefs <span className="text-brand">you can build.</span>
           </motion.h1>
@@ -74,7 +93,7 @@ export function Hero() {
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, delay: 0.12, ease: EASE_OUT }}
-            className="max-w-lg text-lg leading-relaxed text-muted-foreground text-pretty"
+            className="max-w-lg text-base leading-relaxed text-muted-foreground text-pretty sm:text-lg"
           >
             BriefReady reads a client&apos;s request, separates what&apos;s confirmed from what&apos;s unclear or missing, and backs every requirement with the exact quote it came from.
           </motion.p>
@@ -82,15 +101,15 @@ export function Hero() {
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, delay: 0.18, ease: EASE_OUT }}
-            className="flex flex-wrap items-center gap-3"
+            className="grid gap-3 sm:flex sm:flex-wrap sm:items-center"
           >
             <motion.div whileHover={{ y: -2, scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-              <Link href="/dashboard/new" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground shadow-md shadow-primary/20 hover:opacity-95">
+              <Link href="/dashboard/new" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground shadow-md shadow-primary/20 hover:opacity-95 sm:w-auto">
                 Generate a free brief <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </motion.div>
             <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-              <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-full border bg-card px-6 py-3.5 text-base font-semibold transition-colors hover:bg-muted">
+              <Link href="/dashboard" className="inline-flex w-full items-center justify-center gap-2 rounded-full border bg-card px-6 py-3.5 text-base font-semibold transition-colors hover:bg-muted sm:w-auto">
                 <Play className="size-4 fill-current text-brand" aria-hidden="true" /> Explore the workspace
               </Link>
             </motion.div>
@@ -129,9 +148,9 @@ export function Hero() {
 
             <div
               style={{ transform: 'translateZ(55px)' }}
-              className="glass-panel absolute top-6 left-0 rounded-2xl border p-4 shadow-lg md:left-2"
+              className="glass-panel absolute top-2 left-1 rounded-xl border p-2 shadow-lg sm:top-6 sm:left-0 sm:rounded-2xl sm:p-4 md:left-2"
             >
-              <p className="text-2xl font-bold tabular-nums">
+              <p className="text-lg font-bold tabular-nums sm:text-2xl">
                 +<AnimatedCounter value={64} suffix="%" />
               </p>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -141,7 +160,7 @@ export function Hero() {
 
             <div
               style={{ transform: 'translateZ(75px)' }}
-              className="glass-panel absolute right-0 bottom-10 max-w-56 rounded-2xl border p-4 shadow-lg md:right-2"
+              className="glass-panel absolute right-1 bottom-1 max-w-[52%] rounded-xl border p-2 shadow-lg sm:right-0 sm:bottom-10 sm:max-w-56 sm:rounded-2xl sm:p-4 md:right-2"
             >
               <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <Quote className="size-3.5" aria-hidden="true" /> Evidence

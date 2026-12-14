@@ -84,6 +84,12 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const [signingOut, setSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const accountRef = useRef<HTMLDivElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (mobileOpen) closeButton.current?.focus()
+    else setAccountMenuOpen(false)
+  }, [mobileOpen])
 
   useEffect(() => {
     if (!accountMenuOpen) return
@@ -93,7 +99,10 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       }
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAccountMenuOpen(false)
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setAccountMenuOpen(false)
+      }
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
@@ -131,7 +140,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           aria-current={active ? 'page' : undefined}
           title={collapsed ? label : undefined}
           className={cn(
-            'relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-colors',
+            'relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors lg:min-h-0 lg:text-[13px]',
             active ? 'font-semibold text-primary' : 'text-foreground/85 hover:bg-white/60',
             collapsed && 'lg:justify-center lg:px-0',
           )}
@@ -171,15 +180,32 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
         aria-hidden="true"
       />
       <aside
+        id="workspace-navigation"
+        role={mobileOpen ? 'dialog' : undefined}
+        aria-modal={mobileOpen || undefined}
+        onKeyDown={(event) => {
+          if (!mobileOpen || event.key !== 'Tab') return
+          const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
+            .filter((element) => element.getClientRects().length > 0)
+          const first = stops[0]
+          const last = stops.at(-1)
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last?.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first?.focus()
+          }
+        }}
         className={cn(
-          'glass-chrome fixed inset-y-0 left-0 z-50 flex w-[240px] flex-col border-r border-white/75 shadow-[4px_0_24px_rgba(11,93,69,0.04)] transition-transform lg:sticky lg:top-0 lg:w-[238px] lg:h-dvh lg:translate-x-0',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full',
-          collapsed && 'lg:w-[68px]',
+          'glass-chrome fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100%-2rem))] shrink-0 flex-col border-r border-white/75 bg-white/95 shadow-[4px_0_24px_rgba(11,93,69,0.04)] transition-transform lg:visible lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0',
+          mobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
+          collapsed ? 'lg:w-[68px]' : 'lg:w-[238px]',
         )}
         aria-label="Workspace navigation"
       >
-        <div className="flex h-[58px] items-center justify-between gap-2 border-b border-sidebar-border px-4">
-          <Link href="/" aria-label="BriefReady home" className={cn(collapsed && 'lg:hidden')}>
+        <div className="flex h-[58px] shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
+          <Link href="/" onClick={onCloseMobile} aria-label="BriefReady home" className={cn(collapsed && 'lg:hidden')}>
             <Logo />
           </Link>
           {collapsed && (
@@ -195,12 +221,12 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           >
             <PanelLeftClose className="size-5" />
           </button>
-          <button type="button" onClick={onCloseMobile} className="rounded-lg p-2 text-muted-foreground hover:bg-muted lg:hidden" aria-label="Close menu">
+          <button ref={closeButton} type="button" onClick={onCloseMobile} className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted lg:hidden" aria-label="Close menu">
             <X className="size-5" />
           </button>
         </div>
 
-        <nav className="relative z-0 min-h-0 flex-1 overflow-y-auto px-3 py-3.5" aria-label="Main">
+        <nav className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3.5" aria-label="Main">
           <p className={cn('mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
             {role === 'ADMIN' ? 'Admin menu' : isClient ? 'Client menu' : 'Freelancer menu'}
           </p>
@@ -211,8 +237,8 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <ul className="flex flex-col gap-1">{ACCOUNT_NAV.map(renderItem)}</ul>
         </nav>
 
-        <div ref={accountRef} className="relative z-20 mt-auto shrink-0 border-t border-sidebar-border bg-white/45 p-2.5 backdrop-blur-xs">
-          <div className={cn('mb-2 rounded-[12px] border border-primary/12 bg-secondary/55 px-3 py-2.5', collapsed && 'lg:hidden')}>
+        <div ref={accountRef} className="relative z-20 mt-auto shrink-0 border-t border-sidebar-border bg-white/45 p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur-xs">
+          <div className={cn('mb-2 hidden rounded-[12px] border border-primary/12 bg-secondary/55 px-3 py-2.5', !collapsed && 'lg:block')}>
             <p className="text-[11px] font-semibold text-primary">
               {role === 'ADMIN' ? 'Admin View Active' : isClient ? 'Client View Active' : 'Freelancer View Active'}
             </p>

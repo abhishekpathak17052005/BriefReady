@@ -441,7 +441,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
           </div>
           <Link
             href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/cost-estimate`}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white shadow-sm backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white shadow-sm backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
           >
             <CircleDollarSign className="size-4 shrink-0 text-emerald-200" aria-hidden="true" />
             Check cost estimate
@@ -1059,7 +1059,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </div>
           </section>}
 
-          <footer className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/90 p-4 shadow-xl backdrop-blur-xl">
+          <footer className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/95 p-3 shadow-xl backdrop-blur-xl sm:bottom-3 sm:gap-3 sm:p-4">
             <div><p className="text-sm font-semibold">{selectedIds.length > 1 ? `${selectedIds.length} existing freelancers selected` : `${selectedIds.length} of 1 freelancer selected`}</p><p className="mt-0.5 text-xs text-muted-foreground">{assignedIds.length > 0 && selectedIds.length === 0 ? 'Confirm to revoke current freelancer access.' : 'Sending a work proposal invites the freelancer without granting immediate project access.'}</p></div>
             <button
               type="button"

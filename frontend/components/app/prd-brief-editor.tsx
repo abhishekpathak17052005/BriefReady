@@ -78,30 +78,30 @@ function RequirementTable({ items, emptyMessage }: { items: ClarificationRequire
     return <p className="rounded-md border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-500">{emptyMessage}</p>
   }
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200">
-      <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
-        <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-          <tr>
-            <th className="w-24 px-3 py-2.5 font-semibold">ID</th>
-            <th className="px-3 py-2.5 font-semibold">Requirement</th>
-            <th className="w-28 px-3 py-2.5 font-semibold">Status</th>
-            <th className="px-3 py-2.5 font-semibold">Original quote (read-only) &amp; separate client answer</th>
+    <div className="responsive-table rounded-lg border border-slate-200">
+      <table role="table" className="w-full border-collapse text-left text-sm">
+        <thead role="rowgroup" className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+          <tr role="row">
+            <th role="columnheader" className="w-24 px-3 py-2.5 font-semibold">ID</th>
+            <th role="columnheader" className="px-3 py-2.5 font-semibold">Requirement</th>
+            <th role="columnheader" className="w-28 px-3 py-2.5 font-semibold">Status</th>
+            <th role="columnheader" className="px-3 py-2.5 font-semibold">Original quote (read-only) &amp; separate client answer</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody role="rowgroup" className="divide-y divide-slate-100 bg-white">
           {items.map((item) => (
-            <tr key={item.id} className="align-top">
-              <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold text-slate-600">{item.id}</td>
-              <td className="px-3 py-3">
+            <tr role="row" key={item.id} className="align-top">
+              <td role="cell" className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold text-slate-600">{item.id}</td>
+              <td role="cell" data-label="Requirement" className="px-3 py-3">
                 <p className="font-medium text-slate-900">{item.requirement}</p>
                 {item.reason && <p className="mt-1 text-xs text-slate-500">{item.reason}</p>}
               </td>
-              <td className="px-3 py-3">
+              <td role="cell" data-label="Status" className="px-3 py-3">
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusBadgeClass(item.status)}`}>
                   {item.status}
                 </span>
               </td>
-              <td className="px-3 py-3 space-y-2">
+              <td role="cell" data-label="Evidence" className="px-3 py-3 space-y-2">
                 {item.source_quote ? (
                   <blockquote className="whitespace-pre-wrap rounded border-l-2 border-emerald-400 bg-emerald-50/40 px-2.5 py-1.5 text-xs leading-relaxed text-slate-700">
                     <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-emerald-800">
@@ -499,7 +499,7 @@ export function PrdBriefEditor({
       aria-label="Product requirements document editor"
     >
       {/* Top PRD Toolbar Header */}
-      <header className="sticky top-0 z-20 space-y-2.5 rounded-t-xl border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm">
+      <header className="space-y-2.5 rounded-t-xl border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-sm sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <a
@@ -511,13 +511,13 @@ export function PrdBriefEditor({
             </a>
             <span className="hidden h-4 w-px bg-slate-200 sm:inline-block" aria-hidden="true" />
             <div className="flex min-w-0 items-center gap-2">
-              <span className="rounded bg-emerald-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+              <span className="shrink-0 whitespace-nowrap rounded bg-emerald-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
                 {model.documentType}
               </span>
-              <h2 className="max-w-48 truncate text-sm font-bold text-slate-900 sm:max-w-xs" title={model.title}>
+              <h2 className="min-w-0 text-sm font-bold text-slate-900 sm:max-w-xs sm:truncate" title={model.title}>
                 {model.title}
               </h2>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
                 v{model.version ?? '—'}
               </span>
             </div>
@@ -654,31 +654,19 @@ export function PrdBriefEditor({
       )}
 
       {/* Responsive 2-column PRD Workspace */}
-      <div className="grid gap-5 p-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6 lg:p-6">
+      <div className="grid min-w-0 grid-cols-1 gap-3 p-2 sm:gap-5 sm:p-4 xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-6 xl:p-6">
         {/* Left Navigation Sidebar */}
-        <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Document navigation">
-          <details className="rounded-xl border border-slate-200 bg-white p-3 lg:hidden">
-            <summary className="cursor-pointer text-sm font-semibold text-slate-800">Navigate PRD pages ({PRD_CONTENT_SECTIONS.length})</summary>
-            <nav className="mt-2 grid gap-1" aria-label="Mobile PRD pages">
+        <aside className="min-w-0 xl:sticky xl:top-20 xl:self-start" aria-label="Document navigation">
+          <label className="grid gap-1.5 rounded-xl border border-slate-200 bg-white p-2.5 xl:hidden">
+            <span className="text-xs font-semibold text-slate-700">Document section</span>
+            <select value={activePage.id} onChange={(event) => navigateToSection(event.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900">
               {PRD_CONTENT_SECTIONS.map((item, index) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    navigateToSection(item.id)
-                  }}
-                  className={`rounded-md px-2 py-1.5 text-xs ${
-                    pageIndex === index ? 'bg-emerald-50 font-semibold text-emerald-900' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {String(index + 1).padStart(2, '0')} · {item.title}
-                </a>
+                <option key={item.id} value={item.id}>{index + 1}. {item.title}</option>
               ))}
-            </nav>
-          </details>
+            </select>
+          </label>
 
-          <nav className="hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm lg:block" aria-label="PRD pages">
+          <nav className="hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm xl:block" aria-label="PRD pages">
             <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
               Document pages
             </p>
@@ -712,26 +700,26 @@ export function PrdBriefEditor({
         {/* Main White Document Canvas */}
         <div className="min-w-0">
           <article
-            className="prd-screen-document min-w-0 rounded-md border border-slate-200/90 bg-white px-5 py-7 shadow-sm sm:px-10 sm:py-11"
+            className="prd-screen-document min-w-0 scroll-mt-16 rounded-md border border-slate-200/90 bg-white px-3 py-4 shadow-sm sm:px-8 sm:py-8 2xl:px-10 2xl:py-11"
             aria-label="Product Requirements Document"
           >
             <nav
-              className="sticky top-16 z-20 -mx-5 -mt-7 mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-5 py-3 shadow-sm backdrop-blur sm:-mx-10 sm:-mt-11 sm:px-10"
+              className="-mx-3 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 shadow-sm sm:-mx-8 sm:-mt-8 sm:px-8 xl:sticky xl:top-[58px] xl:z-20 2xl:-mx-10 2xl:-mt-11 2xl:px-10"
               aria-label="PRD page navigation"
             >
               <div aria-live="polite" className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-800">Document page</p>
-                <p className="truncate text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-slate-900">
                   {activePage?.number ?? '01'} <span className="text-slate-400">/ {PRD_CONTENT_SECTIONS.length}</span>
                   <span className="ml-2 font-normal text-slate-600">{activePage?.title}</span>
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
                 <button
                   type="button"
                   onClick={() => goToPage(pageIndex - 1)}
                   disabled={pageIndex === 0}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   <ArrowLeft className="size-3.5" aria-hidden="true" /> Previous
                 </button>
@@ -739,14 +727,14 @@ export function PrdBriefEditor({
                   type="button"
                   onClick={() => goToPage(pageIndex + 1)}
                   disabled={pageIndex === PRD_CONTENT_SECTIONS.length - 1}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-800 px-3 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-emerald-800 px-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   Next page <ArrowRight className="size-3.5" aria-hidden="true" />
                 </button>
               </div>
             </nav>
 
-            <header hidden={pageIndex !== 0} className="mb-10 border-b-2 border-slate-900 pb-6">
+            <header hidden={pageIndex !== 0} className="mb-6 border-b-2 border-slate-900 pb-4 sm:mb-10 sm:pb-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800">
                   BriefReady · Product Requirements Document (PRD)
@@ -768,7 +756,7 @@ export function PrdBriefEditor({
                   />
                 </label>
               ) : (
-                <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{model.title}</h1>
+                <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-950 sm:text-4xl">{model.title}</h1>
               )}
 
               <div className="mt-5 grid gap-x-8 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600 sm:grid-cols-3">
@@ -1161,28 +1149,28 @@ export function PrdBriefEditor({
             <section id="prd-decisions" hidden={pageIndex !== 12} className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="13" title="Open decisions" />
               {model.unresolved.length ? (
-                <div className="overflow-x-auto rounded-lg border border-amber-200">
-                  <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-                    <thead className="bg-amber-50/80 text-[11px] uppercase tracking-wider text-amber-900">
-                      <tr>
-                        <th className="w-24 px-3 py-2 font-semibold">Req ID</th>
-                        <th className="px-3 py-2 font-semibold">Open decision</th>
-                        <th className="w-40 px-3 py-2 font-semibold">Status</th>
-                        <th className="px-3 py-2 font-semibold">Reason</th>
+                <div className="responsive-table rounded-lg border border-amber-200">
+                  <table role="table" className="w-full border-collapse text-left text-sm">
+                    <thead role="rowgroup" className="bg-amber-50/80 text-[11px] uppercase tracking-wider text-amber-900">
+                      <tr role="row">
+                        <th role="columnheader" className="w-24 px-3 py-2 font-semibold">Req ID</th>
+                        <th role="columnheader" className="px-3 py-2 font-semibold">Open decision</th>
+                        <th role="columnheader" className="w-40 px-3 py-2 font-semibold">Status</th>
+                        <th role="columnheader" className="px-3 py-2 font-semibold">Reason</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-amber-100 bg-white">
+                    <tbody role="rowgroup" className="divide-y divide-amber-100 bg-white">
                       {model.unresolved.map((item) => (
-                        <tr key={item.requirement_id} className="align-top">
-                          <td className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-600">{item.requirement_id}</td>
-                          <td className="px-3 py-2.5 font-medium text-slate-900">{item.description}</td>
-                          <td className="px-3 py-2.5">
+                        <tr role="row" key={item.requirement_id} className="align-top">
+                          <td role="cell" className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-600">{item.requirement_id}</td>
+                          <td role="cell" data-label="Open decision" className="px-3 py-2.5 font-medium text-slate-900">{item.description}</td>
+                          <td role="cell" data-label="Status" className="px-3 py-2.5">
                             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-amber-900">
                               <AlertTriangle className="size-3" aria-hidden="true" />
                               {item.status} · {item.skipped ? 'skipped' : 'pending'}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 text-slate-600">{item.reason}</td>
+                          <td role="cell" data-label="Reason" className="px-3 py-2.5 text-slate-600">{item.reason}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1203,22 +1191,22 @@ export function PrdBriefEditor({
                 Explicit client responses collected during clarification, presented separately from original request quotes.
               </p>
               {model.clientAnswersDetailed.length ? (
-                <div className="overflow-x-auto rounded-lg border border-sky-200">
-                  <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-                    <thead className="bg-sky-50/80 text-[11px] uppercase tracking-wider text-sky-900">
-                      <tr>
-                        <th className="w-28 px-3 py-2 font-semibold">Ref ID</th>
-                        <th className="px-3 py-2 font-semibold">Clarification question</th>
-                        <th className="px-3 py-2 font-semibold">Recorded client answer</th>
+                <div className="responsive-table rounded-lg border border-sky-200">
+                  <table role="table" className="w-full border-collapse text-left text-sm">
+                    <thead role="rowgroup" className="bg-sky-50/80 text-[11px] uppercase tracking-wider text-sky-900">
+                      <tr role="row">
+                        <th role="columnheader" className="w-28 px-3 py-2 font-semibold">Ref ID</th>
+                        <th role="columnheader" className="px-3 py-2 font-semibold">Clarification question</th>
+                        <th role="columnheader" className="px-3 py-2 font-semibold">Recorded client answer</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-sky-100 bg-white">
+                    <tbody role="rowgroup" className="divide-y divide-sky-100 bg-white">
                       {model.clientAnswersDetailed.map((item, index) => (
-                        <tr key={`${item.questionId ?? item.relatedRequirementId ?? 'ans'}-${index}`} className="align-top">
-                          <td className="px-3 py-2.5 font-mono text-xs text-slate-600">
+                        <tr role="row" key={`${item.questionId ?? item.relatedRequirementId ?? 'ans'}-${index}`} className="align-top">
+                          <td role="cell" className="px-3 py-2.5 font-mono text-xs text-slate-600">
                             {item.questionId || item.relatedRequirementId || `Q-${index + 1}`}
                           </td>
-                          <td className="px-3 py-2.5 text-slate-700">
+                          <td role="cell" data-label="Clarification question" className="px-3 py-2.5 text-slate-700">
                             <p className="font-medium text-slate-900">{item.question}</p>
                             {item.historyCount > 0 && (
                               <span className="mt-1 inline-block text-[11px] text-slate-500">
@@ -1226,7 +1214,7 @@ export function PrdBriefEditor({
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 whitespace-pre-wrap font-medium text-sky-950">
+                          <td role="cell" data-label="Recorded client answer" className="px-3 py-2.5 whitespace-pre-wrap font-medium text-sky-950">
                             {item.skipped ? (
                               <span className="text-slate-500">Skipped by client</span>
                             ) : item.selectedOptions.length ? (
