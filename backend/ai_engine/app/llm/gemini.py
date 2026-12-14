@@ -12,9 +12,11 @@ Groq uses json_mode structured output because its models don't support tool-call
 
 from __future__ import annotations
 
+import json
 import logging
 from functools import lru_cache
 
+from langchain_core.runnables import RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from ai_engine.app.config.settings import get_ai_settings
@@ -73,8 +75,23 @@ def _build_groq_chain(schema):
             max_tokens=settings.ai_max_output_tokens,
             timeout=30,
         )
-        # Groq uses json_mode — prompt-based JSON rather than tool calling
-        return llm.with_structured_output(schema, method="json_mode").with_retry(
+        # Groq json_mode requires schema instructions in the prompt so PydanticOutputParser matches exact field names
+        schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+
+        def _with_groq_schema_prompt(inp):
+            instruction = (
+                "Return ONLY a valid JSON object matching this exact JSON Schema "
+                "(do not invent or rename keys):\n"
+                f"{schema_json}\n\n"
+            )
+            if isinstance(inp, str):
+                return f"{instruction}{inp}"
+            return inp
+
+        return (
+            RunnableLambda(_with_groq_schema_prompt)
+            | llm.with_structured_output(schema, method="json_mode")
+        ).with_retry(
             stop_after_attempt=2,
             wait_exponential_jitter=True,
         )

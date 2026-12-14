@@ -182,9 +182,13 @@ class StructuredFieldSpec(BaseModel):
 
 class DiscoveryRecommendationResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    recommended_decision: str = Field(default="", max_length=1000)
+    explanation: str = Field(default="", max_length=1200)
+    alternative_options: list[str] = Field(default_factory=list, max_length=6)
     recommendation: str = Field(min_length=5, max_length=1000)
     advantages: list[str] = Field(default_factory=list, max_length=5)
     limitations: list[str] = Field(default_factory=list, max_length=5)
+    project_impact: str = Field(default="", max_length=1000)
     suggested_answer: str = Field(min_length=1, max_length=1000)
 
 

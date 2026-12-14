@@ -7,6 +7,28 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from typing_extensions import Annotated
 
 
+class GeminiImplementationPhaseDraft(BaseModel):
+    """Simplified schema for Gemini structured output to avoid FSM serving state limits."""
+
+    id: str = ""
+    order: int = 1
+    name: str
+    objective: str
+    tasks: list[str] = Field(default_factory=list)
+    deliverables: list[str] = Field(default_factory=list)
+    acceptance_criteria: list[str] = Field(default_factory=list)
+    depends_on: list[str] = Field(default_factory=list)
+    related_requirement_ids: list[str] = Field(default_factory=list)
+
+
+class GeminiImplementationPlanDraft(BaseModel):
+    """Gemini-safe structured output container converted to strict ImplementationPlanDraft."""
+
+    summary: str
+    phases: list[GeminiImplementationPhaseDraft] = Field(default_factory=list)
+    scope_change_requests: list[str] = Field(default_factory=list)
+
+
 class ImplementationPhaseDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -21,9 +43,34 @@ class ImplementationPhaseDraft(BaseModel):
     related_requirement_ids: list[Annotated[str, StringConstraints(pattern=r"^(?:REQ|DEC)-[0-9]{3,}$")]] = Field(min_length=1, max_length=30)
 
 
+PhaseExecutionStatus = Literal[
+    "UPCOMING",
+    "IN_PROGRESS",
+    "SUBMITTED_FOR_REVIEW",
+    "REVISION_REQUIRED",
+    "COMPLETED",
+    "BLOCKED",
+]
+
+
 class ImplementationPhase(ImplementationPhaseDraft):
     completed_at: datetime | None = None
     completed_by: str | None = None
+    phase_id: str | None = None
+    phase_number: int | None = None
+    status: PhaseExecutionStatus = "UPCOMING"
+    duration_value: int | None = None
+    duration_unit: Literal["days", "weeks", "months"] = "days"
+    start_date: str | None = None
+    end_date: str | None = None
+    progress_percentage: int = Field(default=0, ge=0, le=100)
+    submitted_at: datetime | None = None
+    submitted_by: str | None = None
+    submission_note: str | None = None
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+    revision_reason: str | None = None
+    updated_at: datetime | None = None
 
 
 class ImplementationPlanDraft(BaseModel):
@@ -77,6 +124,20 @@ class ImplementationPhaseCompletionRequest(BaseModel):
     expected_version: int = Field(ge=1)
 
 
+class PhaseTransitionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+
+
+class PhaseRevisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=2000)]
+
+
 class ProjectReviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -121,5 +182,13 @@ class ImplementationPlanResponse(BaseModel):
     revision_feedback: str | None = None
     freelancer_approved_at: datetime | None = None
     client_approved_at: datetime | None = None
+    agreement_id: str | None = None
+    agreement_version: int | None = None
+    total_duration: str | None = None
+    planned_start_date: str | None = None
+    planned_completion_date: str | None = None
+    schedule_is_draft: bool = False
+    schedule_conflict_warning: str | None = None
+    auto_generated_from_agreement: bool = False
     created_at: datetime
     updated_at: datetime
