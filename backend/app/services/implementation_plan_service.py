@@ -1005,9 +1005,12 @@ def submit_project_review(
     if not phases or any(not phase.get("completed_at") for phase in phases):
         raise ConflictError("Complete every implementation phase before submitting a rating.")
     final_phase = max(phases, key=lambda phase: int(phase.get("order") or 0))
-    freelancer_id = str(final_phase.get("completed_by") or "")
     assigned_ids = {str(value) for value in project.get("assigned_freelancer_ids", []) if value}
-    if not freelancer_id or freelancer_id not in assigned_ids:
+    # Client approval records the approver as the completer. The submission identifies the freelancer.
+    freelancer_id = str(final_phase.get("completed_by") or "")
+    if freelancer_id not in assigned_ids:
+        freelancer_id = str(final_phase.get("submitted_by") or "")
+    if freelancer_id not in assigned_ids:
         raise ConflictError("The completed plan does not identify an assigned freelancer to rate.")
 
     try:
@@ -1516,6 +1519,7 @@ def _update_phase_lifecycle(
             "_id": latest["_id"],
             "session_id": session.session_id,
             "version": expected_version,
+            "phases": latest.get("phases", []),
         },
         {"$set": {"phases": phases, "updated_at": now}},
         return_document=ReturnDocument.AFTER,

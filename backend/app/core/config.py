@@ -109,6 +109,11 @@ def get_settings() -> Settings:
         settings.frontend_origins = [settings.render_external_url.strip().rstrip("/")]
     elif settings.frontend_url:
         settings.frontend_origins = [settings.frontend_url]
+    if public_demo_enabled(settings) and settings.render_external_url:
+        # Render serves the judge demo frontend and API on the same configured service origin.
+        origin = settings.render_external_url.strip().rstrip("/")
+        if origin and origin not in settings.frontend_origins:
+            settings.frontend_origins = [*settings.frontend_origins, origin]
     return settings
 
 

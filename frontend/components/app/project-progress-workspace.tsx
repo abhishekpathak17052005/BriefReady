@@ -574,6 +574,7 @@ export function ProjectProgressWorkspace() {
             role={role}
             currentUserId={user?.id}
             currentUserName={user?.full_name}
+            onPhaseChange={() => void loadAll(true)}
           />
 
           <section className="rounded-2xl border bg-white p-5 shadow-sm">
