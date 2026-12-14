@@ -126,7 +126,7 @@ export default function SignInPage() {
   }
 
   return <AuthShell mode="sign-in" title="Welcome back" subtitle="Sign in to your BriefReady workspace to manage project briefs and clarifications.">
-    {import.meta.env.DEV && <div className="mb-4 rounded-xl border border-brand/20 bg-secondary/50 p-3">
+    {authApi.canShowDemoLogin() && <div className="mb-4 rounded-xl border border-brand/20 bg-secondary/50 p-3">
       <p className="mb-2 text-xs font-semibold text-primary">Quick demo access</p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => void handleDemoSignIn('client')} disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">

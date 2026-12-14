@@ -29,7 +29,7 @@ python scripts/seed_demo_accounts.py
 ```
 
 Existing accounts are left unchanged, including inactive accounts and their passwords.
-Quick demo sign-in buttons are available only in the Vite development app and only when this backend setting is enabled. Demo passwords stay on the backend; the sign-in endpoint is disabled outside local development.
+For existing active demo accounts, start the development backend with `ENABLE_DEMO_ACCOUNTS=true` and open `http://localhost:5173/sign-in` on the PC. Demo passwords are required to seed new accounts. Quick demo sign-in uses the existing accounts and is restricted to loopback.
 
 ## Environment
 
