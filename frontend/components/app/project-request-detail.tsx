@@ -37,9 +37,44 @@ import {
   submitProjectRequestOffer,
   type ProjectRequestDetail as ProjectRequestDetailType,
   type ProjectRequestMessage,
+  type ProjectRequestScopeSnapshot,
   type RequestMilestoneSuggestion,
 } from '@/lib/clarification-api'
 import { cn, parseServerDate } from '@/lib/utils'
+
+const scopeGroups = [
+  { field: 'confirmed_requirements', label: 'Confirmed', style: 'border-emerald-200/70 bg-emerald-50/40 text-emerald-950' },
+  { field: 'unclear_requirements', label: 'Unclear', style: 'border-amber-200/70 bg-amber-50/40 text-amber-950' },
+  { field: 'missing_requirements', label: 'Missing', style: 'border-rose-200/70 bg-rose-50/40 text-rose-950' },
+] as const
+
+function ProjectScopeRequirements({ scope }: { scope: ProjectRequestScopeSnapshot }) {
+  return (
+    <div className="mt-4 grid gap-4 md:grid-cols-3">
+      {scopeGroups.map(({ field, label, style }) => {
+        const items = scope[field].flatMap((item, index) => {
+          const text = [item.requirement, item.text, item.title].find(
+            (value): value is string => typeof value === 'string' && value.trim().length > 0,
+          )
+          return text ? [{ key: String(item.id ?? index), text: text.trim() }] : []
+        })
+
+        return (
+          <div key={field} className={cn('min-w-0 rounded-xl border p-4', style)}>
+            <h3 className="text-xs font-semibold">{label} ({items.length})</h3>
+            {items.length ? (
+              <ul className="mt-2 list-disc space-y-1.5 break-words pl-4 text-xs text-foreground">
+                {items.map(({ key, text }) => <li key={key}>{text}</li>)}
+              </ul>
+            ) : (
+              <p className="mt-2 text-xs text-muted-foreground">None listed</p>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 function formatDate(iso?: string | null): string {
   if (!iso) return 'Not specified'
@@ -482,52 +517,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
           )}
         </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-4">
-            <p className="text-xs font-semibold text-emerald-950">
-              Confirmed ({detail.scope.confirmed_requirements.length})
-            </p>
-            <ul className="mt-2 space-y-1.5 text-xs text-foreground">
-              {detail.scope.confirmed_requirements.length === 0 ? (
-                <li className="text-muted-foreground">None listed</li>
-              ) : (
-                detail.scope.confirmed_requirements.map((r, i) => (
-                  <li key={String(r.id || i)}>• {String(r.text || r.title || '')}</li>
-                ))
-              )}
-            </ul>
-          </div>
-
-          <div className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-4">
-            <p className="text-xs font-semibold text-amber-950">
-              Unclear ({detail.scope.unclear_requirements.length})
-            </p>
-            <ul className="mt-2 space-y-1.5 text-xs text-foreground">
-              {detail.scope.unclear_requirements.length === 0 ? (
-                <li className="text-muted-foreground">None listed</li>
-              ) : (
-                detail.scope.unclear_requirements.map((r, i) => (
-                  <li key={String(r.id || i)}>• {String(r.text || r.title || '')}</li>
-                ))
-              )}
-            </ul>
-          </div>
-
-          <div className="rounded-xl border border-rose-200/70 bg-rose-50/40 p-4">
-            <p className="text-xs font-semibold text-rose-950">
-              Missing ({detail.scope.missing_requirements.length})
-            </p>
-            <ul className="mt-2 space-y-1.5 text-xs text-foreground">
-              {detail.scope.missing_requirements.length === 0 ? (
-                <li className="text-muted-foreground">None listed</li>
-              ) : (
-                detail.scope.missing_requirements.map((r, i) => (
-                  <li key={String(r.id || i)}>• {String(r.text || r.title || '')}</li>
-                ))
-              )}
-            </ul>
-          </div>
-        </div>
+        <ProjectScopeRequirements scope={detail.scope} />
 
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-4 text-xs">
           <div>

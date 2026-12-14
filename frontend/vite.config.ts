@@ -1,6 +1,8 @@
-import { defineConfig, loadEnv } from 'vite'
+import { copyFile, mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
+import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
@@ -26,7 +28,21 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: 'briefready-password-reset-pages',
+        async writeBundle({ dir }) {
+          if (!dir) return
+          // Password reset links must open directly on static hosts that lack an SPA rewrite.
+          await Promise.all(['forgot-password', 'reset-password'].map(async (route) => {
+            const routeDir = resolve(dir, route)
+            await mkdir(routeDir, { recursive: true })
+            await copyFile(resolve(dir, 'index.html'), resolve(routeDir, 'index.html'))
+          }))
+        },
+      },
+    ],
     resolve: {
       alias: { '@': fileURLToPath(new URL('.', import.meta.url)) },
     },

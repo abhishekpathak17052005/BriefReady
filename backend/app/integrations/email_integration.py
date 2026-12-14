@@ -8,7 +8,9 @@ import json
 import logging
 import re
 import threading
+import time
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from app.core.config import Settings, get_settings
@@ -18,6 +20,7 @@ _EMAIL_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="briefrea
 _IDEMPOTENCY_LOCK = threading.Lock()
 _SENT_IDEMPOTENCY_KEYS: OrderedDict[str, None] = OrderedDict()
 _MAX_IDEMPOTENCY_KEYS = 4096
+_RETRY_DELAYS = (0.0, 1.0, 2.0)
 
 
 def _safe_provider_error(exc: HTTPError) -> str:
@@ -89,6 +92,36 @@ def public_app_url(settings: Settings | None = None) -> str:
     return base.rstrip("/")
 
 
+def _public_https_origin(value: str) -> bool:
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and parsed.hostname is not None
+        and parsed.hostname not in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+        and "*" not in parsed.netloc
+        and parsed.username is None
+        and not (parsed.path or parsed.query or parsed.fragment)
+    )
+
+
+def password_reset_base_url(settings: Settings) -> str | None:
+    """Build reset links from trusted configuration, even on a split Render deployment."""
+    if settings.app_env != "production" and not settings.render_external_url:
+        return public_app_url(settings)
+
+    for value in (settings.frontend_url, settings.app_url):
+        candidate = (value or "").strip().rstrip("/")
+        if _public_https_origin(candidate):
+            return candidate
+
+    origins = {origin.strip().rstrip("/") for origin in settings.frontend_origins}
+    origins = {origin for origin in origins if _public_https_origin(origin)}
+    return next(iter(origins)) if len(origins) == 1 else None
+
+
 def build_safe_action_url(path: str | None, *, settings: Settings | None = None) -> str:
     """Build a canonical action URL under the configured public frontend origin."""
     base = public_app_url(settings)
@@ -142,6 +175,7 @@ def _send_email(
     api_key = settings.resend_api_key.get_secret_value().strip() if settings.resend_api_key else ""
     from_email = formatted_from_address(settings)
     if not api_key or not from_email:
+        _release_idempotency_key(idempotency_key)
         return
 
     payload = json.dumps({
@@ -162,42 +196,54 @@ def _send_email(
         headers["Idempotency-Key"] = idempotency_key[:256]
     digest = _idempotency_digest(idempotency_key)
     request = Request("https://api.resend.com/emails", data=payload, headers=headers, method="POST")
-    try:
-        with urlopen(request, timeout=8) as response:
-            if 200 <= response.status < 300:
-                logger.info(
-                    "Transactional email sent event=%s idempotency=%s status=%s",
-                    event_type,
-                    digest,
-                    response.status,
-                )
-            else:
+    delays = _RETRY_DELAYS if idempotency_key else (0.0,)
+    for attempt, delay in enumerate(delays, start=1):
+        if delay:
+            time.sleep(delay)
+        try:
+            with urlopen(request, timeout=8) as response:
+                if 200 <= response.status < 300:
+                    logger.info(
+                        "Transactional email accepted event=%s idempotency=%s status=%s attempt=%s",
+                        event_type,
+                        digest,
+                        response.status,
+                        attempt,
+                    )
+                    return
                 logger.warning(
                     "Transactional email provider returned event=%s idempotency=%s status=%s",
                     event_type,
                     digest,
                     response.status,
                 )
-    except HTTPError as exc:
-        logger.warning(
-            "Transactional email provider rejected event=%s idempotency=%s status=%s reason=%s",
-            event_type,
-            digest,
-            exc.code,
-            _safe_provider_error(exc),
-        )
-    except (URLError, TimeoutError, OSError):
-        logger.warning(
-            "Transactional email delivery failed due to provider connection error event=%s idempotency=%s",
-            event_type,
-            digest,
-        )
-    except Exception:
-        logger.exception(
-            "Transactional email delivery failed unexpectedly event=%s idempotency=%s",
-            event_type,
-            digest,
-        )
+                break
+        except HTTPError as exc:
+            logger.warning(
+                "Transactional email provider rejected event=%s idempotency=%s status=%s attempt=%s reason=%s",
+                event_type,
+                digest,
+                exc.code,
+                attempt,
+                _safe_provider_error(exc),
+            )
+            if exc.code != 429 and not 500 <= exc.code < 600:
+                break
+        except (URLError, TimeoutError, OSError):
+            logger.warning(
+                "Transactional email connection failed event=%s idempotency=%s attempt=%s",
+                event_type,
+                digest,
+                attempt,
+            )
+        except Exception:
+            logger.exception(
+                "Transactional email delivery failed unexpectedly event=%s idempotency=%s",
+                event_type,
+                digest,
+            )
+            break
+    _release_idempotency_key(idempotency_key)
 
 
 def queue_transactional_email(

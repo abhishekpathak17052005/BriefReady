@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import hmac
+import logging
 import math
 import secrets
 from typing import Literal
@@ -24,7 +25,7 @@ from app.database import mongodb
 from app.data.public_demo import PUBLIC_DEMO_COOKIE, PUBLIC_DEMO_TTL_SECONDS, provision_public_demo
 from app.integrations.email_integration import (
     email_delivery_configured,
-    public_app_url,
+    password_reset_base_url,
     queue_transactional_email,
 )
 from app.integrations.email_templates import render_password_reset_email
@@ -58,6 +59,7 @@ from app.security.rate_limit import (
 from app.services.profile_service import ensure_default_freelancer_profile
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+logger = logging.getLogger("briefready")
 SESSION_COOKIE = "briefready_session"
 CSRF_COOKIE = "briefready_csrf"
 _DUMMY_PASSWORD_HASH = hash_password("briefready-invalid-login-timing-sentinel")
@@ -792,6 +794,10 @@ def request_password_reset(payload: PasswordResetRequest, request: Request) -> M
     enforce_password_reset_rate_limit(request, normalized_email)
     if not email_delivery_configured():
         raise HTTPException(status_code=503, detail="Password reset email is not configured")
+    base_url = password_reset_base_url(get_settings())
+    if not base_url:
+        logger.error("Password reset requires a public HTTPS frontend URL. Set FRONTEND_URL on the backend.")
+        raise HTTPException(status_code=503, detail="Password reset links are temporarily unavailable")
 
     users, _ = _collections()
     reset_tokens = mongodb.password_reset_tokens_collection()
@@ -815,7 +821,6 @@ def request_password_reset(payload: PasswordResetRequest, request: Request) -> M
             "used_at": None,
         })
 
-        base_url = public_app_url(get_settings())
         reset_url = f"{base_url}/reset-password?token={quote(raw_token, safe='')}"
         rendered_reset = render_password_reset_email(reset_url=reset_url, expires_minutes=30)
         queue_transactional_email(
@@ -828,7 +833,7 @@ def request_password_reset(payload: PasswordResetRequest, request: Request) -> M
         )
 
     return MessageResponse(
-        message="If an active account exists for that email, a password reset link will be sent."
+        message="If an active account exists for that email, check your inbox and spam folder for a password reset link."
     )
 
 

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from types import SimpleNamespace
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from uuid import UUID
 
 from fastapi.testclient import TestClient
@@ -337,6 +337,45 @@ def test_password_reset_uses_configured_url_hides_enumeration_and_enforces_expir
             json={"token": expired_token, "new_password": "NewPassword456!"},
         )
         assert expired_confirm.status_code == 400
+
+
+def test_password_reset_uses_trusted_public_origin_when_frontend_url_is_local() -> None:
+    settings = Settings(
+        _env_file=None,
+        app_env="development",
+        render_external_url="https://api.briefready.example.com",
+        frontend_url="http://localhost:5173",
+        app_url=None,
+        frontend_origins=["http://localhost:5173", "https://briefready.example.com"],
+    )
+
+    assert email_integration.password_reset_base_url(settings) == "https://briefready.example.com"
+    settings.frontend_origins = ["http://localhost:5173"]
+    assert email_integration.password_reset_base_url(settings) is None
+    settings.render_external_url = None
+    assert email_integration.password_reset_base_url(settings) == "http://localhost:5173"
+
+
+def test_resend_retries_temporary_errors_with_same_idempotency_key() -> None:
+    settings = Settings(resend_api_key="re_test_key", resend_from_email="no-reply@briefready.example.com")
+    accepted = SimpleNamespace(status=200)
+    with (
+        patch("app.integrations.email_integration.get_settings", return_value=settings),
+        patch("app.integrations.email_integration.time.sleep"),
+        patch("app.integrations.email_integration.urlopen") as urlopen,
+    ):
+        response = urlopen.return_value
+        response.__enter__.return_value = accepted
+        urlopen.side_effect = [URLError("timeout"), HTTPError("", 429, "rate limit", None, None), response]
+        email_integration._send_email(
+            recipient="user@example.com",
+            subject="Reset your BriefReady password",
+            text="Reset link",
+            html="<p>Reset link</p>",
+            idempotency_key="reset:one",
+            event_type="password_reset",
+        )
+    assert [call.args[0].get_header("Idempotency-key") for call in urlopen.call_args_list] == ["reset:one"] * 3
 
 
 def test_duplicate_idempotency_and_resend_failure_resilience() -> None:
