@@ -15,8 +15,12 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import { EASE_OUT, SkeletonGlassCard, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { KpiCard, type KpiCardProps } from '@/components/app/kpi-card'
+import { ClientOverview } from '@/components/app/dashboard/client-overview'
+import { FreelancerOverview } from '@/components/app/dashboard/freelancer-overview'
 import { useAuth } from '@/components/auth/auth-provider'
 import {
   AdminUserDirectoryPanel,
@@ -72,10 +76,8 @@ function ProjectCard({
   const [menuOpen, setMenuOpen] = useState(false)
   const updated = new Date(project.updated_at).toLocaleDateString()
   return (
-    <motion.article
-      variants={staggerItem}
-      whileHover={{ y: -2, transition: { duration: 0.18, ease: EASE_OUT } }}
-      className="glass-panel relative rounded-2xl border p-5 transition-shadow hover:shadow-sm"
+    <article
+      className="relative rounded-2xl border border-border bg-card p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-muted-foreground">Updated {updated}</span>
@@ -83,15 +85,17 @@ function ProjectCard({
           <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold capitalize text-primary">{project.status.replace('_', ' ')}</span>
           {onRequestDelete && (
             <div className="relative">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 aria-label={`Actions for project ${project.original_request}`}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                className="text-muted-foreground"
               >
                 <MoreVertical className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </Button>
               {menuOpen && (
                 <div
                   role="menu"
@@ -133,9 +137,24 @@ function ProjectCard({
         {project.progress.answered_questions} of {project.progress.total_questions} clarifications answered
         {project.has_brief ? ' · Brief available' : ''}
       </p>
-      {onOpen ? <button type="button" onClick={onOpen} disabled={opening} className="mt-4 inline-flex rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">{opening ? 'Checking setup…' : 'Open project'}</button> : <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`} className="mt-4 inline-flex rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
-        {project.has_brief ? 'Review project brief' : 'Open project details'}
-      </Link>}
+      {onOpen ? (
+        <StatefulButton
+          type="button"
+          state={opening ? 'loading' : 'idle'}
+          loadingText="Checking setup"
+          onClick={onOpen}
+          className="mt-4"
+        >
+          Open project
+        </StatefulButton>
+      ) : (
+        <Link
+          href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`}
+          className={`${buttonVariants({ variant: 'default', size: 'default' })} mt-4`}
+        >
+          {project.has_brief ? 'Review project brief' : 'Open project details'}
+        </Link>
+      )}
       {showLegacyAdoption && onAdopted && (
         <LegacyOwnerAdoptionControl
           sessionId={project.session_id}
@@ -143,7 +162,7 @@ function ProjectCard({
           onAdopted={onAdopted}
         />
       )}
-    </motion.article>
+    </article>
   )
 }
 
@@ -304,8 +323,8 @@ function ProjectList({ role }: { role: AuthRole }) {
   return (
     <section className="flex flex-col gap-5">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wider text-primary">{role === 'ADMIN' ? 'Administration' : role === 'CLIENT' ? 'Client workspace' : 'Freelancer workspace'}</p>
-        <h1 className="mt-1 text-balance text-2xl font-bold tracking-tight md:text-[32px]">{title}</h1>
+        <p className="text-xs font-semibold text-primary">{role === 'ADMIN' ? 'Administration' : role === 'CLIENT' ? 'Client workspace' : 'Freelancer workspace'}</p>
+        <h1 className="mt-1 text-balance text-2xl font-semibold md:text-[32px]">{title}</h1>
         <p className="mt-1 text-pretty text-sm text-muted-foreground">{description}</p>
       </header>
 
@@ -333,7 +352,7 @@ function ProjectList({ role }: { role: AuthRole }) {
           {currentResult && <p className="ml-auto text-xs text-muted-foreground">{currentResult.total} project{currentResult.total === 1 ? '' : 's'}</p>}
         </div>
         {pageLoading ? <p role="status" className="rounded-xl border bg-white/70 p-5 text-sm text-muted-foreground">Loading projects…</p>
-          : error ? <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><p>{error}</p><button type="button" className="mt-2 font-semibold underline" onClick={() => setReloadTick((tick) => tick + 1)}>Try again</button></div>
+          : error ? <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><p>{error}</p><Button type="button" variant="link" size="sm" className="mt-1 px-0 text-destructive" onClick={() => setReloadTick((tick) => tick + 1)}>Try again</Button></div>
             : currentResult?.items.length ? (
               <motion.div
                 variants={staggerContainer}
@@ -365,9 +384,9 @@ function ProjectList({ role }: { role: AuthRole }) {
             )
               : <div className="glass-panel rounded-2xl border p-8 text-center"><h2 className="font-semibold">{emptyState.title}</h2><p className="mt-2 text-sm text-muted-foreground">{emptyState.message}</p>{emptyState.action && <Link href="/dashboard/new" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{emptyState.action}</Link>}</div>}
         <nav aria-label="Project pages" className="flex items-center justify-between">
-          <button type="button" disabled={pageLoading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} className="rounded-lg border bg-white/80 px-3 py-2 text-sm disabled:opacity-40">Previous</button>
-          <span className="text-xs text-muted-foreground">{currentResult && currentResult.total > 0 ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, currentResult.total)} of ${currentResult.total}` : '0 projects'}</span>
-          <button type="button" disabled={pageLoading || !currentResult || offset + PAGE_SIZE >= currentResult.total} onClick={() => setOffset(offset + PAGE_SIZE)} className="rounded-lg border bg-white/80 px-3 py-2 text-sm disabled:opacity-40">Next</button>
+          <Button type="button" variant="outline" size="sm" disabled={pageLoading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous</Button>
+          <span className="tabular-nums text-xs text-muted-foreground">{currentResult && currentResult.total > 0 ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, currentResult.total)} of ${currentResult.total}` : '0 projects'}</span>
+          <Button type="button" variant="outline" size="sm" disabled={pageLoading || !currentResult || offset + PAGE_SIZE >= currentResult.total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next</Button>
         </nav>
       </div>
 
@@ -407,26 +426,29 @@ function ProjectList({ role }: { role: AuthRole }) {
             )}
 
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 disabled={deletingProject}
                 onClick={() => {
                   setDeleteTarget(null)
                   setDeleteError('')
                 }}
-                className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-60"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <StatefulButton
                 type="button"
+                variant="destructive"
+                state={deletingProject ? 'loading' : deleteError ? 'error' : 'idle'}
+                loadingText="Deleting"
+                errorText="Retry delete"
                 disabled={deletingProject}
                 onClick={() => void confirmDeleteProject()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-60"
+                className="bg-destructive text-white hover:bg-destructive/90"
               >
-                {deletingProject && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                {deletingProject ? 'Deleting...' : deleteError ? 'Retry Delete' : 'Delete Project'}
-              </button>
+                Delete project
+              </StatefulButton>
             </div>
           </div>
         </div>
@@ -438,6 +460,12 @@ function ProjectList({ role }: { role: AuthRole }) {
 export function ClientProjectsPage() { return <ProjectList role="CLIENT" /> }
 
 export function WorkspaceOverview({ role }: { role: AuthRole }) {
+  if (role === 'CLIENT') return <ClientOverview />
+  if (role === 'FREELANCER') return <FreelancerOverview />
+  return <AdminOverview role={role} />
+}
+
+function AdminOverview({ role }: { role: AuthRole }) {
   const { user, refreshSession } = useAuth()
   const [result, setResult] = useState<ProjectListResponse | null>(null)
   const [clientProposals, setClientProposals] = useState<ClientProposalSummaryItem[]>([])
@@ -569,38 +597,29 @@ export function WorkspaceOverview({ role }: { role: AuthRole }) {
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <motion.section
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: EASE_OUT }}
-        className="relative flex min-h-[132px] flex-col justify-center overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-r from-[#094e3a] via-[#0b5d45] to-[#117254] px-6 py-6 text-primary-foreground shadow-[0_14px_34px_rgba(11,93,69,0.2)] md:px-8 md:py-7"
+      <section
+        className="relative flex min-h-[132px] flex-col justify-center overflow-hidden rounded-2xl border border-primary bg-primary px-6 py-6 text-primary-foreground md:px-8 md:py-7"
       >
-        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full border border-white/10" />
-        <div
-          className="pointer-events-none absolute -right-8 top-10 size-56 rounded-full border border-white/15"
-          aria-hidden="true"
-        />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary-foreground/80">{role === 'ADMIN' ? 'Platform overview' : 'Operations overview'}</p>
-            <h1 className="mt-2 text-balance text-2xl font-bold tracking-tight md:text-[32px]">{dashboardGreeting(now)}, {user?.full_name?.split(' ')[0] ?? 'there'}</h1>
+            <p className="text-xs font-semibold text-primary-foreground/80">{role === 'ADMIN' ? 'Platform overview' : 'Operations overview'}</p>
+            <h1 className="mt-2 text-balance text-2xl font-semibold md:text-[32px]">{dashboardGreeting(now)}, {user?.full_name?.split(' ')[0] ?? 'there'}</h1>
             <p className="mt-1.5 text-pretty text-sm text-white/85">{subtitle}</p>
           </div>
-          <motion.button type="button" onClick={() => setReloadTick((tick) => tick + 1)} disabled={loading} whileHover={{ y: -1, scale: 1.02 }} whileTap={{ scale: 0.96 }} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/60 bg-white/90 px-4 py-2 text-xs font-semibold text-primary shadow-sm transition hover:bg-white disabled:opacity-60">
-            <motion.span
-              key={reloadTick}
-              initial={{ rotate: 0 }}
-              animate={{ rotate: reloadTick > 0 ? 360 : 0 }}
-              transition={{ duration: 0.5, ease: EASE_OUT }}
-            >
-              <RefreshCw className="size-3.5" aria-hidden="true" />
-            </motion.span>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setReloadTick((tick) => tick + 1)}
+            disabled={loading}
+            className="shrink-0 bg-card text-primary hover:bg-secondary"
+          >
+            <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} aria-hidden="true" />
             {loading ? 'Refreshing…' : 'Refresh'}
-          </motion.button>
+          </Button>
         </div>
-      </motion.section>
+      </section>
 
-      {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><p>{error}</p><button type="button" className="mt-2 font-semibold underline" onClick={() => setReloadTick((tick) => tick + 1)}>Try again</button></div>}
+      {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><p>{error}</p><Button type="button" variant="link" size="sm" className="mt-1 px-0 text-destructive" onClick={() => setReloadTick((tick) => tick + 1)}>Try again</Button></div>}
 
       <AnimatePresence mode="wait">
         {loading && !page ? (
@@ -723,12 +742,12 @@ export function WorkspaceOverview({ role }: { role: AuthRole }) {
         </div>
         {loading && !page ? <div role="status" aria-label="Loading projects" className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 3 }, (_, index) => <SkeletonGlassCard key={`project-skeleton-${index}`} className="min-h-[150px]" />)}</div>
           : projects.length ? <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{projects.slice(0, 6).map((project) => (
-            <motion.article key={project.session_id} variants={staggerItem} whileHover={{ y: -2, transition: { duration: 0.18, ease: EASE_OUT } }} className="glass-panel rounded-xl border p-4">
-              <div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">Updated {new Date(project.updated_at).toLocaleDateString()}</span><span className="rounded-full bg-secondary px-2 py-1 text-[11px] font-semibold capitalize text-primary">{project.status.replace('_', ' ')}</span></div>
+            <article key={project.session_id} className="rounded-xl border border-border bg-card p-4">
+              <div className="flex items-center justify-between gap-2"><span className="tabular-nums text-xs text-muted-foreground">Updated {new Date(project.updated_at).toLocaleDateString()}</span><span className="rounded-full bg-secondary px-2 py-1 text-xs font-semibold capitalize text-primary">{project.status.replace('_', ' ')}</span></div>
               <h3 className="mt-3 line-clamp-2 text-sm font-semibold">{project.original_request}</h3>
               <p className="mt-2 text-xs text-muted-foreground">{project.progress.answered_questions} of {project.progress.total_questions} clarifications answered{project.has_brief ? ' · Brief available' : ''}</p>
               <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`} className="mt-3 inline-flex text-sm font-semibold text-primary underline">Open project</Link>
-            </motion.article>
+            </article>
           ))}</motion.div>
             : <div className="mt-4 rounded-xl border border-dashed bg-white/50 p-8 text-center"><h3 className="font-semibold">{role === 'CLIENT' ? 'No projects yet' : role === 'FREELANCER' ? 'No projects assigned yet' : 'No projects to review yet'}</h3><p className="mt-2 text-sm text-muted-foreground">{role === 'CLIENT' ? 'Create a project to start building your evidence-backed brief.' : role === 'FREELANCER' ? 'Projects will appear here after a client or administrator assigns them to you.' : 'Projects will appear here as users create them.'}</p>{role === 'CLIENT' && <Link href="/dashboard/new" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create Project</Link>}</div>}
       </motion.section>
@@ -739,14 +758,14 @@ export function WorkspaceOverview({ role }: { role: AuthRole }) {
 export function ClientHomePage() {
   return (
     <section className="flex flex-col gap-5">
-      <header className="glass-panel rounded-2xl border p-6 md:p-8">
-        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Client workspace</p>
-        <h1 className="mt-2 text-2xl font-bold">Your projects, briefs, and decisions</h1>
+      <header className="rounded-2xl border border-border bg-card p-6 md:p-8">
+        <p className="text-xs font-semibold text-primary">Client workspace</p>
+        <h1 className="mt-2 text-2xl font-semibold">Your projects, briefs, and decisions</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Create a project brief or continue a project you own. Projects are loaded from the server and scoped to your account.</p>
         <div className="mt-5 flex flex-wrap gap-3">
-          <Link href="/dashboard/new" className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Create Project</Link>
-          <Link href="/dashboard/projects" className="rounded-lg border bg-white/80 px-4 py-2.5 text-sm font-semibold">My Projects</Link>
-          <Link href="/dashboard/briefs" className="rounded-lg border bg-white/80 px-4 py-2.5 text-sm font-semibold">Project Briefs</Link>
+          <Link href="/dashboard/new" className={buttonVariants({ variant: 'default' })}>Create Project</Link>
+          <Link href="/dashboard/projects" className={buttonVariants({ variant: 'outline' })}>My Projects</Link>
+          <Link href="/dashboard/briefs" className={buttonVariants({ variant: 'outline' })}>Project Briefs</Link>
         </div>
       </header>
       <ProjectList role="CLIENT" />

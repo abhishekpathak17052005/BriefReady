@@ -1,8 +1,7 @@
 'use client'
 
-import { motion, useReducedMotion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
-import { AnimatedCounter, EASE_OUT, staggerItem } from '@/components/motion/primitives'
+import { AnimatedCounter } from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
 
 export type KpiTone = 'brand' | 'warning'
@@ -28,14 +27,10 @@ export function KpiCard({
   tone = 'brand',
   icon: Icon,
 }: KpiCardProps) {
-  const prefersReducedMotion = useReducedMotion()
-
   return (
-    <motion.article
-      variants={staggerItem}
-      whileHover={prefersReducedMotion ? undefined : { y: -3, transition: { duration: 0.18, ease: EASE_OUT } }}
+    <article
       className={cn(
-        'glass-panel relative flex min-h-[142px] flex-col overflow-hidden rounded-2xl border border-t-[3px] p-5 transition-shadow hover:shadow-[0_14px_34px_rgba(11,93,69,0.12)]',
+        'relative flex min-h-[142px] flex-col overflow-hidden rounded-2xl border border-border border-t-[3px] bg-card p-5',
         tone === 'brand' ? 'border-t-brand' : 'border-t-warning',
       )}
     >
@@ -43,8 +38,8 @@ export function KpiCard({
         <h2 className="text-xs font-semibold">{label}</h2>
         <span
           className={cn(
-            'flex size-8 items-center justify-center rounded-lg backdrop-blur-xs',
-            tone === 'brand' ? 'bg-secondary/90 text-brand' : 'bg-warning-soft/90 text-warning',
+            'flex size-8 items-center justify-center rounded-lg',
+            tone === 'brand' ? 'bg-secondary text-brand' : 'bg-warning-soft text-warning',
           )}
         >
           <Icon className="size-4" aria-hidden="true" />
@@ -64,6 +59,6 @@ export function KpiCard({
       </p>
       <p className="mt-2 text-xs text-muted-foreground">{description}</p>
       <p className="mt-auto pt-3 text-[11px] text-muted-foreground">{footnote}</p>
-    </motion.article>
+    </article>
   )
 }

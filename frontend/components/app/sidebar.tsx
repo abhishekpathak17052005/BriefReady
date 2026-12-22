@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Link } from '@/components/navigation/link'
+import { Button } from '@/components/ui/button'
 import { ChevronUp, HelpCircle, LogOut, PanelLeftClose, Settings, User, X } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/brand/logo'
 import { EASE_OUT } from '@/components/motion/primitives'
@@ -141,7 +142,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           title={collapsed ? label : undefined}
           className={cn(
             'relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors lg:min-h-0 lg:text-[13px]',
-            active ? 'font-semibold text-primary' : 'text-foreground/85 hover:bg-white/60',
+            active ? 'font-semibold text-primary' : 'text-foreground/85 hover:bg-muted/70',
             collapsed && 'lg:justify-center lg:px-0',
           )}
         >
@@ -160,7 +161,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                 'relative z-10 flex min-w-5 h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
                 item.count === 'pendingRequests'
                   ? 'bg-brand text-brand-foreground'
-                  : 'bg-white/80 text-foreground/80',
+                  : 'bg-muted text-foreground/80',
                 collapsed && 'lg:hidden',
               )}
             >
@@ -213,44 +214,33 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
               <LogoMark />
             </Link>
           )}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onToggleCollapse}
-            className={cn('hidden rounded-lg p-2 text-muted-foreground hover:bg-muted lg:block', collapsed && 'lg:hidden')}
+            className={cn('hidden text-muted-foreground lg:inline-flex', collapsed && 'lg:hidden')}
             aria-label="Collapse sidebar"
           >
             <PanelLeftClose className="size-5" />
-          </button>
-          <button ref={closeButton} type="button" onClick={onCloseMobile} className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted lg:hidden" aria-label="Close menu">
+          </Button>
+          <Button ref={closeButton} type="button" variant="ghost" size="icon" onClick={onCloseMobile} className="text-muted-foreground lg:hidden" aria-label="Close menu">
             <X className="size-5" />
-          </button>
+          </Button>
         </div>
 
         <nav className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3.5" aria-label="Main">
-          <p className={cn('mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
+          <p className={cn('mb-1.5 px-2.5 text-xs font-semibold text-muted-foreground', collapsed && 'lg:sr-only')}>
             {role === 'ADMIN' ? 'Admin menu' : isClient ? 'Client menu' : 'Freelancer menu'}
           </p>
           <ul className="flex flex-col gap-1">{navigation.map(renderItem)}</ul>
-          <p className={cn('mb-1.5 mt-5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground', collapsed && 'lg:sr-only')}>
+          <p className={cn('mb-1.5 mt-5 px-2.5 text-xs font-semibold text-muted-foreground', collapsed && 'lg:sr-only')}>
             Account
           </p>
           <ul className="flex flex-col gap-1">{ACCOUNT_NAV.map(renderItem)}</ul>
         </nav>
 
-        <div ref={accountRef} className="relative z-20 mt-auto shrink-0 border-t border-sidebar-border bg-white/45 p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur-xs">
-          <div className={cn('mb-2 hidden rounded-[12px] border border-primary/12 bg-secondary/55 px-3 py-2.5', !collapsed && 'lg:block')}>
-            <p className="text-[11px] font-semibold text-primary">
-              {role === 'ADMIN' ? 'Admin View Active' : isClient ? 'Client View Active' : 'Freelancer View Active'}
-            </p>
-            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-              {role === 'ADMIN'
-                ? 'Inspect all projects, legacy records, and authorization state.'
-                : isClient
-                  ? 'Define scope, assign freelancers, and manage briefs.'
-                  : 'Review assigned projects, feasibility reports, and PRDs.'}
-            </p>
-          </div>
-
+        <div ref={accountRef} className="relative z-20 mt-auto shrink-0 border-t border-sidebar-border bg-sidebar p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <AnimatePresence>
             {accountMenuOpen && (
               <motion.div
@@ -277,7 +267,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-semibold leading-tight text-foreground">{displayName}</p>
                     {user?.email && <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{user.email}</p>}
-                    <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wider text-primary">{shortRole}</p>
+                    <p className="mt-0.5 truncate text-[11px] font-semibold text-primary">{shortRole}</p>
                   </div>
                 </div>
                 <ul className="mt-2 flex flex-col gap-1.5" role="menu" aria-label="Account actions">
@@ -353,8 +343,8 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
             aria-label={`${displayName}, ${displayRole} — Account menu`}
             title={collapsed ? `${displayName} — Account menu` : undefined}
             className={cn(
-              'flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-white/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              accountMenuOpen && 'bg-white/75',
+              'flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              accountMenuOpen && 'bg-muted',
               collapsed && 'lg:justify-center lg:px-0',
             )}
           >
