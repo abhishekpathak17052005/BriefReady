@@ -1,20 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import {
-  ArrowRight,
-  Check,
-  ClipboardCopy,
-  FileCheck2,
-  FileSearch,
-  Handshake,
-  HelpCircle,
-  ListChecks,
-  PencilLine,
-  ScanSearch,
-  Users,
-} from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowRight, CheckCircle2, CircleDashed, HelpCircle } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { LogoMark } from '@/components/brand/logo'
 import {
@@ -23,13 +11,9 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
-import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Stepper, type StepperItem } from '@/components/ui/stepper'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { EASE_OUT } from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
+import { LANDING_MOTION, SCOPE_STATES } from './motion'
 
 function SectionHead({ title, body }: { title: string; body?: string }) {
   return (
@@ -40,246 +24,177 @@ function SectionHead({ title, body }: { title: string; body?: string }) {
   )
 }
 
-const FEATURES = [
+const EVIDENCE_ITEMS = [
   {
-    id: 'evidence',
-    icon: FileSearch,
-    label: 'Evidence links',
-    title: 'Evidence-backed scope',
-    body: 'Every confirmed requirement links to the exact sentence the client wrote.',
-    quote: 'Patients should pick a doctor and get email reminders before the visit.',
-    status: 'Confirmed',
-    result: 'Appointment booking with email reminders mapped to source text.',
+    id: 'card-pay',
+    label: 'Online card payments',
+    quote: 'pay online with a card',
+    state: 'confirmed' as const,
   },
   {
-    id: 'gaps',
-    icon: ScanSearch,
-    label: 'Gap detection',
-    title: 'Gap detection',
-    body: 'Missing decisions like platforms, roles, or content ownership are flagged automatically.',
-    quote: 'Build something modern and fast for our store.',
-    status: 'Unclear',
-    result: 'Flags target devices, speed budget, and catalog size as open questions.',
+    id: 'storefront',
+    label: 'Online store catalog',
+    quote: 'an online store',
+    state: 'confirmed' as const,
   },
   {
-    id: 'checklist',
-    icon: ListChecks,
-    label: 'Deliverables',
-    title: 'Deliverable checklist',
-    body: 'Requirements turn into a trackable list your team can verify and tick off.',
-    quote: 'Admin can block holidays and update doctor schedules.',
-    status: 'Confirmed',
-    result: 'Schedule management added as a testable admin milestone.',
-  },
-  {
-    id: 'roles',
-    icon: Users,
-    label: 'Client & builder',
-    title: 'Client & freelancer views',
-    body: 'Clients submit and approve scope; freelancers inspect feasibility and deliver.',
-    quote: 'Both sides review the same agreed terms before execution starts.',
-    status: 'Confirmed',
-    result: 'Shared project state with role-scoped actions.',
-  },
-  {
-    id: 'export',
-    icon: ClipboardCopy,
-    label: 'Export',
-    title: 'Copy-ready briefs',
-    body: 'Export a clean brief to share in proposals, agreements, or implementation plans.',
-    quote: 'One approved version referenced across proposals and milestones.',
-    status: 'Confirmed',
-    result: 'Ready to print or share as a structured document.',
+    id: 'shipping',
+    label: 'Shipping regions & tax rules',
+    quote: '',
+    state: 'missing' as const,
   },
 ] as const
 
 export function Features() {
   const prefersReducedMotion = useReducedMotion()
-  const [activeTab, setActiveTab] = useState<string>(FEATURES[0].id)
+  const [selectedId, setSelectedId] = useState<string>('card-pay')
+
+  const activeItem = EVIDENCE_ITEMS.find((item) => item.id === selectedId) ?? EVIDENCE_ITEMS[0]
 
   return (
-    <section id="features" className="scroll-mt-20 bg-background py-20">
-      <div className="mx-auto max-w-6xl px-5 md:px-8">
+    <section
+      id="features"
+      style={{ paddingBlock: 'clamp(4rem, 10vw, 8rem)' }}
+      className="scroll-mt-20 bg-background"
+    >
+      <div className="mx-auto max-w-6xl space-y-12 px-5 md:px-8">
         <SectionHead
-          title="Everything you need to scope with confidence"
-          body="From first message to signed-off brief, without guessing what the client meant."
+          title="Every requirement traced back to the request"
+          body="Select a requirement to highlight its exact source words, and see vague phrasing open into clear questions."
         />
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-12">
-          <TabsList className="mx-auto flex h-auto w-full flex-wrap justify-center gap-1 bg-muted p-1.5 sm:w-fit">
-            {FEATURES.map((f) => {
-              const Icon = f.icon
-              return (
-                <TabsTrigger
-                  key={f.id}
-                  value={f.id}
-                  className="min-h-10 gap-2 px-3.5 text-sm font-semibold"
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                  <span>{f.label}</span>
-                </TabsTrigger>
-              )
-            })}
-          </TabsList>
-
-          {FEATURES.map((f) => (
-            <TabsContent key={f.id} value={f.id} className="mt-6">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={f.id}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-                  transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
-                  className="grid gap-6 rounded-2xl border border-border bg-card p-6 md:grid-cols-2 md:p-8"
-                >
-                  <div className="flex flex-col justify-center gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-xl bg-secondary text-primary">
-                      <f.icon className="size-5" aria-hidden="true" />
-                    </span>
-                    <h3 className="text-2xl font-semibold text-foreground">{f.title}</h3>
-                    <p className="leading-relaxed text-muted-foreground">{f.body}</p>
-                  </div>
-
-                  <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-background p-5">
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground">Example source note</p>
-                      <p className="mt-2 inline rounded bg-secondary px-1.5 py-0.5 text-sm font-medium text-primary">
-                        “{f.quote}”
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                      <span className="text-sm text-foreground">{f.result}</span>
-                      <Badge variant={f.status === 'Confirmed' ? 'secondary' : 'outline'}>
-                        {f.status}
-                      </Badge>
-                    </div>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </TabsContent>
-          ))}
-        </Tabs>
-      </div>
-    </section>
-  )
-}
-
-const PROCESS_STEPS: readonly StepperItem[] = [
-  {
-    id: 'describe',
-    icon: PencilLine,
-    title: 'Describe',
-    description: 'Paste or type the client’s request in plain language.',
-  },
-  {
-    id: 'clarify',
-    icon: HelpCircle,
-    title: 'Clarify',
-    description: 'Answer focused questions to close unclear or missing decisions.',
-  },
-  {
-    id: 'approve',
-    icon: FileCheck2,
-    title: 'Approve',
-    description: 'Review the evidence-backed brief and lock the confirmed scope.',
-  },
-  {
-    id: 'agree',
-    icon: Handshake,
-    title: 'Agree',
-    description: 'Select a freelancer, agree on milestones, and start delivery.',
-  },
-]
-
-export function Process() {
-  return (
-    <section id="process" className="scroll-mt-20 bg-card py-20">
-      <div className="mx-auto max-w-6xl px-5 md:px-8">
-        <SectionHead
-          title="A simple 4-step workflow"
-          body="The same path every time, so nothing slips through between kickoff and delivery."
-        />
-        <div className="mt-14">
-          <Stepper steps={PROCESS_STEPS} activeIndex={3} ariaLabel="How BriefReady works" />
-        </div>
-      </div>
-    </section>
-  )
-}
-
-const PLANS = [
-  { name: 'Starter', price: '$0', note: 'For trying it out', features: ['5 briefs per month', 'Evidence linking', 'Copy as Markdown'], featured: false },
-  { name: 'Pro', price: '$19', note: 'For active freelancers', features: ['Unlimited briefs', 'Client approval flow', 'Deliverable tracking', 'Priority support'], featured: true },
-  { name: 'Studio', price: '$49', note: 'For agencies & teams', features: ['Everything in Pro', 'Shared workspace', 'Role-based views', 'Brief analytics'], featured: false },
-]
-
-export function Pricing() {
-  const [selectedPlan, setSelectedPlan] = useState('Pro')
-
-  return (
-    <section id="pricing" className="scroll-mt-20 bg-background py-20">
-      <div className="mx-auto max-w-6xl px-5 md:px-8">
-        <SectionHead
-          title="Simple, transparent pricing"
-          body="Draft plan structure shown for workspace preview."
-        />
-        <div className="mt-14 grid gap-6 md:grid-cols-3 md:items-stretch">
-          {PLANS.map((p) => {
-            const isSelected = selectedPlan === p.name
-            return (
-              <Card
-                key={p.name}
-                onClick={() => setSelectedPlan(p.name)}
-                className={cn(
-                  'relative flex cursor-pointer flex-col border transition-colors',
-                  isSelected
-                    ? 'border-primary bg-card'
-                    : 'border-border bg-card hover:border-primary/40',
-                )}
-              >
-                {isSelected && (
+        {/* Evidence interaction */}
+        <div className="grid gap-6 rounded-2xl border border-border bg-card p-6 lg:grid-cols-12 lg:p-8">
+          <div className="flex flex-col justify-between gap-4 lg:col-span-5">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground">Example client request</p>
+              <p className="mt-3 text-lg leading-relaxed text-foreground">
+                “I need{' '}
+                <span className="relative inline-block rounded px-1">
+                  {activeItem.id === 'storefront' && (
+                    <motion.span
+                      layoutId="evidence-highlight"
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { duration: LANDING_MOTION.story, ease: LANDING_MOTION.ease }
+                      }
+                      className="absolute inset-0 rounded bg-secondary"
+                    />
+                  )}
+                  <span className="relative">an online store</span>
+                </span>{' '}
+                where people{' '}
+                <span className="relative inline-block rounded px-1">
+                  {activeItem.id === 'card-pay' && (
+                    <motion.span
+                      layoutId="evidence-highlight"
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { duration: LANDING_MOTION.story, ease: LANDING_MOTION.ease }
+                      }
+                      className="absolute inset-0 rounded bg-secondary"
+                    />
+                  )}
+                  <span className="relative">pay online with a card</span>
+                </span>
+                . Make it look{' '}
+                <span className="relative inline-block font-medium text-warning-foreground">
+                  modern
                   <motion.span
-                    layoutId="pricing-selected-ring"
-                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-xl ring-2 ring-primary"
+                    initial={prefersReducedMotion ? { scaleX: 1 } : { scaleX: 0 }}
+                    whileInView={{ scaleX: 1 }}
+                    viewport={{ once: true, amount: 0.6 }}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0 }
+                        : { duration: LANDING_MOTION.slow, ease: LANDING_MOTION.ease }
+                    }
+                    style={{ transformOrigin: 'left center' }}
+                    className="absolute inset-x-0 bottom-0 h-0.5 bg-warning"
                   />
-                )}
-                <CardHeader className="gap-2">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-lg font-semibold">{p.name}</CardTitle>
-                    {p.featured && <Badge variant="secondary">Recommended</Badge>}
-                  </div>
-                  <p className="tabular-nums">
-                    <span className="text-4xl font-semibold text-foreground">{p.price}</span>
-                    <span className="text-sm text-muted-foreground"> /mo</span>
-                  </p>
-                  <p className="text-sm text-muted-foreground">{p.note}</p>
-                </CardHeader>
-                <CardContent className="flex-1">
-                  <ul className="flex flex-col gap-3 text-sm text-foreground">
-                    {p.features.map((f) => (
-                      <li key={f} className="flex items-center gap-2">
-                        <Check className="size-4 text-brand" aria-hidden="true" /> {f}
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-                <CardFooter>
-                  <Link
-                    href="/dashboard/new"
+                </span>
+                .”
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-warning/30 bg-warning-soft/55 p-4 text-sm text-foreground">
+              <div className="flex items-center gap-2 font-semibold text-warning-foreground">
+                <HelpCircle className="size-4 shrink-0" aria-hidden="true" />
+                Gap spotted: “modern” is unclear
+              </div>
+              <p className="mt-1 text-muted-foreground">
+                Do you have reference sites, brand colors, or a preferred layout style?
+              </p>
+            </div>
+          </div>
+
+          {/* Connecting line (desktop) */}
+          <div aria-hidden="true" className="hidden items-center justify-center lg:col-span-2 lg:flex">
+            <svg viewBox="0 0 120 40" className="h-10 w-full overflow-visible">
+              <motion.path
+                key={activeItem.id}
+                d="M 4 20 C 40 20, 80 20, 116 20"
+                fill="none"
+                stroke={activeItem.state === 'confirmed' ? 'var(--brand)' : 'var(--destructive)'}
+                strokeWidth="2"
+                strokeDasharray="4 4"
+                initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0 }
+                    : { duration: LANDING_MOTION.story, ease: LANDING_MOTION.ease }
+                }
+              />
+            </svg>
+          </div>
+
+          {/* Requirements list */}
+          <ul className="space-y-3 lg:col-span-5">
+            {EVIDENCE_ITEMS.map((item) => {
+              const meta = SCOPE_STATES[item.state]
+              const Icon = meta.icon
+              const isSelected = selectedId === item.id
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setSelectedId(item.id)}
+                    onFocus={() => setSelectedId(item.id)}
+                    onClick={() => setSelectedId(item.id)}
+                    aria-pressed={isSelected}
                     className={cn(
-                      buttonVariants({ variant: isSelected ? 'default' : 'outline', size: 'lg' }),
-                      'w-full justify-center',
+                      'flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      isSelected
+                        ? 'border-primary bg-secondary/45'
+                        : 'border-border bg-background hover:border-primary/40',
                     )}
                   >
-                    Get started
-                  </Link>
-                </CardFooter>
-              </Card>
-            )
-          })}
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-semibold text-foreground">
+                        {item.label}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {item.quote ? `Source: “${item.quote}”` : 'No matching words in request'}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
+                        meta.bgClass,
+                      )}
+                    >
+                      <Icon className="size-3.5" aria-hidden="true" />
+                      {meta.label}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
         </div>
       </div>
     </section>
@@ -292,12 +207,15 @@ const FAQS = [
   { id: 'edit', q: 'Can I edit the generated brief?', a: 'Yes. Title, summary, answers, and deliverables are all editable inline, and you can print or share the final brief.' },
   { id: 'data', q: 'Where is my data stored?', a: 'Your workspace projects, clarification sessions, and briefs are stored in your BriefReady account.' },
   { id: 'unclear', q: 'What counts as an unclear requirement?', a: 'Subjective words like “modern”, “fast”, or “simple” that need a measurable definition before work starts.' },
-  { id: 'cancel', q: 'Can I cancel anytime?', a: 'Yes. The Starter tier is free for trying out the workflow.' },
 ]
 
 export function Faq() {
   return (
-    <section id="faq" className="scroll-mt-20 bg-background py-20">
+    <section
+      id="faq"
+      style={{ paddingBlock: 'clamp(4rem, 10vw, 8rem)' }}
+      className="scroll-mt-20 bg-background"
+    >
       <div className="mx-auto max-w-4xl px-5 md:px-8">
         <SectionHead title="Frequently asked questions" />
         <Accordion className="mt-12 rounded-2xl border border-border bg-card px-6">
@@ -324,7 +242,6 @@ const FOOTER_COLUMNS = [
       { label: 'Features', href: '/#features' },
       { label: 'How it works', href: '/#process' },
       { label: 'Scenarios', href: '/#scenarios' },
-      { label: 'Pricing', href: '/#pricing' },
       { label: 'FAQ', href: '/#faq' },
     ],
   },
@@ -347,7 +264,14 @@ const FOOTER_COLUMNS = [
   },
 ] as const
 
+const CTA_BRIEF_ROWS = [
+  'Storefront & catalog confirmed',
+  'Card checkout & receipts confirmed',
+  'Design direction & gaps resolved',
+] as const
+
 export function CtaFooter() {
+  const prefersReducedMotion = useReducedMotion()
   const currentYear = new Date().getFullYear()
 
   return (
@@ -361,17 +285,52 @@ export function CtaFooter() {
             <p className="mt-2 text-sm leading-relaxed text-white/80 sm:text-base">
               Paste a client request and get a structured brief in seconds.
             </p>
+            <ul className="mt-4 space-y-1.5 text-sm text-white/90">
+              {CTA_BRIEF_ROWS.map((label, idx) => (
+                <motion.li
+                  key={label}
+                  initial={prefersReducedMotion ? false : { opacity: 0, x: -6 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.6 }}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : { duration: LANDING_MOTION.base, delay: idx * 0.08, ease: LANDING_MOTION.ease }
+                  }
+                  className="flex items-center gap-2"
+                >
+                  {idx < 3 ? (
+                    <CheckCircle2 className="size-4 text-chart-4" aria-hidden="true" />
+                  ) : (
+                    <CircleDashed className="size-4 text-white/60" aria-hidden="true" />
+                  )}
+                  <span>{label}</span>
+                </motion.li>
+              ))}
+            </ul>
           </div>
-          <Link
-            href="/dashboard/new"
-            className={cn(
-              buttonVariants({ variant: 'secondary', size: 'lg' }),
-              'w-full shrink-0 rounded-full bg-white px-6 text-primary hover:bg-secondary sm:w-auto',
-            )}
+
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.6 }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: LANDING_MOTION.base, delay: 0.24, ease: LANDING_MOTION.ease }
+            }
           >
-            Generate a brief
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+            <Link
+              href="/dashboard/new"
+              className={cn(
+                buttonVariants({ variant: 'secondary', size: 'lg' }),
+                'w-full shrink-0 rounded-full bg-white px-6 text-primary hover:bg-secondary sm:w-auto',
+              )}
+            >
+              Generate a brief
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </motion.div>
         </div>
 
         <div className="mt-12 grid gap-10 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">

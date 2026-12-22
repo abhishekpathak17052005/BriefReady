@@ -23,20 +23,50 @@ import { useGaze } from './mascot/use-gaze'
 const NAV = [
   { href: '/#features', label: 'Features' },
   { href: '/#process', label: 'How it works' },
-  { href: '/#pricing', label: 'Pricing' },
+  { href: '/#scenarios', label: 'Scenarios' },
   { href: '/#faq', label: 'FAQ' },
 ]
 
 export function LandingNav() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [activeNav, setActiveNav] = useState<string>('/#features')
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    const ids = ['features', 'process', 'scenarios', 'faq']
+    const sections = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el))
+    if (!sections.length) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.find((entry) => entry.isIntersecting)
+        if (visible?.target.id) {
+          setActiveNav(`/#${visible.target.id}`)
+        }
+      },
+      { rootMargin: '-35% 0px -55% 0px' },
+    )
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
+  }, [])
 
   return (
-    <motion.header
-      initial={{ y: -12, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.35, ease: EASE_OUT }}
-      className="glass-chrome sticky top-0 z-40 border-b border-border/60"
+    <header
+      className={cn(
+        'sticky top-0 z-40 transition-colors duration-200',
+        scrolled
+          ? 'glass-chrome border-b border-border/80'
+          : 'border-b border-transparent bg-background/80',
+      )}
     >
       <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-3 sm:gap-6 sm:px-5 md:px-8">
         <Link href="/" aria-label="BriefReady home">
@@ -113,7 +143,7 @@ export function LandingNav() {
           </Sheet>
         </div>
       </div>
-    </motion.header>
+    </header>
   )
 }
 

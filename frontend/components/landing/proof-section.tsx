@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { EASE_OUT } from '@/components/motion/primitives'
+import { LANDING_MOTION } from './motion'
 import { TESTIMONIALS } from '@/lib/testimonials'
 
 const EXAMPLE_SCENARIOS = [
@@ -30,6 +30,7 @@ const EXAMPLE_SCENARIOS = [
 export function ProofSection() {
   const prefersReducedMotion = useReducedMotion()
   const [index, setIndex] = useState(0)
+  const [direction, setDirection] = useState<1 | -1>(1)
 
   if (TESTIMONIALS.length === 0) {
     return (
@@ -75,8 +76,14 @@ export function ProofSection() {
   }
 
   const current = TESTIMONIALS[index % TESTIMONIALS.length]
-  const goPrev = () => setIndex((i) => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)
-  const goNext = () => setIndex((i) => (i + 1) % TESTIMONIALS.length)
+  const goPrev = () => {
+    setDirection(-1)
+    setIndex((i) => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)
+  }
+  const goNext = () => {
+    setDirection(1)
+    setIndex((i) => (i + 1) % TESTIMONIALS.length)
+  }
   const initials = current.name
     .split(/\s+/)
     .slice(0, 2)
@@ -93,10 +100,10 @@ export function ProofSection() {
           <AnimatePresence mode="wait">
             <motion.blockquote
               key={current.name}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.24, ease: EASE_OUT }}
+              initial={prefersReducedMotion ? false : { opacity: 0, x: direction * 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, x: direction * -20 }}
+              transition={prefersReducedMotion ? { duration: 0 } : { duration: LANDING_MOTION.base, ease: LANDING_MOTION.ease }}
               className="mt-5 text-xl leading-relaxed font-medium text-foreground sm:text-2xl"
             >
               “{current.quote}”

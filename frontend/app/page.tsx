@@ -1,6 +1,7 @@
 import { Hero, LandingNav } from '@/components/landing/hero'
+import { HowItWorksStory } from '@/components/landing/how-it-works-story'
 import { ProofSection } from '@/components/landing/proof-section'
-import { CtaFooter, Faq, Features, Pricing, Process } from '@/components/landing/sections'
+import { CtaFooter, Faq, Features } from '@/components/landing/sections'
 
 export default function LandingPage() {
   return (
@@ -9,9 +10,8 @@ export default function LandingPage() {
       <main>
         <Hero />
         <Features />
-        <Process />
+        <HowItWorksStory />
         <ProofSection />
-        <Pricing />
         <Faq />
       </main>
       <CtaFooter />
