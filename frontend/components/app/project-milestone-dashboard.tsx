@@ -122,7 +122,7 @@ export function ProjectMilestoneDashboard() {
       </div>
 
       <header className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">PROJECT MILESTONE DASHBOARD</p>
+        <p className="text-xs font-semibold text-primary">Project milestone dashboard</p>
         <h1 className="mt-1 text-2xl font-bold text-neutral-900">Execution Milestones &amp; Payment Schedule</h1>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
           <div className="rounded-xl border bg-neutral-50 p-3">

@@ -2,6 +2,7 @@
 
 import { motion } from 'framer-motion'
 import { Link } from '@/components/navigation/link'
+import { Button } from '@/components/ui/button'
 import { useState } from 'react'
 import { ArrowLeft, Check, CheckCircle2, ClipboardCopy, Quote, RotateCcw, Send } from 'lucide-react'
 import { AnimatedCounter, EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
@@ -51,8 +52,8 @@ function ScoreRing({ value }: { value: number }) {
         />
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-lg font-bold"><AnimatedCounter value={value} duration={0.85} /></span>
-        <span className="text-[9px] font-semibold tracking-wider text-muted-foreground uppercase">Clarity</span>
+        <span className="tabular-nums text-lg font-semibold"><AnimatedCounter value={value} duration={0.85} /></span>
+        <span className="text-[10px] font-semibold text-muted-foreground">Clarity</span>
       </span>
     </div>
   )
@@ -78,14 +79,15 @@ function ClarificationItem({ briefId, item }: { briefId: string; item: Clarifica
           placeholder="Type the client's answer…"
           className="h-10 flex-1 rounded-lg border bg-background/60 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
-        <button
+        <Button
           type="button"
+          variant={saved ? 'secondary' : 'default'}
           onClick={() => actions.answerClarification(briefId, item.id, draft)}
           disabled={saved || !draft.trim()}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 whitespace-nowrap text-sm font-semibold text-primary-foreground disabled:bg-secondary disabled:text-primary"
+          className="shrink-0"
         >
           {saved ? <><Check className="size-4" aria-hidden="true" /> Saved</> : <><Send className="size-4" aria-hidden="true" /> Save answer</>}
-        </button>
+        </Button>
       </div>
     </li>
   )
@@ -153,24 +155,25 @@ export function BriefDetail({ id }: { id: string }) {
         <div className="flex items-center gap-4 md:flex-col md:items-end">
           <ScoreRing value={score} />
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={copy} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] border px-3 text-[13px] font-semibold leading-none whitespace-nowrap hover:bg-muted">
+            <Button type="button" variant="outline" size="sm" onClick={copy}>
               {copied ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : <ClipboardCopy className="size-3.5 shrink-0" aria-hidden="true" />}
               {copied ? 'Copied' : 'Copy brief'}
-            </button>
+            </Button>
             {brief.status === 'draft' ? (
-              <button
+              <Button
                 type="button"
+                variant="default"
+                size="sm"
                 onClick={() => actions.setStatus(brief.id, 'approved')}
                 disabled={open > 0}
                 title={open > 0 ? 'Answer all clarifications before approving' : undefined}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-primary px-3 text-[13px] font-semibold leading-none whitespace-nowrap text-primary-foreground disabled:pointer-events-none disabled:opacity-50"
               >
                 <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" /> Approve brief
-              </button>
+              </Button>
             ) : (
-              <button type="button" onClick={() => actions.setStatus(brief.id, 'draft')} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] border px-3 text-[13px] font-semibold leading-none whitespace-nowrap hover:bg-muted">
+              <Button type="button" variant="outline" size="sm" onClick={() => actions.setStatus(brief.id, 'draft')}>
                 <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" /> Reopen
-              </button>
+              </Button>
             )}
           </div>
           {brief.status === 'draft' && open > 0 && (
@@ -203,11 +206,9 @@ export function BriefDetail({ id }: { id: string }) {
                   className="flex flex-col gap-3"
                 >
                   {items.map((r) => (
-                    <motion.li
+                    <li
                       key={r.id}
-                      variants={staggerItem}
-                      whileHover={{ y: -2, transition: { duration: 0.16 } }}
-                      className="rounded-xl border bg-white/75 p-4 backdrop-blur-xs transition-shadow hover:shadow-sm"
+                      className="rounded-xl border border-border bg-background p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <p className="font-medium">{r.text}</p>
@@ -222,7 +223,7 @@ export function BriefDetail({ id }: { id: string }) {
                       ) : (
                         <p className="mt-3 rounded-lg bg-muted p-3 text-sm text-muted-foreground">No source evidence available</p>
                       )}
-                    </motion.li>
+                    </li>
                   ))}
                 </motion.ul>
               </div>
@@ -257,7 +258,7 @@ export function BriefDetail({ id }: { id: string }) {
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
               <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-primary to-brand"
+                className="h-full rounded-full bg-primary"
                 animate={{ width: `${brief.deliverables.length ? (done / brief.deliverables.length) * 100 : 0}%` }}
                 transition={{ duration: 0.45, ease: EASE_OUT }}
               />

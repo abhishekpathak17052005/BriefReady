@@ -1,6 +1,7 @@
 'use client'
 
 import { Printer } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
   LegalPageHeader,
   LegalPageLayout,
@@ -59,14 +60,16 @@ export default function ProjectAgreementPage() {
             <h2 id="agreement-purpose-heading" className="text-sm font-semibold text-primary">
               Purpose of this Agreement
             </h2>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden"
+              className="print:hidden"
             >
               <Printer className="size-3.5 text-primary" aria-hidden="true" />
               Print / Save PDF
-            </button>
+            </Button>
           </div>
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-foreground/90">
             {AGREEMENT_INTRO.purposes.map((item) => (
@@ -98,7 +101,7 @@ export default function ProjectAgreementPage() {
           {section.id === 'quotation-and-pricing' && (
             <div className="mt-4 responsive-table overflow-hidden rounded-xl border border-border bg-card">
               <table role="table" className="w-full border-collapse text-left text-sm">
-                <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                   <tr role="row">
                     <th role="columnheader" scope="col" className="px-4 py-2.5">Pricing detail</th>
                     <th role="columnheader" scope="col" className="px-4 py-2.5">Agreed value</th>
@@ -121,7 +124,7 @@ export default function ProjectAgreementPage() {
           {section.id === 'advance-and-milestones' && (
             <div className="mt-4 responsive-table overflow-hidden rounded-xl border border-border bg-card">
               <table role="table" className="w-full border-collapse text-left text-sm">
-                <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                   <tr role="row">
                     <th role="columnheader" scope="col" className="px-4 py-2.5">Stage</th>
                     <th role="columnheader" scope="col" className="px-4 py-2.5 text-right">Payment</th>
@@ -167,7 +170,7 @@ export default function ProjectAgreementPage() {
         </p>
         <div className="mt-3 responsive-table overflow-hidden rounded-xl border border-border bg-card">
           <table role="table" className="w-full border-collapse text-left text-sm">
-            <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <thead role="rowgroup" className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
               <tr role="row">
                 <th role="columnheader" scope="col" className="px-4 py-2.5">Milestone</th>
                 <th role="columnheader" scope="col" className="px-4 py-2.5">Deliverable / trigger</th>

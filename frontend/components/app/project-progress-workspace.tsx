@@ -541,7 +541,7 @@ export function ProjectProgressWorkspace() {
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="rounded-2xl border bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-neutral-500">Phase Delivery</p>
+            <p className="text-xs font-semibold text-neutral-600">Phase Delivery</p>
             <p className="mt-2 text-2xl font-bold text-neutral-900">
               {detail.completed_phases} / {detail.total_phases} Phases
             </p>
@@ -558,7 +558,7 @@ export function ProjectProgressWorkspace() {
           </div>
 
           <div className="rounded-2xl border bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-neutral-500">Financial Summary</p>
+            <p className="text-xs font-semibold text-neutral-600">Financial Summary</p>
             <p className="mt-2 text-2xl font-bold text-neutral-900">
               {detail.currency} {detail.amount_paid.toLocaleString()} / {detail.total_agreed_amount.toLocaleString()}
             </p>
@@ -575,7 +575,7 @@ export function ProjectProgressWorkspace() {
           </div>
 
           <div className="rounded-2xl border bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-neutral-500">Deliverables &amp; Chat</p>
+            <p className="text-xs font-semibold text-neutral-600">Deliverables &amp; Chat</p>
             <p className="mt-2 text-2xl font-bold text-neutral-900">
               {detail.submissions.length} Submissions
             </p>

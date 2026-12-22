@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
-  ArrowRight,
   Building2,
   CalendarDays,
   Check,
@@ -18,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   ApiRequestError,
   acceptProjectRequest,
@@ -171,10 +171,10 @@ export function ProjectRequestsPage() {
       <section className="glass-panel rounded-2xl border p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-              INCOMING OPPORTUNITIES
+            <p className="text-xs font-semibold text-primary">
+              Incoming opportunities
             </p>
-            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="mt-1.5 text-2xl font-semibold text-foreground">
               Project Requests
             </h1>
             <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
@@ -333,7 +333,7 @@ export function ProjectRequestsPage() {
                 <div className="mt-4 grid gap-3 border-t border-border/60 pt-4 md:grid-cols-2">
                   {/* Client Information */}
                   <div className="rounded-xl border border-border/60 bg-white/70 p-3.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       Client Information
                     </p>
                     <div className="mt-2 flex items-start justify-between gap-2">
@@ -367,7 +367,7 @@ export function ProjectRequestsPage() {
                   {/* Project Feasibility */}
                   <div className="rounded-xl border border-border/60 bg-white/70 p-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      <p className="text-xs font-semibold text-muted-foreground">
                         Project Feasibility (AI Estimate)
                       </p>
                       {feas?.overall_verdict ? (
@@ -407,53 +407,51 @@ export function ProjectRequestsPage() {
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
                   <Link
                     href={`/dashboard/project-requests/${encodeURIComponent(req.request_id)}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-white px-3.5 py-2 text-xs font-semibold text-foreground transition hover:border-brand/40 hover:text-brand"
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
                   >
                     View Proposal
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
 
                   <div className="flex flex-wrap items-center gap-2">
                     {canRespond ? (
                       <>
-                        <button
+                        <Button
                           type="button"
+                          variant="destructive"
+                          size="sm"
                           onClick={() => setConfirmAction({ type: 'reject', request: req })}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900 transition hover:bg-rose-100"
                         >
                           <X className="size-3.5" aria-hidden="true" />
                           Reject Proposal
-                        </button>
+                        </Button>
                         <Link
                           href={`/dashboard/project-requests/${encodeURIComponent(req.request_id)}#negotiate`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900 transition hover:bg-sky-100"
+                          className={buttonVariants({ variant: 'outline', size: 'sm' })}
                         >
                           Negotiate
                         </Link>
-                        <button
+                        <Button
                           type="button"
+                          size="sm"
                           onClick={() => setConfirmAction({ type: 'accept', request: req })}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-brand-foreground transition hover:opacity-90"
                         >
                           <Check className="size-3.5" aria-hidden="true" />
                           Accept Proposal
-                        </button>
+                        </Button>
                       </>
                     ) : canNegotiate ? (
                       <Link
                         href={`/dashboard/project-requests/${encodeURIComponent(req.request_id)}#negotiate`}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-brand-foreground transition hover:opacity-90"
+                        className={buttonVariants({ variant: 'default', size: 'sm' })}
                       >
                         Continue Negotiation
-                        <ArrowRight className="size-3.5" aria-hidden="true" />
                       </Link>
                     ) : req.status === 'ACCEPTED' ? (
                       <Link
                         href={`/dashboard/clarification-sessions/${encodeURIComponent(req.session_id)}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-brand-foreground transition hover:opacity-90"
+                        className={buttonVariants({ variant: 'default', size: 'sm' })}
                       >
                         Open Assigned Project
-                        <ArrowRight className="size-3.5" aria-hidden="true" />
                       </Link>
                     ) : null}
                   </div>

@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { Link } from '@/components/navigation/link'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import { requestPasswordReset } from '@/lib/auth-api'
 
 export default function ForgotPasswordPage() {
@@ -34,9 +35,17 @@ export default function ForgotPasswordPage() {
           Email address
           <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="h-11 rounded-xl border px-3 text-sm" />
         </label>
-        <button disabled={busy} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-          {busy ? 'Sending link…' : 'Send reset link'}
-        </button>
+        <StatefulButton
+          type="submit"
+          state={busy ? 'loading' : message ? 'success' : error ? 'error' : 'idle'}
+          loadingText="Sending link"
+          successText="Link sent"
+          errorText="Send reset link"
+          disabled={busy}
+          className="w-full"
+        >
+          Send reset link
+        </StatefulButton>
       </form>
       <p className="mt-5 text-center text-sm text-muted-foreground">
         Remember your password? <Link href="/sign-in" className="font-semibold text-primary hover:underline">Back to sign in</Link>

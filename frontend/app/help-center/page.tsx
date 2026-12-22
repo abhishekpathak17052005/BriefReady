@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight,
   Check,
   ChevronDown,
   Compass,
@@ -20,6 +19,7 @@ import {
 import { LandingNav } from '@/components/landing/hero'
 import { CtaFooter } from '@/components/landing/sections'
 import { Link } from '@/components/navigation/link'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
   HELP_ARTICLES,
@@ -147,12 +147,9 @@ export default function HelpCenterPage() {
 
       <main>
         {/* Compact Hero & Search */}
-        <section className="border-b border-border/70 bg-gradient-to-b from-secondary/45 via-background to-background">
+        <section className="border-b border-border/70 bg-background">
           <div className="mx-auto max-w-4xl px-5 py-10 text-center md:px-8 md:py-14">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              {HELP_CENTER_METADATA.eyebrow}
-            </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">
               {HELP_CENTER_METADATA.heading}
             </h1>
             <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
@@ -177,14 +174,16 @@ export default function HelpCenterPage() {
                   className="h-11 w-full rounded-xl border border-border bg-card pl-11 pr-11 text-sm text-foreground shadow-xs placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
                 />
                 {query && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-sm"
                     onClick={() => setQuery('')}
                     aria-label="Clear search"
-                    className="absolute right-2.5 rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="absolute right-1.5 text-muted-foreground"
                   >
                     <X className="size-4" aria-hidden="true" />
-                  </button>
+                  </Button>
                 )}
               </div>
               {normalizedQuery && (
@@ -208,10 +207,9 @@ export default function HelpCenterPage() {
               </div>
               <Link
                 href="/dashboard/new"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-xs transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'shrink-0 rounded-full')}
               >
                 Create your first brief
-                <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             </div>
 
@@ -283,14 +281,15 @@ export default function HelpCenterPage() {
               Guides &amp; troubleshooting
             </h2>
             {(selectedCategory !== 'all' || normalizedQuery) && (
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={clearSearch}
-                className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-3.5" aria-hidden="true" />
                 Show all ({HELP_ARTICLES.length})
-              </button>
+              </Button>
             )}
           </div>
 
@@ -300,13 +299,15 @@ export default function HelpCenterPage() {
               <p className="mt-1 text-xs text-muted-foreground">
                 Try another keyword or clear filters to browse all {HELP_ARTICLES.length} guides.
               </p>
-              <button
+              <Button
                 type="button"
+                variant="default"
+                size="sm"
                 onClick={clearSearch}
-                className="mt-3 inline-flex items-center rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-95"
+                className="mt-3"
               >
                 Clear search
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="mt-3 space-y-2">
@@ -370,7 +371,6 @@ export default function HelpCenterPage() {
                             className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
                           >
                             {article.content.actionLabel}
-                            <ArrowRight className="size-3.5" aria-hidden="true" />
                           </Link>
                         )}
                       </div>
@@ -420,7 +420,6 @@ export default function HelpCenterPage() {
                           className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
                         >
                           {faq.linkLabel}
-                          <ArrowRight className="size-3.5" aria-hidden="true" />
                         </Link>
                       )}
                     </div>
@@ -446,15 +445,16 @@ export default function HelpCenterPage() {
               <div className="flex flex-wrap gap-2">
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
                 >
                   <MessageSquare className="size-3.5 text-primary" aria-hidden="true" />
                   Open Project Chat
                 </Link>
-                <button
+                <Button
                   type="button"
+                  variant="default"
+                  size="sm"
                   onClick={() => void copyText('template', ISSUE_TEMPLATE)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {copiedKey === 'template' ? (
                     <Check className="size-3.5" aria-hidden="true" />
@@ -462,7 +462,7 @@ export default function HelpCenterPage() {
                     <Copy className="size-3.5" aria-hidden="true" />
                   )}
                   {copiedKey === 'template' ? 'Issue template copied' : 'Copy issue template'}
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -477,16 +477,18 @@ export default function HelpCenterPage() {
                   className="flex flex-col justify-between rounded-xl border border-border/80 bg-muted/30 p-3.5"
                 >
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       {item.label}
                     </p>
                     <p className="mt-1 font-mono text-xs text-foreground">{item.email}</p>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="xs"
                       onClick={() => void copyText(item.key, item.email)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="px-2 text-primary"
                     >
                       {copiedKey === item.key ? (
                         <>
@@ -499,7 +501,7 @@ export default function HelpCenterPage() {
                           Copy address
                         </>
                       )}
-                    </button>
+                    </Button>
                     {item.href && item.linkText && (
                       <Link
                         href={item.href}

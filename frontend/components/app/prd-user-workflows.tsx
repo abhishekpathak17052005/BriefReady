@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { CircleHelp, FileText, Plus, ShieldCheck, Sparkles, Trash2, UserRound, Workflow as WorkflowIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import type {
   BriefUserRole,
   BriefUserWorkflow,
@@ -82,7 +83,7 @@ function EvidenceList({ items }: { items: BriefUserRole['evidence'] | WorkflowSt
     <div className="mt-2 space-y-1.5">
       {items.map((item, index) => (
         <blockquote key={`${item.requirement_id}-${index}`} className="rounded-md border border-emerald-100 bg-emerald-50/60 px-3 py-2 text-xs leading-5 text-slate-700">
-          <div className="mb-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+          <div className="mb-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-primary">
             <span>{item.requirement_id}</span>
             <span>{item.information_source === 'client_answer' ? 'Client answer' : 'Original request'}</span>
             {item.question_id && <span>{item.question_id}</span>}
@@ -153,14 +154,14 @@ function EditableStatement({
   if (editing) {
     return (
       <label className="block">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}{optional ? ' · optional' : ''}</span>
+        <span className="text-xs font-semibold text-muted-foreground">{label}{optional ? ' · optional' : ''}</span>
         <textarea rows={2} value={statement?.text ?? ''} onChange={(event) => onChange(statement ? editStatement(statement, event.target.value) : newStatement(event.target.value))} placeholder={optional ? 'Add only if this detail is known' : 'Add a brief project-specific description'} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-6 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
         {optional && statement && <button type="button" onClick={() => onChange(null)} className="mt-1 text-xs font-semibold text-slate-600 underline">Remove optional detail</button>}
       </label>
     )
   }
   if (!statement) return null
-  return <div><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h4><StatementView statement={statement} /></div>
+  return <div><h4 className="text-xs font-semibold text-muted-foreground">{label}</h4><StatementView statement={statement} /></div>
 }
 
 function RoleWorkflowDetail({
@@ -264,7 +265,7 @@ function WorkflowDetail({
           {editing ? <input aria-label="Workflow title" value={workflow.title} onChange={(event) => onChange({ title: event.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-semibold outline-none focus:border-emerald-600" /> : <h4 className="text-base font-semibold text-slate-900">{workflow.title}</h4>}
           <div className="mt-2 flex flex-wrap gap-1.5"><SourceBadge status={workflow.grounding_status} />{workflow.provenance === 'client_edited' && <SourceBadge status="client_edited" />}</div>
           <p className="mt-2 text-xs text-slate-600"><span className="font-semibold text-slate-700">Actor:</span> {actorName}</p>
-          {relatedRequirementIds.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-1.5"><span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Related requirements</span>{relatedRequirementIds.map((id) => <span key={id} className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">{id}</span>)}</div>}
+          {relatedRequirementIds.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-1.5"><span className="text-xs font-semibold text-muted-foreground">Related requirements</span>{relatedRequirementIds.map((id) => <span key={id} className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">{id}</span>)}</div>}
         </div>
         {editing && <button type="button" onClick={onRemove} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"><Trash2 className="size-3.5" />Remove workflow</button>}
       </div>
@@ -334,7 +335,7 @@ function OpenQuestionsEditor({ workflow, editing, onChange }: { workflow: BriefU
           <div className="flex gap-2"><input aria-label={`Decision ${index + 1}`} value={item.decision} onChange={(event) => onChange({ open_questions: workflow.open_questions.map((current) => current.id === item.id ? { ...current, decision: event.target.value } : current) })} className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm font-semibold" /><button type="button" aria-label="Remove open decision" onClick={() => onChange({ open_questions: workflow.open_questions.filter((current) => current.id !== item.id) })} className="p-1 text-slate-500 hover:text-red-700"><Trash2 className="size-4" /></button></div>
           <textarea aria-label={`Open question ${index + 1}`} rows={2} value={item.question} onChange={(event) => onChange({ open_questions: workflow.open_questions.map((current) => current.id === item.id ? { ...current, question: event.target.value, related_requirement_id: null, status: 'suggested' } : current) })} className="mt-2 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
           <input aria-label="Related unresolved requirement id" value={item.related_requirement_id ?? ''} onChange={(event) => onChange({ open_questions: workflow.open_questions.map((current) => current.id === item.id ? { ...current, related_requirement_id: event.target.value || null } : current) })} placeholder="Related unresolved requirement ID (optional)" className="mt-2 w-full rounded-md border border-slate-300 px-2 py-1.5 text-xs" />
-        </> : <><p className="text-xs font-semibold uppercase tracking-wide text-amber-900">{item.decision} · {item.status === 'unresolved' ? 'Unresolved requirement' : 'Suggested question'}</p><p className="mt-1 text-sm leading-6 text-slate-800">{item.question}</p>{item.related_requirement_id && <p className="mt-1 font-mono text-xs text-slate-500">{item.related_requirement_id}</p>}</>}
+        </> : <><p className="text-xs font-semibold text-amber-900">{item.decision} · {item.status === 'unresolved' ? 'Unresolved requirement' : 'Suggested question'}</p><p className="mt-1 text-sm leading-6 text-slate-800">{item.question}</p>{item.related_requirement_id && <p className="mt-1 font-mono text-xs text-slate-500">{item.related_requirement_id}</p>}</>}
       </div>)}</div>}
     </section>
   )
@@ -362,9 +363,9 @@ export function PrdUserWorkflows({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-secondary/45 p-4">
         <div><p className="text-sm font-semibold text-slate-900">Project roles and user journeys</p><p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600">Each supported detail links to a confirmed requirement or client answer. Suggestions and unresolved decisions stay visibly separate.</p></div>
-        {editing && <button type="button" onClick={addRole} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900"><Plus className="size-3.5" />Add role</button>}
+        {editing && <Button type="button" size="sm" onClick={addRole}><Plus className="size-3.5" />Add role</Button>}
       </div>
 
       {!roles.length ? (
@@ -372,7 +373,7 @@ export function PrdUserWorkflows({
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <aside className="rounded-xl border border-slate-200 bg-white p-3">
-            <h3 className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Project roles</h3>
+            <h3 className="px-2 pb-2 text-xs font-semibold text-muted-foreground">Project roles</h3>
             <div className="space-y-1.5">{roles.map((role) => <div key={role.id} className={`flex items-start gap-1 rounded-lg border p-2 ${activeRole?.id === role.id ? 'border-emerald-200 bg-emerald-50/70' : 'border-transparent hover:bg-slate-50'}`}>
               <button type="button" onClick={() => setRoleId(role.id)} className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-sm font-semibold text-slate-900">{role.name || 'Untitled role'}</span>

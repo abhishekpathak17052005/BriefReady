@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from '@/components/navigation/link'
-import { ArrowRight, FolderOpen, Search, Trash2 } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { FolderOpen, Search, Trash2 } from 'lucide-react'
 import { EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
 import { actions, openClarifications, useAppState } from '@/lib/store'
 import type { Brief } from '@/lib/types'
@@ -137,27 +138,29 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">{b.description}</p>
                       </td>
                       <td role="cell" data-label="Created by" className="px-3 py-3"><RoleBadge role={b.createdBy} /></td>
-                      <td role="cell" data-label="Date created" className="px-3 py-3 text-xs whitespace-nowrap text-foreground/80">{dateFmt.format(new Date(b.createdAt))}</td>
-                      <td role="cell" data-label="Requirements" className="px-3 py-3 text-xs whitespace-nowrap">{b.requirements.length} requirements</td>
+                      <td role="cell" data-label="Date created" className="tabular-nums px-3 py-3 text-xs whitespace-nowrap text-foreground/80">{dateFmt.format(new Date(b.createdAt))}</td>
+                      <td role="cell" data-label="Requirements" className="tabular-nums px-3 py-3 text-xs whitespace-nowrap">{b.requirements.length} requirements</td>
                       <td role="cell" data-label="Status" className="px-3 py-3"><StatusBadge status={b.status} /></td>
                       <td role="cell" data-label="Actions" className="px-4 py-3">
                         <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/dashboard/briefs/${b.id}`}
-                            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] border bg-white/80 px-3 text-xs font-semibold leading-none whitespace-nowrap transition hover:border-brand/50 hover:bg-secondary"
+                            className={buttonVariants({ variant: 'outline', size: 'sm' })}
                           >
-                            Open &amp; Edit <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+                            Open &amp; Edit
                           </Link>
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon-sm"
                             onClick={() => {
                               if (window.confirm(`Delete ${b.title}?`)) actions.deleteBrief(b.id)
                             }}
-                            className="inline-flex size-8 items-center justify-center rounded-[9px] text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                            className="text-muted-foreground hover:text-destructive"
                             aria-label={`Delete ${b.title}`}
                           >
                             <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </motion.tr>

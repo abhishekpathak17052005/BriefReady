@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { useAuth } from '@/components/auth/auth-provider'
 import { Link } from '@/components/navigation/link'
+import { Button } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import * as authApi from '@/lib/auth-api'
 import { authenticatedDashboardPath } from '@/lib/auth-navigation'
 import { Briefcase, KeyRound, ShieldCheck, User } from 'lucide-react'
@@ -137,26 +139,35 @@ export default function SignInPage() {
               className="h-11 rounded-xl border px-3 font-mono text-base tracking-[0.25em]"
             />
           </label>
-          <button disabled={busy || otpCode.length !== 6} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          <StatefulButton
+            type="submit"
+            state={busy ? 'loading' : error ? 'error' : 'idle'}
+            loadingText="Verifying"
+            errorText="Verify & sign in"
+            disabled={busy || otpCode.length !== 6}
+            className="w-full"
+          >
             <ShieldCheck className="size-4" aria-hidden="true" />
-            {busy ? 'Verifying…' : 'Verify & sign in'}
-          </button>
-          <div className="flex items-center justify-between text-xs">
-            <button type="button" onClick={() => void resendOtp()} disabled={busy} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline disabled:opacity-50">
+            Verify &amp; sign in
+          </StatefulButton>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <Button type="button" variant="ghost" size="sm" onClick={() => void resendOtp()} disabled={busy} className="text-primary">
               <KeyRound className="size-3.5" aria-hidden="true" /> Resend code
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setMfaChallengeToken(null)
                 setOtpCode('')
                 setError('')
                 setNotice('')
               }}
-              className="text-muted-foreground hover:text-foreground hover:underline"
+              className="text-muted-foreground"
             >
               Use another account
-            </button>
+            </Button>
           </div>
         </form>
       </AuthShell>
@@ -170,11 +181,18 @@ export default function SignInPage() {
         {([
           { role: 'client', label: 'Demo client', icon: User, href: publicClientLink },
           { role: 'freelancer', label: 'Demo freelancer', icon: Briefcase, href: publicFreelancerLink },
-        ] as const).map(({ role, label, icon: Icon, href }) => {
-          const className = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50'
-          const content = <><Icon className="size-3.5 shrink-0" aria-hidden="true" /> {label}</>
-          return <button key={role} type="button" onClick={() => void handleDemoSignIn(role, href)} disabled={busy || demoPending || (publicDemoEnabled && auth.status === 'loading')} className={className}>{content}</button>
-        })}
+        ] as const).map(({ role, label, icon: Icon, href }) => (
+          <Button
+            key={role}
+            type="button"
+            variant="outline"
+            onClick={() => void handleDemoSignIn(role, href)}
+            disabled={busy || demoPending || (publicDemoEnabled && auth.status === 'loading')}
+            className="w-full"
+          >
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" /> {label}
+          </Button>
+        ))}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">{localDemo ? 'Uses the demo accounts on your local backend.' : 'Try either role with a sample project. No account setup needed.'}</p>
       {demoPending && <p role="status" className="mt-2 text-sm text-primary">Opening your demo workspace…</p>}
@@ -188,7 +206,16 @@ export default function SignInPage() {
       <div className="-mt-2 flex justify-end">
         <Link href="/forgot-password" className="text-xs font-semibold text-primary hover:underline">Forgot password?</Link>
       </div>
-      <button disabled={busy} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in to workspace'}</button>
+      <StatefulButton
+        type="submit"
+        state={busy ? 'loading' : error ? 'error' : 'idle'}
+        loadingText="Signing in"
+        errorText="Sign in to workspace"
+        disabled={busy}
+        className="w-full"
+      >
+        Sign in to workspace
+      </StatefulButton>
     </form>
     <p className="mt-5 text-center text-sm text-muted-foreground">New to BriefReady? <Link href="/sign-up" className="font-semibold text-primary hover:underline">Create an account</Link></p>
   </AuthShell>

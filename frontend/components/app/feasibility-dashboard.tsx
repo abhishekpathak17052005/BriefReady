@@ -21,6 +21,8 @@ import {
 } from 'lucide-react'
 import { AiAnalysisLoader } from '@/components/ui/ai-loader'
 import { BriefReadyAiMark } from '@/components/ui/briefready-ai-mark'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import { Link } from '@/components/navigation/link'
 import {
   assessSessionFeasibility,
@@ -630,14 +632,14 @@ export function FeasibilityDashboard({
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#075B46] ring-1 ring-emerald-200/80">
+          <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary ring-1 ring-border">
             <Layers className="size-5" aria-hidden="true" />
           </span>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-800">
+            <p className="text-xs font-semibold text-primary">
               Feasibility validation
             </p>
-            <h2 className="mt-0.5 text-xl font-bold tracking-tight text-slate-950">
+            <h2 className="mt-0.5 text-xl font-semibold text-slate-950">
               Project Feasibility &amp; Risk Analysis
             </h2>
             <p className="mt-1 max-w-2xl text-sm text-slate-600">
@@ -648,51 +650,52 @@ export function FeasibilityDashboard({
 
         {report && canManageScope && (
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setShowConstraintInputs((prev) => !prev)}
               disabled={assessing}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border border-emerald-200 bg-emerald-50/70 px-3 text-xs font-semibold leading-none whitespace-nowrap text-emerald-950 transition hover:bg-emerald-100 disabled:opacity-50"
             >
-              <CircleDollarSign className="size-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+              <CircleDollarSign className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
               {showConstraintInputs ? 'Hide planning inputs' : 'Optional planning inputs'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setPrintingAllPages(true)}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border border-slate-200 bg-white px-3 text-xs font-semibold leading-none whitespace-nowrap text-slate-700 hover:bg-slate-50"
             >
               <Printer className="size-3.5 shrink-0" aria-hidden="true" />
               Print Report
-            </button>
-            <button
+            </Button>
+            <StatefulButton
               type="button"
+              variant="outline"
+              size="sm"
+              state={assessing ? 'loading' : 'idle'}
+              loadingText="Reassessing"
               disabled={assessing}
               onClick={() => void runAssessment(true)}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border border-slate-200 bg-white px-3 text-xs font-semibold leading-none whitespace-nowrap text-slate-800 hover:bg-slate-50 disabled:opacity-50"
             >
-              {assessing ? (
-                <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
-              ) : (
-                <RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />
-              )}
-              {assessing ? 'Reassessing…' : 'Reassess'}
-            </button>
+              <RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />
+              Reassess
+            </StatefulButton>
             {userRole === 'CLIENT' && onFindFreelancer && (
-              <button
+              <Button
                 type="button"
+                size="sm"
                 onClick={onFindFreelancer}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-3.5 text-xs font-semibold leading-none whitespace-nowrap text-white shadow-xs transition hover:bg-[#094e3a]"
               >
                 Next: Find a freelancer <ArrowRight className="size-3.5" aria-hidden="true" />
-              </button>
+              </Button>
             )}
             {userRole === 'CLIENT' && reportHasRequiredConstraints && (
               <Link
                 href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/cost-estimate`}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold leading-none whitespace-nowrap text-emerald-900 hover:bg-emerald-100"
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
               >
-                {costProposal ? 'Review cost estimate' : 'Cost estimate'} <ArrowRight className="size-3.5" aria-hidden="true" />
+                {costProposal ? 'Review cost estimate' : 'Cost estimate'}
               </Link>
             )}
           </div>
@@ -700,15 +703,17 @@ export function FeasibilityDashboard({
 
         {report && isFreelancerView && (
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setShowRevisionForm((prev) => !prev)}
               disabled={submittingRevision}
-              className="inline-flex items-center gap-1.5 rounded-md border-2 border-indigo-500 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-950 shadow-sm transition hover:bg-indigo-100 disabled:opacity-50"
+              className="border-indigo-400 bg-indigo-50 text-indigo-950 hover:bg-indigo-100"
             >
               <ShieldAlert className="size-4 text-indigo-700" aria-hidden="true" />
               {showRevisionForm ? 'Close revision form' : 'Request Feasibility Revision'}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -723,21 +728,19 @@ export function FeasibilityDashboard({
                 <CheckCircle2 className="size-3.5" aria-hidden="true" /> Approved by you
               </span>
             ) : (
-              <button
+              <StatefulButton
                 type="button"
+                size="sm"
+                state={updatingApprovals ? 'loading' : 'idle'}
+                loadingText="Saving approval"
                 disabled={updatingApprovals || assessing}
                 onClick={() => void handlePlanApproval()}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-3.5 text-xs font-semibold leading-none whitespace-nowrap text-white shadow-xs transition hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {updatingApprovals
-                  ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                  : <Check className="size-3.5" aria-hidden="true" />}
-                {updatingApprovals
-                  ? 'Saving approval…'
-                  : userRole === 'FREELANCER'
-                    ? 'Approve as freelancer'
-                    : 'Approve project plan'}
-              </button>
+                <Check className="size-3.5" aria-hidden="true" />
+                {userRole === 'FREELANCER'
+                  ? 'Approve as freelancer'
+                  : 'Approve project plan'}
+              </StatefulButton>
             )}
           </div>
         )}
@@ -1000,7 +1003,7 @@ export function FeasibilityDashboard({
                       type="button"
                       disabled={reportPageIndex === FEASIBILITY_REPORT_PAGES.length - 1}
                       onClick={() => setReportPageIndex((current) => Math.min(FEASIBILITY_REPORT_PAGES.length - 1, current + 1))}
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-[#075B46] px-2 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                     >
                       Next page
                       <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1141,7 +1144,7 @@ export function FeasibilityDashboard({
             {(printingAllPages || reportPageIndex === 1) && (
               <div className="space-y-6">
           <section aria-labelledby="feasibility-dimensions-heading">
-            <h3 id="feasibility-dimensions-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            <h3 id="feasibility-dimensions-heading" className="text-sm font-semibold text-slate-600">
               B. Feasibility dimensions
             </h3>
             <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -1227,7 +1230,7 @@ export function FeasibilityDashboard({
             {(printingAllPages || reportPageIndex === 2) && (
               <div className="space-y-6">
           <section aria-labelledby="feasibility-constraints-heading">
-            <h3 id="feasibility-constraints-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            <h3 id="feasibility-constraints-heading" className="text-sm font-semibold text-slate-600">
               C. Budget and timeline constraints
             </h3>
             <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -1319,7 +1322,7 @@ export function FeasibilityDashboard({
 
           {/* D. Risks and Conflicts */}
           <section aria-labelledby="feasibility-risks-heading">
-            <h3 id="feasibility-risks-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            <h3 id="feasibility-risks-heading" className="text-sm font-semibold text-slate-600">
               D. Risks and conflicts
             </h3>
             {risks.length > 3 && (
@@ -1397,7 +1400,7 @@ export function FeasibilityDashboard({
               <div className="space-y-6">
           <section aria-labelledby="feasibility-recommendations-heading">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 id="feasibility-recommendations-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+              <h3 id="feasibility-recommendations-heading" className="text-sm font-semibold text-slate-600">
                 E. Recommendations
               </h3>
               <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-violet-900">
@@ -1442,7 +1445,7 @@ export function FeasibilityDashboard({
 
           {/* F. Missing Information */}
           <section aria-labelledby="feasibility-missing-heading">
-            <h3 id="feasibility-missing-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            <h3 id="feasibility-missing-heading" className="text-sm font-semibold text-slate-600">
               F. Missing information &amp; open clarification gaps
             </h3>
             {missingItems.length > 0 ? (
@@ -1507,7 +1510,7 @@ export function FeasibilityDashboard({
               <div className="space-y-6">
             <section aria-labelledby="feasibility-cost-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 id="feasibility-cost-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                <h3 id="feasibility-cost-heading" className="text-sm font-semibold text-slate-600">
                   G. Effort &amp; cost breakdown
                 </h3>
                 {report.cost_estimate.provisional && (
@@ -1660,7 +1663,7 @@ export function FeasibilityDashboard({
             <section aria-labelledby="feasibility-timeline-plan-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 id="feasibility-timeline-plan-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                  <h3 id="feasibility-timeline-plan-heading" className="text-sm font-semibold text-slate-600">
                     H. Delivery timeline, milestones &amp; plan approval
                   </h3>
                   <p className="mt-1 text-xs text-slate-600">
@@ -1738,7 +1741,7 @@ export function FeasibilityDashboard({
             <section aria-labelledby="feasibility-revisions-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 id="feasibility-revisions-heading" className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                  <h3 id="feasibility-revisions-heading" className="text-sm font-semibold text-slate-600">
                     I. Collaborative revision requests
                   </h3>
                   <p className="mt-1 text-xs text-slate-600">
@@ -1875,7 +1878,7 @@ export function FeasibilityDashboard({
                   type="button"
                   disabled={reportPageIndex === FEASIBILITY_REPORT_PAGES.length - 1}
                   onClick={() => setReportPageIndex((current) => Math.min(FEASIBILITY_REPORT_PAGES.length - 1, current + 1))}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-[#075B46] px-1.5 text-xs font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   Next page
                   <ArrowRight className="size-3.5" aria-hidden="true" />

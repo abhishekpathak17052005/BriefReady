@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import * as ReactRouterDom from 'react-router-dom'
-import { ArrowRight, Check, Eraser, FileText, FileUp, Globe, ImagePlus, Info, Loader2, Mic, Square, Trash2 } from 'lucide-react'
+import { Check, Eraser, FileText, FileUp, Globe, ImagePlus, Info, Loader2, Mic, Square, Trash2 } from 'lucide-react'
 import { BriefReadyAiMark } from '@/components/ui/briefready-ai-mark'
-import { EASE_OUT, staggerContainer, staggerItem } from '@/components/motion/primitives'
+import { Button } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
+import { EASE_OUT } from '@/components/motion/primitives'
 import { ProjectWorkflowProgress } from '@/components/app/project-workflow'
 import { SAMPLE_REQUESTS } from '@/lib/sample-data'
 import {
@@ -76,15 +78,15 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
                 aria-hidden="true"
                 animate={{ rotate: 360 }}
                 transition={{ duration: 5, repeat: Infinity, ease: 'linear' }}
-                className="absolute inset-1 rounded-lg border border-dashed border-[#10A779]/45"
+                className="absolute inset-1 rounded-lg border border-dashed border-brand/45"
               />
             )}
-            <span className="relative flex size-7 items-center justify-center rounded-lg bg-[#075B46] text-white shadow-2xs">
-              <BriefReadyAiMark className="size-4 text-white" />
+            <span className="relative flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-2xs">
+              <BriefReadyAiMark className="size-4 text-primary-foreground" />
             </span>
           </div>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#075B46]">
+            <p className="text-xs font-semibold text-primary">
               Step {safeStep + 1} of {total} · AI project setup
             </p>
             <AnimatePresence mode="wait">
@@ -101,7 +103,7 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
             </AnimatePresence>
           </div>
         </div>
-        <span className="inline-flex items-center rounded-full border border-emerald-200/90 bg-emerald-50/85 px-3 py-1 text-xs font-semibold tabular-nums text-[#075B46]">
+        <span className="inline-flex items-center rounded-full border border-brand/25 bg-secondary px-3 py-1 text-xs font-semibold tabular-nums text-primary">
           {safeStep + 1} / {total} steps ({progressPct}%)
         </span>
       </div>
@@ -119,9 +121,9 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
         </motion.p>
       </AnimatePresence>
 
-      <div className="relative h-2 overflow-hidden rounded-full bg-emerald-950/[0.06]" aria-label={`Analyzing step ${safeStep + 1} of ${total}`}>
+      <div className="relative h-2 overflow-hidden rounded-full bg-muted" aria-label={`Analyzing step ${safeStep + 1} of ${total}`}>
         <motion.div
-          className="relative h-full rounded-full bg-gradient-to-r from-[#075B46] via-[#10A779] to-[#5ec499]"
+          className="relative h-full rounded-full bg-primary"
           initial={reducedMotion ? false : { width: '12%' }}
           animate={{ width: `${progressPct}%` }}
           transition={{ duration: 0.42, ease: EASE_OUT }}
@@ -149,23 +151,23 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
               aria-current={isActive ? 'step' : undefined}
               className={cn(
                 'flex min-w-0 flex-col justify-between rounded-xl border p-2.5 text-left transition-colors duration-200 sm:p-3.5',
-                isDone && 'border-emerald-200/90 bg-emerald-50/75 text-emerald-950',
-                isActive && 'border-[#10A779]/60 bg-white/95 shadow-[0_10px_24px_-10px_rgba(16,167,121,0.28)] ring-1 ring-[#10A779]/25',
-                !isDone && !isActive && 'border-border/75 bg-white/50 text-muted-foreground',
+                isDone && 'border-brand/30 bg-secondary/70 text-foreground',
+                isActive && 'border-brand bg-card ring-1 ring-brand/25',
+                !isDone && !isActive && 'border-border bg-card/60 text-muted-foreground',
               )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className={cn(
-                  'text-[10px] font-bold uppercase tracking-wider tabular-nums',
-                  isActive ? 'text-[#075B46]' : isDone ? 'text-emerald-800' : 'text-muted-foreground',
+                  'text-[11px] font-semibold tabular-nums',
+                  isActive ? 'text-primary' : isDone ? 'text-primary' : 'text-muted-foreground',
                 )}>
                   Step {index + 1}
                 </span>
                 <span
                   className={cn(
                     'relative inline-flex size-5 items-center justify-center rounded-full text-[10px] font-bold tabular-nums transition-colors',
-                    isDone && 'bg-[#075B46] text-white',
-                    isActive && 'bg-[#10A779] text-white shadow-2xs',
+                    isDone && 'bg-primary text-primary-foreground',
+                    isActive && 'bg-brand text-brand-foreground',
                     !isDone && !isActive && 'bg-muted text-muted-foreground',
                   )}
                 >
@@ -352,29 +354,21 @@ export function NewBriefForm() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <motion.header
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: EASE_OUT }}
-        className="workflow-step-header p-5 md:p-6"
-      >
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 1 of 6 · New project</p>
-        <h1 className="mt-1 text-xl font-bold tracking-tight text-balance md:text-2xl">Describe your project</h1>
+      <header className="workflow-step-header p-5 md:p-6">
+        <p className="text-xs font-semibold text-primary">Step 1 of 6 · New project</p>
+        <h1 className="mt-1 text-xl font-semibold text-balance md:text-2xl">Describe your project</h1>
         <p className="mt-1 text-xs text-muted-foreground text-pretty">
           Share what you know so far. BriefReady will ask focused questions about decisions that are still open.
         </p>
-      </motion.header>
+      </header>
 
       <ProjectWorkflowProgress activeStep={1} />
 
-      <motion.form
+      <form
         onSubmit={submit}
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.06, ease: EASE_OUT }}
-        className="glass-panel relative overflow-hidden rounded-2xl border"
+        className="relative overflow-hidden rounded-2xl border border-border bg-card"
       >
-        <div className="h-1 bg-gradient-to-r from-[#0b5d45] via-[#16a673] to-[#8fd3b5]" />
+        <div className="h-1 bg-primary" />
 
         <AnimatePresence mode="wait">
           {busy ? (
@@ -391,30 +385,22 @@ export function NewBriefForm() {
                   <FileText className="size-3.5 text-primary" aria-hidden="true" />
                   Quick-fill a sample client request:
                 </legend>
-                <motion.div
-                  variants={staggerContainer}
-                  initial="hidden"
-                  animate="visible"
-                  className="grid gap-2.5 md:grid-cols-3"
-                >
+                <div className="grid gap-2.5 md:grid-cols-3">
                   {SAMPLE_REQUESTS.map((sample) => (
-                    <motion.button
+                    <button
                       key={sample.title}
-                      variants={staggerItem}
-                      whileHover={{ y: -2, transition: { duration: 0.16 } }}
-                      whileTap={{ scale: 0.985 }}
                       type="button"
                       onClick={() => setText(sample.text)}
                       className={cn(
-                        'rounded-xl border bg-white/65 p-3 text-left backdrop-blur-xs transition-colors hover:border-brand/50 hover:bg-secondary/50',
-                        text === sample.text && 'border-brand bg-secondary/70 shadow-xs',
+                        'rounded-xl border border-border bg-background p-3 text-left transition-colors hover:border-brand/50 hover:bg-secondary/50',
+                        text === sample.text && 'border-brand bg-secondary/70',
                       )}
                     >
                       <span className="block text-xs font-semibold">{sample.title}</span>
                       <span className="mt-1 line-clamp-2 text-xs leading-snug text-muted-foreground">{sample.text}</span>
-                    </motion.button>
+                    </button>
                   ))}
-                </motion.div>
+                </div>
               </fieldset>
 
               <div className="flex flex-col gap-1.5">
@@ -512,17 +498,15 @@ export function NewBriefForm() {
                 {inputTab === 'voice' && (
                   <div className="mt-3 space-y-2.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
+                      <Button
                         type="button"
+                        variant={recording ? 'destructive' : 'default'}
+                        size="sm"
                         onClick={() => void handleToggleVoiceRecording()}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white',
-                          recording ? 'bg-rose-600' : 'bg-brand',
-                        )}
                       >
                         {recording ? <Square className="size-3" aria-hidden="true" /> : <Mic className="size-3.5" aria-hidden="true" />}
                         {recording ? 'Stop Recording' : 'Record Voice Note'}
-                      </button>
+                      </Button>
                       <label className="cursor-pointer rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
                         Upload Audio (.mp3/.wav/.webm)
                         <input
@@ -554,14 +538,16 @@ export function NewBriefForm() {
                         placeholder="https://example.com"
                         className="h-9 flex-1 rounded-lg border bg-white px-3 text-xs"
                       />
-                      <button
+                      <StatefulButton
                         type="button"
+                        size="sm"
+                        state={analyzingUrl ? 'loading' : 'idle'}
+                        loadingText="Analyzing"
                         disabled={analyzingUrl || !refUrlInput.trim()}
                         onClick={() => void handleAnalyzeUrl()}
-                        className="rounded-lg bg-brand px-3 text-xs font-semibold text-brand-foreground disabled:opacity-50"
                       >
-                        {analyzingUrl ? 'Analyzing…' : 'Analyze URL'}
-                      </button>
+                        Analyze URL
+                      </StatefulButton>
                     </div>
                     {websiteRefs.map((ref, idx) => (
                       <div key={`${ref.url}-${idx}`} className="flex items-start justify-between gap-2 rounded-lg border bg-white p-2.5 text-[11px]">
@@ -579,14 +565,16 @@ export function NewBriefForm() {
                             </div>
                           )}
                         </div>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon-xs"
                           aria-label="Remove website reference"
                           onClick={() => setWebsiteRefs((p) => p.filter((_, i) => i !== idx))}
-                          className="text-rose-600"
+                          className="text-destructive"
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />
-                        </button>
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -634,14 +622,16 @@ export function NewBriefForm() {
                         <span className="truncate font-medium text-foreground">
                           [{f.category}] {f.filename} · {f.extraction_status}
                         </span>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon-xs"
                           aria-label={`Remove ${f.filename}`}
                           onClick={() => setUploadedFiles((p) => p.filter((x) => x.file_id !== f.file_id))}
-                          className="text-rose-600"
+                          className="text-destructive"
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />
-                        </button>
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -651,36 +641,37 @@ export function NewBriefForm() {
               {error && (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
                   <p className="min-w-0 flex-1">{error}</p>
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => void runSubmission()}
                     disabled={tooShort || busy}
-                    className="inline-flex h-8 shrink-0 items-center justify-center rounded-[9px] border border-destructive/30 bg-white px-3 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                    className="border-destructive/30 text-destructive hover:bg-destructive/10"
                   >
                     Retry analysis
-                  </button>
+                  </Button>
                 </div>
               )}
 
               <div className="flex flex-col-reverse gap-2.5 border-t pt-3.5 sm:flex-row sm:items-center sm:justify-between">
-                <motion.button
-                  whileTap={{ scale: 0.97 }}
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => { setText(''); setError('') }}
                   disabled={!text}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border bg-white/75 px-4 text-sm font-medium leading-none whitespace-nowrap text-foreground/85 hover:bg-muted disabled:pointer-events-none disabled:opacity-45"
                 >
                   <Eraser className="size-4 shrink-0" aria-hidden="true" /> Clear input
-                </motion.button>
-                <motion.button
-                  whileHover={{ y: -1, scale: 1.01 }}
-                  whileTap={{ scale: 0.97 }}
+                </Button>
+                <StatefulButton
                   type="submit"
+                  state={busy ? 'loading' : error ? 'error' : 'idle'}
+                  loadingText="Analyzing"
+                  errorText="Start AI clarification"
                   disabled={tooShort || busy}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold leading-none whitespace-nowrap text-primary-foreground shadow-sm transition-opacity hover:opacity-95 disabled:pointer-events-none disabled:opacity-50"
                 >
-                  Start AI clarification <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-                </motion.button>
+                  Start AI clarification
+                </StatefulButton>
               </div>
               {tooShort && text.length > 0 && (
                 <p className="-mt-1 text-right text-xs text-muted-foreground">Add at least 20 characters to continue.</p>
@@ -688,7 +679,7 @@ export function NewBriefForm() {
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.form>
+      </form>
     </div>
   )
 }

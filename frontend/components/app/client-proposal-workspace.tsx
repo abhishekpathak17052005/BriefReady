@@ -884,7 +884,7 @@ export function ClientProposalWorkspace() {
                   )}
 
                   <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 text-sm text-neutral-800">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    <p className="text-xs font-semibold text-neutral-500">
                       Project Description
                     </p>
                     <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed">
@@ -1467,7 +1467,7 @@ export function ClientProposalWorkspace() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-xl border border-neutral-200 p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    <span className="text-xs font-semibold text-neutral-500">
                       Budget &amp; Payment
                     </span>
                     {detail.status === 'DRAFT' && (
@@ -1498,7 +1498,7 @@ export function ClientProposalWorkspace() {
 
                 <div className="rounded-xl border border-neutral-200 p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    <span className="text-xs font-semibold text-neutral-500">
                       Timeline
                     </span>
                     {detail.status === 'DRAFT' && (
@@ -1529,7 +1529,7 @@ export function ClientProposalWorkspace() {
 
               <div className="rounded-xl border border-neutral-200 p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  <span className="text-xs font-semibold text-neutral-500">
                     Conditions &amp; Message
                   </span>
                   {detail.status === 'DRAFT' && (
@@ -1626,19 +1626,19 @@ export function ClientProposalWorkspace() {
               {latestOffer && (
                 <div className="grid grid-cols-1 gap-3 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 sm:grid-cols-3">
                   <div>
-                    <p className="text-[11px] font-medium uppercase text-neutral-500">Proposed Budget</p>
+                    <p className="text-xs font-medium text-neutral-500">Proposed Budget</p>
                     <p className="mt-1 text-sm font-semibold text-neutral-900">
                       {formatCurrency(latestOffer.proposed_budget, latestOffer.currency)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-medium uppercase text-neutral-500">Timeline</p>
+                    <p className="text-xs font-medium text-neutral-500">Timeline</p>
                     <p className="mt-1 text-sm font-semibold text-neutral-900">
                       {latestOffer.proposed_duration} {latestOffer.proposed_duration_unit}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-medium uppercase text-neutral-500">Offer Status</p>
+                    <p className="text-xs font-medium text-neutral-500">Offer Status</p>
                     <p className="mt-1 text-sm font-semibold text-neutral-900">
                       v{latestOffer.version} · {latestOffer.decision_status}
                     </p>
@@ -1771,7 +1771,7 @@ export function ClientProposalWorkspace() {
                           : 'border-neutral-200 bg-neutral-50/50'
                       }`}
                     >
-                      <p className="text-[11px] font-semibold uppercase text-neutral-500">Budget</p>
+                      <p className="text-xs font-semibold text-neutral-500">Budget</p>
                       {previousOffer && previousOffer.proposed_budget !== latestOffer.proposed_budget && (
                         <p className="mt-1 text-xs text-neutral-500 line-through">
                           Previous: {formatCurrency(previousOffer.proposed_budget, previousOffer.currency)}
@@ -1792,7 +1792,7 @@ export function ClientProposalWorkspace() {
                           : 'border-neutral-200 bg-neutral-50/50'
                       }`}
                     >
-                      <p className="text-[11px] font-semibold uppercase text-neutral-500">Timeline</p>
+                      <p className="text-xs font-semibold text-neutral-500">Timeline</p>
                       {previousOffer &&
                         (previousOffer.proposed_duration !== latestOffer.proposed_duration ||
                           previousOffer.proposed_duration_unit !== latestOffer.proposed_duration_unit) && (
@@ -2031,19 +2031,19 @@ export function ClientProposalWorkspace() {
               {latestOffer && (
                 <div className="grid grid-cols-1 gap-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:grid-cols-3">
                   <div>
-                    <p className="text-[11px] font-medium uppercase text-neutral-500">Agreed Budget</p>
+                    <p className="text-xs font-medium text-neutral-500">Agreed Budget</p>
                     <p className="mt-1 text-base font-semibold text-neutral-900">
                       {formatCurrency(latestOffer.proposed_budget, latestOffer.currency)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-medium uppercase text-neutral-500">Agreed Duration</p>
+                    <p className="text-xs font-medium text-neutral-500">Agreed Duration</p>
                     <p className="mt-1 text-base font-semibold text-neutral-900">
                       {latestOffer.proposed_duration} {latestOffer.proposed_duration_unit}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-medium uppercase text-neutral-500">Status</p>
+                    <p className="text-xs font-medium text-neutral-500">Status</p>
                     <p className="mt-1 text-base font-semibold text-emerald-800">{detail.status}</p>
                   </div>
                 </div>
@@ -2109,7 +2109,7 @@ export function ClientProposalWorkspace() {
 
               {detail.decision_reason && (
                 <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/80 px-4 py-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                  <p className="text-xs font-semibold text-neutral-500">
                     {detail.status === 'WITHDRAWN' ? 'Withdrawal Reason' : 'Decision Note'}
                   </p>
                   <p className="mt-1 text-sm text-neutral-800">{detail.decision_reason}</p>
@@ -2118,7 +2118,7 @@ export function ClientProposalWorkspace() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+                  <p className="text-xs font-medium text-neutral-500">
                     Freelancer
                   </p>
                   <p className="mt-1 truncate text-sm font-semibold text-neutral-900">
@@ -2126,7 +2126,7 @@ export function ClientProposalWorkspace() {
                   </p>
                 </div>
                 <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+                  <p className="text-xs font-medium text-neutral-500">
                     Proposed Budget
                   </p>
                   <p className="mt-1 text-sm font-semibold text-neutral-900">
@@ -2138,7 +2138,7 @@ export function ClientProposalWorkspace() {
                   </p>
                 </div>
                 <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+                  <p className="text-xs font-medium text-neutral-500">
                     Closed On
                   </p>
                   <p className="mt-1 text-sm font-semibold text-neutral-900">
