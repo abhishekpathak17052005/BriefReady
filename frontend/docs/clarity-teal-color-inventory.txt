@@ -1,0 +1,571 @@
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:143:          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800"><CircleDollarSign className="size-5" aria-hidden="true" /></span>
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:155:      {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{message}</p>}
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:166:        <section className="glass-panel rounded-2xl border border-emerald-200 p-5 md:p-7">
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:173:            <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${proposal.is_stale ? 'border-amber-300 bg-amber-50 text-amber-900' : proposal.status === 'approved' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : proposal.status === 'rejected' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:179:          <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl bg-emerald-50/80 p-4">
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:180:            <div><p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">One-time total</p><p className="mt-1 text-2xl font-bold tabular-nums text-emerald-900">{formatAmount(proposal.total_amount, proposal.currency)}</p></div>
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:181:            {proposal.monthly_recurring_amount > 0 && <div className="text-right"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">Monthly recurring</p><p className="mt-1 text-lg font-bold tabular-nums text-emerald-900">{formatAmount(proposal.monthly_recurring_amount, proposal.currency)}/month</p></div>}
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:202:            <textarea id="cost-estimate-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={3} disabled={savingDecision} placeholder="Add a note about your decision" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" />
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:205:              <button type="button" disabled={savingDecision} onClick={() => void decide('approved')} className="inline-flex items-center gap-2 rounded-lg bg-[#075B46] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#094e3a] disabled:opacity-60"><CheckCircle2 className="size-4" aria-hidden="true" /> Approve estimate</button>
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:225:                <article key={item.request_id} className="rounded-xl border border-emerald-200 bg-white p-4 space-y-2">
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:228:                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900">{badge.label}</span>
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:235:                  <Link href={resume.path} className="inline-flex items-center rounded-lg bg-[#075B46] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#094e3a]">
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:245:          <span className="flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><CircleDollarSign className="size-6" aria-hidden="true" /></span>
+frontend/app/dashboard/clarification-sessions/[sessionId]/cost-estimate/page.tsx:249:            <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`} className="inline-flex items-center gap-2 rounded-lg bg-[#075B46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#094e3a]">
+frontend/app/dashboard/clarification-sessions/[sessionId]/feasibility/page.tsx:105:          <Loader2 className="size-5 animate-spin text-emerald-700" aria-hidden="true" />
+frontend/app/dashboard/clarification-sessions/[sessionId]/feasibility/page.tsx:115:              <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/brief`} className="inline-flex w-fit items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50">
+frontend/app/dashboard/clarification-sessions/[sessionId]/feasibility/page.tsx:134:                      <span className={`rounded-full border px-3 py-1 font-semibold ${report ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+frontend/app/dashboard/clarification-sessions/[sessionId]/feasibility/page.tsx:138:                        <span className={`rounded-full border px-3 py-1 font-semibold ${report.is_stale ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
+frontend/app/dashboard/clarification-sessions/[sessionId]/feasibility/page.tsx:149:                        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50"
+frontend/app/dashboard/clarification-sessions/[sessionId]/feasibility/page.tsx:156:                        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50"
+frontend/app/dashboard/clarification-sessions/[sessionId]/feasibility/page.tsx:187:                        <span className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${projectBrief.draft_status === 'approved' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+frontend/app/dashboard/clarification-sessions/[sessionId]/feasibility/page.tsx:218:                  <Loader2 className="size-5 animate-spin text-emerald-700" aria-hidden="true" />
+frontend/app/globals.css:89:  --background: #f3f7f5;
+frontend/app/globals.css:90:  --foreground: #10231c;
+frontend/app/globals.css:91:  --card: #ffffff;
+frontend/app/globals.css:92:  --card-foreground: #10231c;
+frontend/app/globals.css:93:  --popover: #ffffff;
+frontend/app/globals.css:94:  --popover-foreground: #10231c;
+frontend/app/globals.css:95:  --primary: #0b5d45;
+frontend/app/globals.css:96:  --primary-foreground: #ffffff;
+frontend/app/globals.css:97:  --brand: #16a673;
+frontend/app/globals.css:98:  --brand-foreground: #ffffff;
+frontend/app/globals.css:99:  --secondary: #e3f4eb;
+frontend/app/globals.css:100:  --secondary-foreground: #0b5d45;
+frontend/app/globals.css:101:  --muted: #eef3f1;
+frontend/app/globals.css:102:  --muted-foreground: #5b6b65;
+frontend/app/globals.css:103:  --accent: #e3f4eb;
+frontend/app/globals.css:104:  --accent-foreground: #0b5d45;
+frontend/app/globals.css:105:  --warning: #c08a26;
+frontend/app/globals.css:106:  --warning-soft: #fbf1dc;
+frontend/app/globals.css:107:  --warning-foreground: #8a5d0f;
+frontend/app/globals.css:108:  --destructive: #c2412d;
+frontend/app/globals.css:109:  --border: #e1e8e5;
+frontend/app/globals.css:110:  --input: #dbe3df;
+frontend/app/globals.css:111:  --ring: #16a673;
+frontend/app/globals.css:112:  --chart-1: #0b5d45;
+frontend/app/globals.css:113:  --chart-2: #16a673;
+frontend/app/globals.css:114:  --chart-3: #c08a26;
+frontend/app/globals.css:115:  --chart-4: #8fd3b5;
+frontend/app/globals.css:116:  --chart-5: #5b6b65;
+frontend/app/globals.css:142:  --sidebar: #ffffff;
+frontend/app/globals.css:143:  --sidebar-foreground: #10231c;
+frontend/app/globals.css:144:  --sidebar-primary: #0b5d45;
+frontend/app/globals.css:145:  --sidebar-primary-foreground: #ffffff;
+frontend/app/globals.css:146:  --sidebar-accent: #e3f4eb;
+frontend/app/globals.css:147:  --sidebar-accent-foreground: #0b5d45;
+frontend/app/globals.css:148:  --sidebar-border: #e1e8e5;
+frontend/app/globals.css:149:  --sidebar-ring: #16a673;
+frontend/app/globals.css:152:  --br-forest: #075b46;
+frontend/app/globals.css:153:  --br-emerald: #10a779;
+frontend/app/globals.css:154:  --br-mint: #80d9bd;
+frontend/app/globals.css:155:  --br-text: #192923;
+frontend/app/globals.css:156:  --br-muted: #60716a;
+frontend/app/globals.css:169:  --background: #0e1713;
+frontend/app/globals.css:170:  --foreground: #e8f1ed;
+frontend/app/globals.css:171:  --card: #15211c;
+frontend/app/globals.css:172:  --card-foreground: #e8f1ed;
+frontend/app/globals.css:173:  --popover: #15211c;
+frontend/app/globals.css:174:  --popover-foreground: #e8f1ed;
+frontend/app/globals.css:175:  --primary: #3fbf8f;
+frontend/app/globals.css:176:  --primary-foreground: #08130f;
+frontend/app/globals.css:177:  --brand: #3fbf8f;
+frontend/app/globals.css:178:  --brand-foreground: #08130f;
+frontend/app/globals.css:179:  --secondary: #1b2e26;
+frontend/app/globals.css:180:  --secondary-foreground: #e8f1ed;
+frontend/app/globals.css:181:  --muted: #1b2a23;
+frontend/app/globals.css:182:  --muted-foreground: #9db0a8;
+frontend/app/globals.css:183:  --accent: #1b2e26;
+frontend/app/globals.css:184:  --accent-foreground: #e8f1ed;
+frontend/app/globals.css:185:  --border: #263830;
+frontend/app/globals.css:186:  --input: #263830;
+frontend/app/globals.css:187:  --ring: #3fbf8f;
+frontend/app/globals.css:189:  --popup-border: #263830;
+frontend/app/globals.css:190:  --sidebar: #15211c;
+frontend/app/globals.css:191:  --sidebar-foreground: #e8f1ed;
+frontend/app/globals.css:192:  --sidebar-primary: #3fbf8f;
+frontend/app/globals.css:193:  --sidebar-primary-foreground: #08130f;
+frontend/app/globals.css:194:  --sidebar-accent: #1b2e26;
+frontend/app/globals.css:195:  --sidebar-accent-foreground: #e8f1ed;
+frontend/app/globals.css:196:  --sidebar-border: #263830;
+frontend/app/globals.css:197:  --sidebar-ring: #3fbf8f;
+frontend/app/globals.css:198:  --br-text: #e8f1ed;
+frontend/app/globals.css:199:  --br-muted: #9db0a8;
+frontend/app/globals.css:201:  --br-glass-border: #263830;
+frontend/app/globals.css:351:    color: #192923;
+frontend/app/globals.css:356:    color: #f2f7f4;
+frontend/app/globals.css:480:    background: #fff !important;
+frontend/app/globals.css:494:    background: #fff !important;
+frontend/app/globals.css:495:    color: #24332e !important;
+frontend/app/globals.css:507:    color: #111 !important;
+frontend/app/globals.css:514:    border: 1px solid #d5e1db;
+frontend/app/globals.css:517:    background: #ffffff !important;
+frontend/app/globals.css:526:    background: #0b5d45 !important;
+frontend/app/globals.css:535:    border-top: 1px solid #e1e9e4;
+frontend/app/globals.css:538:    color: #52645d !important;
+frontend/app/globals.css:542:    border-bottom: 2px solid #0b5d45;
+frontend/app/globals.css:549:    color: #52645d !important;
+frontend/app/globals.css:554:    color: #0b7254 !important;
+frontend/app/globals.css:562:    color: #52645d !important;
+frontend/app/globals.css:576:    border: 1px solid #d9e5df;
+frontend/app/globals.css:579:    background: #f4f8f6 !important;
+frontend/app/globals.css:580:    color: #40554b !important;
+frontend/app/globals.css:585:    border-color: #ead9a9;
+frontend/app/globals.css:586:    background: #fff8e8 !important;
+frontend/app/globals.css:587:    color: #765b17 !important;
+frontend/app/globals.css:593:    color: #152820 !important;
+frontend/app/globals.css:602:    color: #173e30 !important;
+frontend/app/globals.css:608:    border-left: 3px solid #16835f;
+frontend/app/globals.css:611:    background: #eff6f2 !important;
+frontend/app/globals.css:636:    color: #34443d !important;
+frontend/app/globals.css:648:    color: #34443d !important;
+frontend/app/globals.css:671:    border: 1px solid #d5e1db;
+frontend/app/globals.css:679:    background: #f4f8f6 !important;
+frontend/app/globals.css:680:    color: #173e30 !important;
+frontend/app/globals.css:686:    color: #5b6b65 !important;
+frontend/app/globals.css:692:    border: 1px solid #d5cef0;
+frontend/app/globals.css:693:    border-left: 3px solid #6b52ae;
+frontend/app/globals.css:696:    background: #f7f5fc !important;
+frontend/app/globals.css:703:    border: 1px solid #e7c97a;
+frontend/app/globals.css:704:    border-left: 3px solid #b7791f;
+frontend/app/globals.css:707:    background: #fff8e8 !important;
+frontend/app/globals.css:708:    color: #765b17 !important;
+frontend/app/globals.css:721:    border-left: 2px solid #7ab69c;
+frontend/app/globals.css:723:    background: #f3f8f5 !important;
+frontend/app/globals.css:724:    color: #42574c !important;
+frontend/app/globals.css:731:    border-left: 2px solid #75a9cf;
+frontend/app/globals.css:733:    background: #f1f7fb !important;
+frontend/app/globals.css:734:    color: #28465a !important;
+frontend/app/globals.css:739:    border-top: 1px solid #dbe4df;
+frontend/app/globals.css:741:    color: #64746d !important;
+frontend/app/globals.css:757:  background: linear-gradient(135deg, #022c22 0%, #064e3b 52%, #115e59 100%);
+frontend/app/globals.css:758:  color: #fff;
+frontend/app/globals.css:792:  color: #d1fae5;
+frontend/app/globals.css:800:  color: #fff;
+frontend/app/privacy-ai/page.tsx:24:      return 'border-emerald-200 bg-emerald-50 text-emerald-900'
+frontend/app/sign-in/page.tsx:126:          {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
+frontend/components/app/access-pages.tsx:340:        {deleteSuccess && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{deleteSuccess}</p>}
+frontend/components/app/access-pages.tsx:670:                        ? 'border-emerald-300 bg-emerald-50/40'
+frontend/components/app/access-pages.tsx:678:                            ? 'bg-emerald-100 text-emerald-900'
+frontend/components/app/admin-console.tsx:202:          <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+frontend/components/app/admin-console.tsx:292:                              ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/admin-console.tsx:320:                                : 'border-emerald-300 text-emerald-800 hover:bg-emerald-50'
+frontend/components/app/agreement-workspace.tsx:283:          <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50/90 p-4 text-xs text-emerald-950">
+frontend/components/app/agreement-workspace.tsx:285:              <ShieldCheck className="size-4 text-emerald-700" aria-hidden="true" />
+frontend/components/app/agreement-workspace.tsx:295:        {statusMsg && <p role="status" className="mt-3 text-xs font-medium text-emerald-800">{statusMsg}</p>}
+frontend/components/app/clarification-session.tsx:153:          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
+frontend/components/app/clarification-session.tsx:178:                group.status === 'confirmed' && 'border-emerald-200/80 bg-emerald-50/40',
+frontend/components/app/clarification-session.tsx:190:                    group.status === 'confirmed' && 'bg-emerald-100 text-emerald-900',
+frontend/components/app/clarification-session.tsx:212:                        group.status === 'confirmed' && 'border-emerald-200/70',
+frontend/components/app/clarification-session.tsx:229:                                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+frontend/components/app/clarification-session.tsx:248:                        <blockquote className="mt-2 rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-2.5 py-1.5 text-xs text-foreground">
+frontend/components/app/clarification-session.tsx:943:              <span className="rounded-full bg-white/85 px-2.5 py-1 font-medium text-emerald-950">
+frontend/components/app/clarification-session.tsx:987:                <p className="text-xs font-semibold text-emerald-100">Step 2 · Discovery Review</p>
+frontend/components/app/clarification-session.tsx:989:                <p className="mt-1 text-sm text-emerald-50/90">
+frontend/components/app/clarification-session.tsx:1006:                    <h3 className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+frontend/components/app/clarification-session.tsx:1288:                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100/70 disabled:opacity-50"
+frontend/components/app/clarification-session.tsx:1317:                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs space-y-2.5">
+frontend/components/app/clarification-session.tsx:1319:                    <span className="font-bold text-emerald-950">AI Advisory Recommendation (Not Confirmed Yet)</span>
+frontend/components/app/clarification-session.tsx:1325:                        className="text-emerald-800 underline"
+frontend/components/app/clarification-session.tsx:1335:                        className="text-emerald-800 underline"
+frontend/components/app/clarification-session.tsx:1341:                  <div className="rounded-lg border border-emerald-200 bg-white/80 p-2.5">
+frontend/components/app/clarification-session.tsx:1342:                    <p className="font-semibold text-emerald-950">
+frontend/components/app/clarification-session.tsx:1345:                    <p className="mt-1 text-emerald-900 leading-relaxed">
+frontend/components/app/clarification-session.tsx:1350:                    <p className="text-emerald-950">
+frontend/components/app/clarification-session.tsx:1356:                      <span className="font-semibold text-emerald-900">Advantages:</span>
+frontend/components/app/clarification-session.tsx:1357:                      <ul className="mt-1 list-disc pl-4 space-y-0.5 text-emerald-900">
+frontend/components/app/clarification-session.tsx:1372:                      <span className="font-semibold text-emerald-900">Alternative options (click to select):</span>
+frontend/components/app/clarification-session.tsx:1383:                            className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100"
+frontend/components/app/clarification-session.tsx:1395:                      className="rounded-lg bg-emerald-800 px-3 py-1.5 font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/clarification-session.tsx:1406:                      className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-50"
+frontend/components/app/clarification-session.tsx:1410:                    <span className="text-[11px] text-emerald-800">
+frontend/components/app/clarification-session.tsx:1552:              <span className={`rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-900 ${user?.role === 'FREELANCER' ? 'text-[10px]' : 'text-xs'}`}>
+frontend/components/app/clarification-session.tsx:1561:            <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+frontend/components/app/clarification-session.tsx:1606:                        className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-50"
+frontend/components/app/clarification-session.tsx:1683:                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/clarification-session.tsx:1837:                className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100"
+frontend/components/app/client-project-brief-step.tsx:116:          <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`} className="inline-flex w-fit items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50">
+frontend/components/app/client-project-brief-step.tsx:128:                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-semibold text-emerald-900">Confirmed requirements: {confirmedCount}</span>
+frontend/components/app/client-project-brief-step.tsx:138:                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
+frontend/components/app/client-project-brief-step.tsx:161:                  <div className="flex items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-primary"><FileText className="size-5" aria-hidden="true" /></span><div><h2 className="font-semibold">Create your project brief</h2><p className="mt-1 text-sm text-muted-foreground">Generate an editable draft from the original request and the client’s saved answers.</p></div></div>
+frontend/components/app/client-proposal-workspace.tsx:560:        <div className="flex items-center gap-3 rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
+frontend/components/app/client-proposal-workspace.tsx:561:          <Loader2 className="h-5 w-5 animate-spin text-emerald-700" />
+frontend/components/app/client-proposal-workspace.tsx:587:                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:627:      <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm">
+frontend/components/app/client-proposal-workspace.tsx:640:              className="text-xs font-medium text-neutral-500 hover:text-emerald-800"
+frontend/components/app/client-proposal-workspace.tsx:652:                    <Loader2 className="h-3 w-3 animate-spin text-emerald-700" />
+frontend/components/app/client-proposal-workspace.tsx:658:                    <CheckCircle2 className="h-3 w-3 text-emerald-700" />
+frontend/components/app/client-proposal-workspace.tsx:695:                className="h-12 w-12 rounded-xl object-cover ring-1 ring-emerald-900/10"
+frontend/components/app/client-proposal-workspace.tsx:698:              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-900 text-sm font-bold text-white">
+frontend/components/app/client-proposal-workspace.tsx:710:                      ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20'
+frontend/components/app/client-proposal-workspace.tsx:728:          <div className="rounded-xl border border-emerald-900/10 bg-emerald-50/50 px-3.5 py-2.5 text-xs">
+frontend/components/app/client-proposal-workspace.tsx:729:            <p className="font-semibold text-emerald-900">Next Action</p>
+frontend/components/app/client-proposal-workspace.tsx:730:            <p className="mt-0.5 text-emerald-800">{workflow.next_action}</p>
+frontend/components/app/client-proposal-workspace.tsx:749:                        ? 'border-emerald-700 bg-emerald-800 text-white shadow-sm'
+frontend/components/app/client-proposal-workspace.tsx:751:                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100/70'
+frontend/components/app/client-proposal-workspace.tsx:760:                          ? 'bg-white text-emerald-900'
+frontend/components/app/client-proposal-workspace.tsx:762:                            ? 'bg-emerald-700 text-white'
+frontend/components/app/client-proposal-workspace.tsx:779:        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+frontend/components/app/client-proposal-workspace.tsx:781:            <Sparkles className="h-4 w-4 shrink-0 text-emerald-700" />
+frontend/components/app/client-proposal-workspace.tsx:792:            className="shrink-0 font-medium text-emerald-800 underline hover:text-emerald-950"
+frontend/components/app/client-proposal-workspace.tsx:812:        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+frontend/components/app/client-proposal-workspace.tsx:813:          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
+frontend/components/app/client-proposal-workspace.tsx:824:            <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm">
+frontend/components/app/client-proposal-workspace.tsx:837:                          ? 'bg-emerald-800 text-white'
+frontend/components/app/client-proposal-workspace.tsx:839:                            ? 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+frontend/components/app/client-proposal-workspace.tsx:903:                            <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-700" />
+frontend/components/app/client-proposal-workspace.tsx:930:                              className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
+frontend/components/app/client-proposal-workspace.tsx:953:                        className="h-4 w-4 rounded border-neutral-300 text-emerald-700 focus:ring-emerald-600"
+frontend/components/app/client-proposal-workspace.tsx:968:                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:1007:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1024:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1049:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1073:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1095:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1114:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1136:                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:1177:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1195:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1218:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1235:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1260:                      className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1285:                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:1325:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1344:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1366:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1385:                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1406:                      className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:1432:                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:1445:            <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-5">
+frontend/components/app/client-proposal-workspace.tsx:1477:                        className="text-xs font-semibold text-emerald-800 hover:underline"
+frontend/components/app/client-proposal-workspace.tsx:1508:                        className="text-xs font-semibold text-emerald-800 hover:underline"
+frontend/components/app/client-proposal-workspace.tsx:1539:                      className="text-xs font-semibold text-emerald-800 hover:underline"
+frontend/components/app/client-proposal-workspace.tsx:1569:                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/client-proposal-workspace.tsx:1597:                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:1609:            <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-4">
+frontend/components/app/client-proposal-workspace.tsx:1611:                <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-800">
+frontend/components/app/client-proposal-workspace.tsx:1667:                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:1688:              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-white px-4 py-3 shadow-sm">
+frontend/components/app/client-proposal-workspace.tsx:1721:                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/client-proposal-workspace.tsx:1731:                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60"
+frontend/components/app/client-proposal-workspace.tsx:1829:                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/client-proposal-workspace.tsx:1839:                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
+frontend/components/app/client-proposal-workspace.tsx:1856:                <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-3">
+frontend/components/app/client-proposal-workspace.tsx:1870:                        className="rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:1881:                <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-4">
+frontend/components/app/client-proposal-workspace.tsx:1957:                      className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/client-proposal-workspace.tsx:1966:              <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm">
+frontend/components/app/client-proposal-workspace.tsx:2016:            <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm space-y-5">
+frontend/components/app/client-proposal-workspace.tsx:2018:                <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-800">
+frontend/components/app/client-proposal-workspace.tsx:2032:                <div className="grid grid-cols-1 gap-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:grid-cols-3">
+frontend/components/app/client-proposal-workspace.tsx:2047:                    <p className="mt-1 text-base font-semibold text-emerald-800">{detail.status}</p>
+frontend/components/app/client-proposal-workspace.tsx:2059:                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:2070:            <div className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm space-y-5">
+frontend/components/app/client-proposal-workspace.tsx:2177:                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-900"
+frontend/components/app/client-proposal-workspace.tsx:2229:          <div className="sticky top-4 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
+frontend/components/app/client-proposal-workspace.tsx:2243:                    ? 'bg-emerald-800 text-white shadow-sm'
+frontend/components/app/client-proposal-workspace.tsx:2260:                    ? 'bg-emerald-800 text-white shadow-sm'
+frontend/components/app/client-proposal-workspace.tsx:2272:                    ? 'bg-emerald-800 text-white shadow-sm'
+frontend/components/app/client-proposal-workspace.tsx:2297:                            ? 'ml-6 bg-emerald-50 text-emerald-950'
+frontend/components/app/client-proposal-workspace.tsx:2330:                      className="min-w-0 flex-1 rounded-xl border border-neutral-200 px-3 py-2 text-xs focus:border-emerald-700 focus:outline-none"
+frontend/components/app/client-proposal-workspace.tsx:2337:                      className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-50"
+frontend/components/app/client-proposal-workspace.tsx:2369:                          ? 'bg-emerald-100 text-emerald-900'
+frontend/components/app/client-proposal-workspace.tsx:2413:                      <UserCheck className="h-4 w-4 text-emerald-700" />
+frontend/components/app/feasibility-dashboard.tsx:99:              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+frontend/components/app/feasibility-dashboard.tsx:105:            <blockquote className="mt-1 whitespace-pre-wrap border-l-2 border-emerald-400 pl-2 text-slate-700">
+frontend/components/app/feasibility-dashboard.tsx:146:        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#075B46]">
+frontend/components/app/feasibility-dashboard.tsx:161:            <button type="button" disabled={busy || decisionRecord?.decision === 'accepted'} onClick={() => onReview('accepted')} className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">
+frontend/components/app/feasibility-dashboard.tsx:539:    <div className="mt-4 grid gap-3 rounded-xl border-2 border-emerald-400 bg-emerald-50/70 p-4 shadow-sm sm:grid-cols-2">
+frontend/components/app/feasibility-dashboard.tsx:540:      <div className="flex items-center gap-2 border-b border-emerald-200 pb-2 sm:col-span-2">
+frontend/components/app/feasibility-dashboard.tsx:541:        <CircleDollarSign className="size-4 text-emerald-700" aria-hidden="true" />
+frontend/components/app/feasibility-dashboard.tsx:542:        <p className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+frontend/components/app/feasibility-dashboard.tsx:547:        <label htmlFor="feasibility-budget-input" className="block text-xs font-semibold text-emerald-950">
+frontend/components/app/feasibility-dashboard.tsx:560:            className="w-full rounded-md border-2 border-emerald-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+frontend/components/app/feasibility-dashboard.tsx:568:            className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+frontend/components/app/feasibility-dashboard.tsx:586:          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+frontend/components/app/feasibility-dashboard.tsx:602:          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+frontend/components/app/feasibility-dashboard.tsx:613:          className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+frontend/components/app/feasibility-dashboard.tsx:727:              <span className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900">
+frontend/components/app/feasibility-dashboard.tsx:837:        <p role="status" className="mt-4 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900">
+frontend/components/app/feasibility-dashboard.tsx:838:          <CheckCircle2 className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+frontend/components/app/feasibility-dashboard.tsx:861:          <Loader2 className="size-5 animate-spin text-emerald-700" aria-hidden="true" />
+frontend/components/app/feasibility-dashboard.tsx:868:        <div className="mt-6 rounded-xl border border-emerald-200/80 bg-emerald-50/35">
+frontend/components/app/feasibility-dashboard.tsx:878:          <Layers className="mx-auto size-8 text-emerald-700" aria-hidden="true" />
+frontend/components/app/feasibility-dashboard.tsx:891:                  className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+frontend/components/app/feasibility-dashboard.tsx:900:                  className="inline-flex items-center gap-2 rounded-md border border-emerald-300 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50 disabled:opacity-50"
+frontend/components/app/feasibility-dashboard.tsx:902:                  <CircleDollarSign className="size-4 text-emerald-700" aria-hidden="true" />
+frontend/components/app/feasibility-dashboard.tsx:968:                        ? 'bg-emerald-100 font-semibold text-emerald-900 ring-1 ring-emerald-200'
+frontend/components/app/feasibility-dashboard.tsx:985:                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-800">
+frontend/components/app/feasibility-dashboard.tsx:1015:                    className="h-full rounded-full bg-emerald-600 transition-[width] duration-300"
+frontend/components/app/feasibility-dashboard.tsx:1047:                        : 'border border-emerald-200 bg-white text-emerald-800'
+frontend/components/app/feasibility-dashboard.tsx:1073:                          ? 'border-emerald-700 bg-emerald-700 text-white'
+frontend/components/app/feasibility-dashboard.tsx:1112:                          ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+frontend/components/app/feasibility-dashboard.tsx:1158:                    : 'border-2 border-emerald-400 bg-emerald-50/40 shadow-sm ring-2 ring-emerald-500/15'
+frontend/components/app/feasibility-dashboard.tsx:1172:                              ? 'bg-emerald-700 text-white'
+frontend/components/app/feasibility-dashboard.tsx:1331:                className="mt-2 text-xs font-semibold text-emerald-800 underline underline-offset-2"
+frontend/components/app/feasibility-dashboard.tsx:1532:                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+frontend/components/app/feasibility-dashboard.tsx:1533:                  <p className="text-xs font-semibold text-emerald-800">Estimated Build Cost</p>
+frontend/components/app/feasibility-dashboard.tsx:1582:                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/feasibility-dashboard.tsx:1690:                        <p className="font-mono text-[11px] font-semibold uppercase text-emerald-800">
+frontend/components/app/feasibility-dashboard.tsx:1802:                          <p className="mt-2 rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-emerald-950">
+frontend/components/app/feasibility-dashboard.tsx:1820:                              className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-w-[14rem]"
+frontend/components/app/feasibility-dashboard.tsx:1827:                                className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+frontend/components/app/freelancer-assignment-page.tsx:480:            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-100">
+frontend/components/app/freelancer-assignment-page.tsx:484:              <p className="mt-1.5 max-w-2xl text-sm leading-snug text-emerald-50/90">
+frontend/components/app/freelancer-assignment-page.tsx:493:            <CircleDollarSign className="size-4 shrink-0 text-emerald-200" aria-hidden="true" />
+frontend/components/app/freelancer-assignment-page.tsx:569:              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/75 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+frontend/components/app/freelancer-assignment-page.tsx:613:                    <li key={freelancer.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${selected ? 'border-emerald-200 bg-emerald-50/75 text-emerald-950' : 'border-slate-200 bg-white/70 text-slate-500'}`}>
+frontend/components/app/freelancer-assignment-page.tsx:670:                            className="size-4 shrink-0 rounded accent-emerald-700"
+frontend/components/app/freelancer-assignment-page.tsx:685:                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${selected ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}>
+frontend/components/app/freelancer-assignment-page.tsx:703:                            {domains.slice(0, 3).map((domain) => <span key={domain} className="rounded-full border border-teal-100 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-900">{domain}</span>)}
+frontend/components/app/freelancer-assignment-page.tsx:714:                          className="mt-3 flex w-full items-center justify-between border-t border-slate-200/70 pt-3 text-xs font-semibold text-emerald-900 hover:text-emerald-700"
+frontend/components/app/freelancer-assignment-page.tsx:731:                                <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+frontend/components/app/freelancer-assignment-page.tsx:732:                                  <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-950"><CalendarDays className="size-3.5" aria-hidden="true" /> Platform tenure</p>
+frontend/components/app/freelancer-assignment-page.tsx:733:                                  <p className="mt-1 text-sm font-bold text-emerald-950">{membership.tenure}</p>
+frontend/components/app/freelancer-assignment-page.tsx:734:                                  <p className="mt-0.5 text-[11px] text-emerald-900/70">Member since {membership.date}</p>
+frontend/components/app/freelancer-assignment-page.tsx:745:                                  {domains.map((domain) => <span key={domain} className="rounded-full border border-teal-100 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-900">{domain}</span>)}
+frontend/components/app/freelancer-assignment-page.tsx:770:                                    <p className="mt-1 text-[10px] text-teal-900">{[project.domain, ...project.technologies.slice(0, 3)].filter(Boolean).join(' · ')}</p>
+frontend/components/app/freelancer-assignment-page.tsx:791:              <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-900"><Users className="size-6" aria-hidden="true" /></span>
+frontend/components/app/freelancer-assignment-page.tsx:799:          {saveSuccess && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{saveSuccess}</p>}
+frontend/components/app/freelancer-assignment-page.tsx:819:                        <span className="ml-2 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">
+frontend/components/app/freelancer-assignment-page.tsx:831:                          className="rounded-lg bg-emerald-800 px-3 py-1 font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/freelancer-assignment-page.tsx:852:                            className="rounded-lg bg-emerald-700 px-3 py-1 font-semibold text-white hover:bg-emerald-800"
+frontend/components/app/freelancer-assignment-page.tsx:910:                            className="mt-1 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+frontend/components/app/freelancer-assignment-panel.tsx:12:        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-900">
+frontend/components/app/freelancer-cost-estimate.tsx:281:              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/freelancer-cost-estimate.tsx:293:      {message && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{message}</p>}
+frontend/components/app/freelancer-cost-estimate.tsx:310:        <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+frontend/components/app/freelancer-cost-estimate.tsx:328:            <div className="text-right text-lg font-bold tabular-nums text-[#075B46]">
+frontend/components/app/freelancer-cost-estimate.tsx:352:                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50"
+frontend/components/app/freelancer-cost-estimate.tsx:363:        <div className="mt-4 rounded-xl border border-emerald-200 bg-white/80 p-4">
+frontend/components/app/freelancer-cost-estimate.tsx:391:                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${item.necessity === 'required' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-600'}`}>
+frontend/components/app/freelancer-cost-estimate.tsx:423:            <button type="button" disabled={!canPrepare || loading || generating || sending || !items.length} onClick={() => void generateDraft()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#075B46] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-4">
+frontend/components/app/freelancer-cost-estimate.tsx:432:        <article className="mt-4 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
+frontend/components/app/freelancer-cost-estimate.tsx:435:              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-800"><Sparkles className="mr-1 inline size-3.5" aria-hidden="true" />AI-generated draft · review before sending</p>
+frontend/components/app/freelancer-cost-estimate.tsx:439:            <div className="text-right text-xl font-bold tabular-nums text-[#075B46]">
+frontend/components/app/freelancer-cost-estimate.tsx:458:            <button type="button" disabled={sending} onClick={() => void approveAndSend()} className="inline-flex items-center gap-1.5 rounded-lg bg-[#075B46] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+frontend/components/app/freelancer-discovery.tsx:48:          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-semibold text-emerald-900" aria-hidden="true">
+frontend/components/app/freelancer-discovery.tsx:71:        {domains.slice(0, 4).map((domain) => <span key={domain} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-900">{domain}</span>)}
+frontend/components/app/freelancer-discovery.tsx:78:      {!!reasons?.length && <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
+frontend/components/app/freelancer-discovery.tsx:79:        <p className="mb-1.5 text-xs font-semibold text-emerald-950">Why this freelancer</p>
+frontend/components/app/freelancer-discovery.tsx:80:        <ul className="space-y-1 text-xs leading-relaxed text-emerald-950/80">{reasons.map((reason) => <li key={reason}>• {reason}</li>)}</ul>
+frontend/components/app/freelancer-discovery.tsx:86:            <div className="flex items-center gap-1.5 text-xs font-semibold"><BriefcaseBusiness className="size-3.5 text-emerald-800" />{project.title}</div>
+frontend/components/app/freelancer-discovery.tsx:94:        <Link href={`/dashboard/freelancers/${encodeURIComponent(freelancer.id)}`} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-900 hover:underline">
+frontend/components/app/freelancer-discovery.tsx:97:        <button type="button" onClick={() => onChoose(freelancer)} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950">
+frontend/components/app/freelancer-discovery.tsx:294:          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-900"><Sparkles className="size-5" aria-hidden="true" /></span>
+frontend/components/app/implementation-plan-page.tsx:73:              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+frontend/components/app/implementation-plan-page.tsx:308:      {notice && <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</div>}
+frontend/components/app/implementation-plan-page.tsx:380:                <section className="glass-panel rounded-2xl border border-emerald-200 p-5 md:p-7">
+frontend/components/app/implementation-plan-page.tsx:382:                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800"><Star className="size-5" aria-hidden="true" /></span>
+frontend/components/app/implementation-plan-page.tsx:391:                    <div className="mt-4 rounded-xl border border-emerald-100 bg-white/80 p-4">
+frontend/components/app/implementation-plan-page.tsx:450:          {plan.status === 'approved' && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-medium text-emerald-900"><CheckCircle2 className="mr-2 inline size-4" />This phase plan has been approved by the freelancer and client.</p>}
+frontend/components/app/milestone-proposal-panel.tsx:167:    <section className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-4">
+frontend/components/app/milestone-proposal-panel.tsx:179:            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/milestone-proposal-panel.tsx:188:      {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{notice}</p>}
+frontend/components/app/milestone-proposal-panel.tsx:191:        <form onSubmit={handleSubmitProposal} className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/30 p-4">
+frontend/components/app/milestone-proposal-panel.tsx:218:              <span className={Math.abs(remaining) <= 0.01 ? 'font-semibold text-emerald-800' : 'font-semibold text-amber-800'}>
+frontend/components/app/milestone-proposal-panel.tsx:329:              className="rounded-lg border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900"
+frontend/components/app/milestone-proposal-panel.tsx:336:              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/milestone-proposal-panel.tsx:360:                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900">
+frontend/components/app/milestone-proposal-panel.tsx:411:                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/new-brief-form.tsx:75:          <div className="relative flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200/90 bg-emerald-50/80 shadow-2xs">
+frontend/components/app/new-brief-form.tsx:192:                isActive ? 'text-foreground' : isDone ? 'text-emerald-950' : 'text-muted-foreground',
+frontend/components/app/prd-brief-editor.tsx:49:  if (status === 'confirmed') return 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+frontend/components/app/prd-brief-editor.tsx:57:      <span className="font-mono text-xs font-semibold tracking-wider text-emerald-700">{number}</span>
+frontend/components/app/prd-brief-editor.tsx:111:                  <blockquote className="whitespace-pre-wrap rounded border-l-2 border-emerald-400 bg-emerald-50/40 px-2.5 py-1.5 text-xs leading-relaxed text-slate-700">
+frontend/components/app/prd-brief-editor.tsx:112:                    <span className="mb-0.5 block text-xs font-semibold text-emerald-800">
+frontend/components/app/prd-brief-editor.tsx:325:  const fieldClass = 'mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm leading-6 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600'
+frontend/components/app/prd-brief-editor.tsx:632:              <span className="shrink-0 whitespace-nowrap rounded bg-emerald-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+frontend/components/app/prd-brief-editor.tsx:646:                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800" role="status">
+frontend/components/app/prd-brief-editor.tsx:711:                    : 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/prd-brief-editor.tsx:841:                        ? 'bg-emerald-50 font-semibold text-emerald-900'
+frontend/components/app/prd-brief-editor.tsx:865:                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-800">Document page</p>
+frontend/components/app/prd-brief-editor.tsx:884:                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-emerald-800 px-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+frontend/components/app/prd-brief-editor.tsx:893:                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800">
+frontend/components/app/prd-brief-editor.tsx:1048:              <h3 className="mb-2 text-sm font-semibold text-emerald-900">Confirmed requirements ({model.confirmed.length})</h3>
+frontend/components/app/prd-brief-editor.tsx:1082:                              : 'border-emerald-200 bg-white text-slate-800'
+frontend/components/app/prd-brief-editor.tsx:1091:                                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/prd-brief-editor.tsx:1377:                                  <span key={option} className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900">{option}</span>
+frontend/components/app/prd-user-workflows.tsx:74:    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${supported ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : edited ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+frontend/components/app/prd-user-workflows.tsx:85:        <blockquote key={`${item.requirement_id}-${index}`} className="rounded-md border border-emerald-100 bg-emerald-50/60 px-3 py-2 text-xs leading-5 text-slate-700">
+frontend/components/app/prd-user-workflows.tsx:125:        {editing && <button type="button" onClick={() => onChange([...items, newStatement()])} className="inline-flex items-center gap-1 rounded-md border border-emerald-200 px-2 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"><Plus className="size-3.5" />Add</button>}
+frontend/components/app/prd-user-workflows.tsx:131:              <textarea aria-label={`${title} ${index + 1}`} rows={2} value={item.text} onChange={(event) => onChange(items.map((current, itemIndex) => itemIndex === index ? editStatement(current, event.target.value) : current))} className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
+frontend/components/app/prd-user-workflows.tsx:158:        <textarea rows={2} value={statement?.text ?? ''} onChange={(event) => onChange(statement ? editStatement(statement, event.target.value) : newStatement(event.target.value))} placeholder={optional ? 'Add only if this detail is known' : 'Add a brief project-specific description'} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-6 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
+frontend/components/app/prd-user-workflows.tsx:192:            <span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-800"><UserRound className="size-5" /></span>
+frontend/components/app/prd-user-workflows.tsx:194:              {editing ? <input aria-label="Role name" value={role.name} onChange={(event) => changeRole({ name: event.target.value, evidence: [], source_status: 'client_edited' })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-semibold text-slate-900 outline-none focus:border-emerald-600" /> : <h3 className="text-lg font-semibold text-slate-950">{role.name}</h3>}
+frontend/components/app/prd-user-workflows.tsx:195:              {editing ? <textarea aria-label="Role description" rows={2} value={role.description.text} onChange={(event) => changeRole({ description: editStatement(role.description, event.target.value) })} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm leading-6 outline-none focus:border-emerald-600" /> : <p className="mt-1 text-sm leading-6 text-slate-600">{role.description.text}</p>}
+frontend/components/app/prd-user-workflows.tsx:219:          <div className="flex items-center gap-2"><WorkflowIcon className="size-4 text-emerald-800" /><h3 className="text-base font-semibold text-slate-900">Workflows</h3><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{role.workflows.length}</span></div>
+frontend/components/app/prd-user-workflows.tsx:220:          {editing && <button type="button" onClick={() => { const next = newWorkflow(role.id); changeRole({ workflows: [...role.workflows, next] }); setWorkflowId(next.id) }} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900"><Plus className="size-3.5" />Add workflow</button>}
+frontend/components/app/prd-user-workflows.tsx:225:              {role.workflows.map((item) => <button key={item.id} type="button" onClick={() => setWorkflowId(item.id)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${workflow?.id === item.id ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'}`}>{item.title || 'Untitled workflow'}</button>)}
+frontend/components/app/prd-user-workflows.tsx:265:          {editing ? <input aria-label="Workflow title" value={workflow.title} onChange={(event) => onChange({ title: event.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-semibold outline-none focus:border-emerald-600" /> : <h4 className="text-base font-semibold text-slate-900">{workflow.title}</h4>}
+frontend/components/app/prd-user-workflows.tsx:284:          {editing && <button type="button" onClick={() => onChange({ steps: [...workflow.steps, { id: newId('client-step'), action: newStatement(), system_response: null }] })} className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs font-semibold text-emerald-800"><Plus className="size-3.5" />Add step</button>}
+frontend/components/app/prd-user-workflows.tsx:289:              <div className="flex w-7 shrink-0 flex-col items-center"><span className="flex size-7 items-center justify-center rounded-full border border-emerald-200 bg-white text-xs font-bold text-emerald-800">{index + 1}</span>{index < workflow.steps.length - 1 && <span className="mt-1 h-full min-h-4 w-px bg-emerald-200" />}</div>
+frontend/components/app/prd-user-workflows.tsx:302:      <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4"><EditableStatement label="Expected outcome" statement={workflow.expected_outcome} editing={editing} onChange={(expected_outcome) => expected_outcome && onChange({ expected_outcome })} /></div>
+frontend/components/app/prd-user-workflows.tsx:315:      <div className="flex items-center justify-between gap-2"><h5 className="text-sm font-semibold text-slate-900">Alternative paths</h5>{editing && <button type="button" onClick={() => onChange({ alternatives: [...workflow.alternatives, { id: newId('client-alternative'), label: 'Alternative path', condition: newStatement(''), steps: [{ id: newId('client-step'), action: newStatement(''), system_response: null }], expected_outcome: newStatement('') }] })} className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800"><Plus className="size-3.5" />Add</button>}</div>
+frontend/components/app/prd-user-workflows.tsx:321:          {editing && <button type="button" onClick={() => onChange({ alternatives: workflow.alternatives.map((item) => item.id === alternative.id ? { ...item, steps: [...item.steps, { id: newId('client-step'), action: newStatement(''), system_response: null }] } : item) })} className="mt-2 text-xs font-semibold text-emerald-800">+ Add alternative action</button>}
+frontend/components/app/prd-user-workflows.tsx:372:        legacySummaries.length ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-4"><p className="text-sm font-semibold text-slate-800">Earlier role summaries</p><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{legacySummaries.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul><p className="mt-3 text-xs text-slate-500">This saved brief predates structured workflows. Add roles and workflows to organize the section.</p>{editing && <button type="button" onClick={addRole} className="mt-3 inline-flex items-center gap-1 rounded-md border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800"><Plus className="size-3.5" />Add a structured role</button>}</div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center"><UserRound className="mx-auto size-7 text-slate-400" /><p className="mt-2 text-sm font-semibold text-slate-800">No roles or workflows are supported by the saved inputs yet.</p><p className="mt-1 text-sm text-slate-600">Add a role when the client has confirmed who uses the project and what they need to do.</p>{editing && <button type="button" onClick={addRole} className="mt-4 inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-semibold text-white"><Plus className="size-3.5" />Add role</button>}</div>
+frontend/components/app/prd-user-workflows.tsx:377:            <div className="space-y-1.5">{roles.map((role) => <div key={role.id} className={`flex items-start gap-1 rounded-lg border p-2 ${activeRole?.id === role.id ? 'border-emerald-200 bg-emerald-50/70' : 'border-transparent hover:bg-slate-50'}`}>
+frontend/components/app/profile-pages.tsx:184:                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/profile-pages.tsx:226:                isActive ? 'bg-emerald-600' : 'bg-slate-300',
+frontend/components/app/profile-pages.tsx:243:          <div className={cn('rounded-xl border p-3.5 text-xs', isActive ? 'border-emerald-200 bg-emerald-50/55' : 'bg-white/60')}>
+frontend/components/app/profile-pages.tsx:285:                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/profile-pages.tsx:933:        <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+frontend/components/app/profile-pages.tsx:1561:        <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+frontend/components/app/project-agreement-panel.tsx:33:    badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+frontend/components/app/project-agreement-panel.tsx:227:        <div role="status" className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50/90 p-3.5 text-xs text-emerald-950">
+frontend/components/app/project-agreement-panel.tsx:233:            <p className="mt-1 font-mono text-[10px] text-emerald-900/80">
+frontend/components/app/project-agreement-panel.tsx:446:                  <div className="mt-1.5 flex items-start gap-2 text-emerald-900">
+frontend/components/app/project-agreement-panel.tsx:447:                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+frontend/components/app/project-chat-section.tsx:101:      <Dialog.Popup className="fixed inset-x-0 top-0 z-[var(--z-modal)] mx-auto flex h-dvh w-full max-w-3xl flex-col overflow-hidden border border-emerald-200 bg-white shadow-2xl [overflow-wrap:anywhere] sm:inset-x-4 sm:top-1/2 sm:h-[min(42rem,calc(100dvh-2rem))] sm:w-[calc(100%-2rem)] sm:-translate-y-1/2 sm:rounded-2xl">
+frontend/components/app/project-chat-section.tsx:102:        <header className="flex shrink-0 items-start justify-between gap-2 border-b border-border/60 bg-emerald-50/40 px-3 py-3 sm:items-center sm:gap-3 sm:px-5 sm:py-4">
+frontend/components/app/project-chat-section.tsx:104:            <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 sm:flex"><MessageSquare className="size-5" aria-hidden="true" /></span>
+frontend/components/app/project-chat-section.tsx:106:              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-800">Project collaboration</p>
+frontend/components/app/project-chat-section.tsx:112:            <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900 sm:inline">Cost approved</span>
+frontend/components/app/project-chat-section.tsx:122:              <MessageSquare className="size-6 text-emerald-700" aria-hidden="true" />
+frontend/components/app/project-chat.tsx:168:      className="br-popup-surface flex size-full min-w-0 overflow-hidden border border-emerald-100 bg-white shadow-2xl"
+frontend/components/app/project-chat.tsx:225:                        active ? 'border-emerald-200 bg-emerald-50 text-foreground shadow-sm' : 'border-transparent bg-white hover:border-slate-200 hover:bg-slate-50',
+frontend/components/app/project-chat.tsx:239:                      <span className="mt-1 truncate text-xs font-medium text-emerald-800">
+frontend/components/app/project-chat.tsx:292:                  <p className="mt-1 line-clamp-2 text-xs font-medium text-emerald-800">
+frontend/components/app/project-milestone-dashboard.tsx:119:        <Link href={`/dashboard/project-progress/${encodeURIComponent(sessionId)}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:underline">
+frontend/components/app/project-milestone-dashboard.tsx:124:      <header className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
+frontend/components/app/project-milestone-dashboard.tsx:140:          <div className="rounded-xl border bg-emerald-50 p-3">
+frontend/components/app/project-milestone-dashboard.tsx:141:            <p className="text-emerald-800">Completion</p>
+frontend/components/app/project-milestone-dashboard.tsx:142:            <p className="mt-0.5 text-base font-bold text-emerald-950">
+frontend/components/app/project-milestone-dashboard.tsx:150:      {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{notice}</p>}
+frontend/components/app/project-milestone-dashboard.tsx:154:          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" /> Loading milestones...
+frontend/components/app/project-milestone-dashboard.tsx:167:                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900">
+frontend/components/app/project-milestone-dashboard.tsx:202:                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/project-milestone-dashboard.tsx:238:                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/project-milestone-dashboard.tsx:251:                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/project-milestone-dashboard.tsx:280:                <button type="button" onClick={() => setCrMsId(m.milestone_id)} className="text-emerald-800 hover:underline">
+frontend/components/app/project-milestone-dashboard.tsx:304:            <button type="submit" className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white">Submit Change Request</button>
+frontend/components/app/project-phase-timeline.tsx:339:        {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
+frontend/components/app/project-phase-timeline.tsx:436:                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/project-phase-timeline.tsx:447:                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/project-phase-timeline.tsx:453:                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
+frontend/components/app/project-phase-timeline.tsx:476:                <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${phases.length ? (completedCount / phases.length) * 100 : 0}%` }} />
+frontend/components/app/project-phase-timeline.tsx:502:              <div className="rounded-xl border border-emerald-200 bg-emerald-50/30 p-4 space-y-4">
+frontend/components/app/project-phase-timeline.tsx:504:                  <h3 className="text-sm font-bold text-emerald-950">Edit Freelancer Timeline Draft (v{plan.version})</h3>
+frontend/components/app/project-phase-timeline.tsx:523:                    className="inline-flex items-center gap-1 rounded-lg border bg-white px-2.5 py-1 text-xs font-semibold text-emerald-900"
+frontend/components/app/project-phase-timeline.tsx:675:                  <button type="button" disabled={savingDraft} onClick={() => void saveDraft(false)} className="inline-flex items-center gap-1 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900">
+frontend/components/app/project-phase-timeline.tsx:679:                  <button type="button" disabled={savingDraft} onClick={() => void saveDraft(true)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900">
+frontend/components/app/project-phase-timeline.tsx:698:                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/project-phase-timeline.tsx:709:                    {index < phases.length - 1 && <span aria-hidden="true" className={`absolute left-[19px] top-10 h-[calc(100%+0.75rem)] w-px ${phase.completed_at ? 'bg-emerald-300' : 'bg-slate-200'}`} />}
+frontend/components/app/project-phase-timeline.tsx:710:                    <article className={`relative rounded-xl border p-3.5 md:p-4 ${phaseStatus === 'COMPLETED' ? 'border-emerald-200 bg-emerald-50/35' : phaseStatus === 'IN_PROGRESS' || isNext ? 'border-primary/30 bg-white' : 'bg-white/70'}`}>
+frontend/components/app/project-phase-timeline.tsx:712:                        <span className={`z-10 flex size-10 shrink-0 items-center justify-center rounded-full border text-sm font-bold ${phaseStatus === 'COMPLETED' ? 'border-emerald-600 bg-emerald-600 text-white' : phaseStatus === 'IN_PROGRESS' || isNext ? 'border-primary bg-primary/5 text-primary' : 'border-slate-200 bg-white text-slate-500'}`}>
+frontend/components/app/project-phase-timeline.tsx:770:                              <span className="text-xs font-semibold text-emerald-800">
+frontend/components/app/project-phase-timeline.tsx:832:                                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+frontend/components/app/project-phase-timeline.tsx:961:              <section className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+frontend/components/app/project-progress-overview.tsx:35:      return 'border-emerald-200 bg-emerald-50 text-emerald-800'
+frontend/components/app/project-progress-overview.tsx:90:      <div className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
+frontend/components/app/project-progress-overview.tsx:93:            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">
+frontend/components/app/project-progress-overview.tsx:103:          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
+frontend/components/app/project-progress-overview.tsx:120:                      ? 'bg-emerald-800 text-white'
+frontend/components/app/project-progress-overview.tsx:137:              className="w-full rounded-xl border border-neutral-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-600"
+frontend/components/app/project-progress-overview.tsx:145:          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+frontend/components/app/project-progress-overview.tsx:190:                className="flex flex-col justify-between rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm transition hover:border-emerald-700/30"
+frontend/components/app/project-progress-overview.tsx:214:                        className="h-full rounded-full bg-emerald-700 transition-all"
+frontend/components/app/project-progress-overview.tsx:230:                        <Calendar className="h-3.5 w-3.5 text-emerald-700" />
+frontend/components/app/project-progress-overview.tsx:245:                        <CreditCard className="h-3.5 w-3.5 text-emerald-700" />
+frontend/components/app/project-progress-overview.tsx:262:                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/project-progress-workspace.tsx:371:          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+frontend/components/app/project-progress-workspace.tsx:381:        <Link href="/dashboard/project-progress" className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:underline">
+frontend/components/app/project-progress-workspace.tsx:394:        <Link href="/dashboard/project-progress" className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:underline">
+frontend/components/app/project-progress-workspace.tsx:401:      <header className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
+frontend/components/app/project-progress-workspace.tsx:405:              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+frontend/components/app/project-progress-workspace.tsx:432:            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2">
+frontend/components/app/project-progress-workspace.tsx:433:              <p className="text-emerald-800">Overall Progress</p>
+frontend/components/app/project-progress-workspace.tsx:434:              <p className="mt-0.5 font-bold text-emerald-950">{detail.total_progress}%</p>
+frontend/components/app/project-progress-workspace.tsx:448:                  ? 'bg-emerald-800 text-white'
+frontend/components/app/project-progress-workspace.tsx:473:              : 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+frontend/components/app/project-progress-workspace.tsx:478:              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-800" aria-hidden="true" />
+frontend/components/app/project-progress-workspace.tsx:521:              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/project-progress-workspace.tsx:535:        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+frontend/components/app/project-progress-workspace.tsx:554:              className="mt-4 text-xs font-semibold text-emerald-800 hover:underline"
+frontend/components/app/project-progress-workspace.tsx:571:              className="mt-4 text-xs font-semibold text-emerald-800 hover:underline"
+frontend/components/app/project-progress-workspace.tsx:588:              className="mt-4 text-xs font-semibold text-emerald-800 hover:underline"
+frontend/components/app/project-progress-workspace.tsx:634:                      <td className="py-3 pl-3 font-semibold text-emerald-800">{m.status.replaceAll('_', ' ')}</td>
+frontend/components/app/project-progress-workspace.tsx:661:              <p className="mt-1 text-lg font-bold text-emerald-800">
+frontend/components/app/project-progress-workspace.tsx:680:            <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+frontend/components/app/project-progress-workspace.tsx:707:                  className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/project-progress-workspace.tsx:744:                className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/project-progress-workspace.tsx:785:                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/project-progress-workspace.tsx:808:            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 text-xs">
+frontend/components/app/project-progress-workspace.tsx:810:                <h3 className="font-bold text-emerald-950">Payment Receipt</h3>
+frontend/components/app/project-progress-workspace.tsx:811:                <button type="button" onClick={() => setReceiptData(null)} className="text-emerald-800 underline">
+frontend/components/app/project-progress-workspace.tsx:877:              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/project-progress-workspace.tsx:892:                <Upload className="h-4 w-4 text-emerald-700" />
+frontend/components/app/project-progress-workspace.tsx:935:                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+frontend/components/app/project-progress-workspace.tsx:960:                    <span className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+frontend/components/app/project-progress-workspace.tsx:968:                        <a key={l} href={l} target="_blank" rel="noreferrer" className="text-emerald-800 underline">
+frontend/components/app/project-progress-workspace.tsx:993:                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/project-progress-workspace.tsx:1021:              <ShieldCheck className="mt-0.5 h-5 w-5 text-emerald-700" />
+frontend/components/app/project-progress-workspace.tsx:1031:              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/project-progress-workspace.tsx:1071:              className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+frontend/components/app/project-progress-workspace.tsx:1083:                    <span className="text-emerald-800">{String(cr.status)}</span>
+frontend/components/app/project-request-detail.tsx:47:  { field: 'confirmed_requirements', label: 'Confirmed', style: 'border-emerald-200/70 bg-emerald-50/40 text-emerald-950' },
+frontend/components/app/project-request-detail.tsx:388:          <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50/90 p-3.5 text-xs text-emerald-950">
+frontend/components/app/project-request-detail.tsx:651:        {offerSuccess ? <p role="status" className="mt-3 text-xs font-medium text-emerald-800">{offerSuccess}</p> : null}
+frontend/components/app/project-requests-page.tsx:52:      return { label: 'Ready for Agreement', className: 'border-emerald-200 bg-emerald-50 text-emerald-900' }
+frontend/components/app/project-requests-page.tsx:54:      return { label: 'Accepted', className: 'border-emerald-200 bg-emerald-50 text-emerald-900' }
+frontend/components/app/project-requests-page.tsx:236:        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+frontend/components/app/project-workflow.tsx:49:                    complete && 'border-emerald-800 bg-emerald-800 text-white',
+frontend/components/app/project-workflow.tsx:50:                    active && 'border-emerald-700 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-700/15',
+frontend/components/app/project-workflow.tsx:56:                <span className={cn('text-xs leading-tight font-semibold', active ? 'text-emerald-950' : complete ? 'text-emerald-800' : 'text-slate-500')}>
+frontend/components/app/project-workflow.tsx:64:                active && 'bg-emerald-50 xl:bg-transparent',
+frontend/components/app/project-workflow.tsx:69:                    className="flex min-w-0 items-center gap-2 rounded-md hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+frontend/components/app/project-workflow.tsx:77:                  <span aria-hidden="true" className={cn('hidden h-px min-w-2 flex-1 xl:block', complete ? 'bg-emerald-400' : 'bg-slate-200')} />
+frontend/components/app/project-workflow.tsx:89:            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-[#075B46] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#094e3a] sm:self-end 2xl:min-h-9 2xl:self-auto"
+frontend/components/app/request-meetings-panel.tsx:128:        <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+frontend/components/app/request-meetings-panel.tsx:200:                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white"
+frontend/components/app/settings-panel.tsx:206:        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${mfaEnabled ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+frontend/components/app/settings-panel.tsx:211:      {mfaNotice && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{mfaNotice}</p>}
+frontend/components/app/settings-panel.tsx:279:      {sessionNotice && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{sessionNotice}</p>}
+frontend/components/app/settings-panel.tsx:291:                  {item.is_current && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">Current session</span>}
+frontend/components/app/topbar.tsx:263:              isCostEstimate && 'border border-emerald-200 bg-emerald-50 text-sm font-semibold text-emerald-900 sm:px-3',
+frontend/components/app/topbar.tsx:344:                          !n.is_read && 'bg-emerald-50/60',
+frontend/components/brand/logo.tsx:43:            tone === 'dark' ? 'text-white' : 'text-[#075B46]',
+frontend/components/landing/hero.tsx:25:  { href: '/#features', label: 'Features' },
+frontend/components/landing/hero.tsx:33:  const [activeNav, setActiveNav] = useState<string>('/#features')
+frontend/components/landing/mascot/mascot.tsx:7:  skin: '#F1C6A8',
+frontend/components/landing/mascot/mascot.tsx:8:  skinShadow: '#DFA886',
+frontend/components/landing/mascot/mascot.tsx:9:  hair: '#3B2820',
+frontend/components/landing/mascot/mascot.tsx:10:  hairHighlight: '#563D32',
+frontend/components/landing/mascot/mascot.tsx:11:  cheek: '#E89B84',
+frontend/components/landing/mascot/mascot.tsx:15:  skin: '#C88E68',
+frontend/components/landing/mascot/mascot.tsx:16:  skinShadow: '#AE7551',
+frontend/components/landing/mascot/mascot.tsx:17:  hair: '#1D1816',
+frontend/components/landing/mascot/mascot.tsx:18:  hairHighlight: '#352C28',
+frontend/components/landing/mascot/mascot.tsx:19:  cheek: '#B8765B',
+frontend/components/landing/sections.tsx:242:      { label: 'Features', href: '/#features' },
+frontend/components/motion/primitives.tsx:60:          <div className="h-3 w-28 rounded-full bg-[#dcebe3]" />
+frontend/components/motion/primitives.tsx:61:          <div className="size-8 rounded-lg bg-[#dcebe3]" />
+frontend/components/motion/primitives.tsx:63:        <div className="h-7 w-16 rounded-lg bg-[#d3e6dc]" />
+frontend/components/motion/primitives.tsx:64:        <div className="h-2.5 w-3/4 rounded-full bg-[#e3efe8]" />
+frontend/components/motion/primitives.tsx:65:        <div className="h-2 w-1/2 rounded-full bg-[#e9f2ed]" />
+frontend/components/ui/ai-explanation-popover.tsx:89:          'inline-flex size-7 items-center justify-center rounded-lg text-[#075B46]/80 transition-colors hover:bg-secondary hover:text-[#075B46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+frontend/components/ui/ai-explanation-popover.tsx:90:          open && 'bg-secondary text-[#075B46]',
+frontend/components/ui/ai-explanation-popover.tsx:115:                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-[#075B46]">
+frontend/components/ui/ai-explanation-popover.tsx:149:                <p className="rounded-lg border border-emerald-200/70 bg-emerald-50/55 px-3 py-2 text-xs text-foreground">
+frontend/components/ui/ai-explanation-popover.tsx:150:                  <span className="font-semibold text-[#075B46]">Example: </span>
+frontend/components/ui/ai-loader.tsx:32:      <div className="relative flex size-14 items-center justify-center rounded-2xl border border-emerald-200/80 bg-emerald-50/70 shadow-xs">
+frontend/components/ui/ai-loader.tsx:38:            className="absolute inset-1.5 rounded-xl border border-dashed border-[#10A779]/45"
+frontend/components/ui/ai-loader.tsx:41:        <span className="relative flex size-9 items-center justify-center rounded-xl bg-[#075B46] text-white shadow-xs">
+frontend/components/ui/page-loader.css:8:    radial-gradient(ellipse at 50% 38%, #d9eee4, transparent 60%),
+frontend/components/ui/page-loader.css:15:  border: 1px solid #fff;
+frontend/components/ui/page-loader.css:17:  background: #ffffffde;
+frontend/components/ui/page-loader.css:18:  box-shadow: 0 1rem 3rem #0b5d4512;
+frontend/components/ui/page-loader.css:30:  background: radial-gradient(circle, #ddf2e8 25%, #f4fbf7 70%, transparent 71%);
+frontend/components/ui/page-loader.css:36:  border: 2px solid #d1e9de;
+frontend/components/ui/page-loader.css:38:  background: conic-gradient(from 12deg, transparent 58%, #80ccb0 79%, var(--primary));
+frontend/components/ui/page-loader.css:39:  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+frontend/components/ui/page-loader.css:40:  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+frontend/components/ui/page-loader.css:48:  border: 1px solid #fff;
+frontend/components/ui/page-loader.css:50:  background: #fff;
+frontend/components/ui/page-loader.css:51:  box-shadow: 0 0.25rem 1rem #0b5d4514;
+frontend/lib/feasibility.ts:34:  addressed: { label: 'Addressed by client', badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900' },
+frontend/lib/feasibility.ts:44:    badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+frontend/lib/feasibility.ts:67:  mutually_approved: { label: 'Mutually approved', badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900' },
+frontend/lib/feasibility.ts:83:    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+frontend/lib/feasibility.ts:84:    surfaceClass: 'border-emerald-200 bg-emerald-50/40',
+frontend/lib/feasibility.ts:119:    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
