@@ -557,9 +557,9 @@ export function ClientProposalWorkspace() {
   if (loading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-10">
-        <div className="flex items-center gap-3 rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
-          <Loader2 className="h-5 w-5 animate-spin text-emerald-700" />
-          <p className="text-sm font-medium text-neutral-700">
+        <div className="flex items-center gap-3 rounded-2xl border border-primary/10 bg-card p-6 shadow-sm">
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <p className="text-sm font-medium text-foreground">
             Restoring your saved proposal and negotiation state...
           </p>
         </div>
@@ -570,28 +570,28 @@ export function ClientProposalWorkspace() {
   if (loadError || !detail || !workflow) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <div className="rounded-2xl border border-rose-200 bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-destructive bg-card p-6 shadow-sm">
           <div className="flex items-start gap-3">
-            <AlertCircle className="mt-0.5 h-5 w-5 text-rose-600" />
+            <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
             <div className="space-y-3">
-              <h1 className="text-lg font-semibold text-neutral-900">
+              <h1 className="text-lg font-semibold text-foreground">
                 Could not load proposal workspace
               </h1>
-              <p className="text-sm text-neutral-600">
+              <p className="text-sm text-muted-foreground">
                 {loadError || 'The requested proposal could not be found.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => void loadWorkspace()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Retry
                 </button>
                 <Link
                   href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`}
-                  className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Back to Freelancer Selection
@@ -624,12 +624,12 @@ export function ClientProposalWorkspace() {
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       {/* Breadcrumb + Top Header */}
-      <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 pb-4">
+      <div className="rounded-2xl border border-primary/10 bg-card p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href={`/dashboard/clarification-sessions/${encodeURIComponent(detail.session_id)}/assign-freelancers`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Freelancers
@@ -637,7 +637,7 @@ export function ClientProposalWorkspace() {
             <Link
               href={projectBackHref(detail.session_id, '/dashboard')}
               onClick={clearMyProjectsReturn}
-              className="text-xs font-medium text-neutral-500 hover:text-emerald-800"
+              className="text-xs font-medium text-muted-foreground hover:text-primary"
             >
               {cameFromMyProjects(detail.session_id) ? 'My Projects' : 'Dashboard'}
             </Link>
@@ -646,27 +646,27 @@ export function ClientProposalWorkspace() {
           {/* Save status indicator */}
           <div className="flex items-center gap-3 text-xs">
             {detail.status === 'DRAFT' && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 font-medium text-neutral-700">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 font-medium text-foreground">
                 {saveState === 'saving' && (
                   <>
-                    <Loader2 className="h-3 w-3 animate-spin text-emerald-700" />
+                    <Loader2 className="h-3 w-3 animate-spin text-primary" />
                     Saving...
                   </>
                 )}
                 {saveState === 'saved' && (
                   <>
-                    <CheckCircle2 className="h-3 w-3 text-emerald-700" />
+                    <CheckCircle2 className="h-3 w-3 text-success" />
                     Saved
                   </>
                 )}
                 {saveState === 'error' && (
                   <>
-                    <AlertCircle className="h-3 w-3 text-rose-600" />
-                    <span className="text-rose-700">Couldn&apos;t save</span>
+                    <AlertCircle className="h-3 w-3 text-destructive" />
+                    <span className="text-destructive">Couldn&apos;t save</span>
                     <button
                       type="button"
                       onClick={() => void persistDraftNow()}
-                      className="underline hover:text-rose-900"
+                      className="underline hover:text-destructive"
                     >
                       Retry
                     </button>
@@ -674,13 +674,13 @@ export function ClientProposalWorkspace() {
                 )}
                 {saveState === 'idle' && (
                   <>
-                    <Clock className="h-3 w-3 text-neutral-500" />
+                    <Clock className="h-3 w-3 text-muted-foreground" />
                     {isDirty ? 'Unsaved edits' : `Saved ${formatDateTime(workflow.last_saved_at)}`}
                   </>
                 )}
               </span>
             )}
-            <span className="text-neutral-500">
+            <span className="text-muted-foreground">
               Updated {formatDateTime(detail.updated_at)}
             </span>
           </div>
@@ -692,47 +692,47 @@ export function ClientProposalWorkspace() {
               <img
                 src={freelancerProfile.photo_url}
                 alt={detail.freelancer_name || 'Freelancer'}
-                className="h-12 w-12 rounded-xl object-cover ring-1 ring-emerald-900/10"
+                className="h-12 w-12 rounded-xl object-cover ring-1 ring-ring/10"
               />
             ) : (
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-900 text-sm font-bold text-white">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
                 {freelancerInitials || 'FR'}
               </div>
             )}
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-semibold tracking-tight text-neutral-900">
+                <h1 className="text-xl font-semibold tracking-tight text-foreground">
                   {detail.project_title}
                 </h1>
                 <span
                   className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     statusBadge.tone === 'emerald'
-                      ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20'
+                      ? 'bg-success-soft text-success ring-1 ring-success/20'
                       : statusBadge.tone === 'amber'
-                        ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-600/20'
+                        ? 'bg-warning-soft text-warning-foreground ring-1 ring-warning/20'
                         : statusBadge.tone === 'rose'
-                          ? 'bg-rose-50 text-rose-800 ring-1 ring-rose-600/20'
-                          : 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300'
+                          ? 'bg-destructive-soft text-destructive ring-1 ring-destructive/20'
+                          : 'bg-muted text-foreground ring-1 ring-input'
                   }`}
                 >
                   {statusBadge.label}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-neutral-600">
-                Proposal with <span className="font-medium text-neutral-900">{detail.freelancer_name}</span>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Proposal with <span className="font-medium text-foreground">{detail.freelancer_name}</span>
                 {freelancerProfile?.headline ? ` · ${freelancerProfile.headline}` : ''}
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl border border-emerald-900/10 bg-emerald-50/50 px-3.5 py-2.5 text-xs">
-            <p className="font-semibold text-emerald-900">Next Action</p>
-            <p className="mt-0.5 text-emerald-800">{workflow.next_action}</p>
+          <div className="rounded-xl border border-primary/10 bg-accent/50 px-3.5 py-2.5 text-xs">
+            <p className="font-semibold text-accent-foreground">Next Action</p>
+            <p className="mt-0.5 text-primary">{workflow.next_action}</p>
           </div>
         </div>
 
         {/* Workflow Stepper */}
-        <nav aria-label="Proposal workflow steps" className="mt-5 border-t border-neutral-100 pt-4">
+        <nav aria-label="Proposal workflow steps" className="mt-5 border-t border-border pt-4">
           <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {WORKFLOW_STEPS.map((step, idx) => {
               const isCurrent = currentStep === step.key
@@ -746,21 +746,21 @@ export function ClientProposalWorkspace() {
                     onClick={() => void navigateStep(step.key)}
                     className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition ${
                       isCurrent
-                        ? 'border-emerald-700 bg-emerald-800 text-white shadow-sm'
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                         : isCompleted
-                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100/70'
+                          ? 'border-border bg-accent/70 text-accent-foreground hover:bg-accent/70'
                           : isUnlocked
-                            ? 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                            : 'cursor-not-allowed border-neutral-100 bg-neutral-50 text-neutral-400'
+                            ? 'border-border bg-card text-foreground hover:bg-muted'
+                            : 'cursor-not-allowed border-border bg-muted text-muted-foreground'
                     }`}
                   >
                     <span
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
                         isCurrent
-                          ? 'bg-white text-emerald-900'
+                          ? 'bg-card text-accent-foreground'
                           : isCompleted
-                            ? 'bg-emerald-700 text-white'
-                            : 'bg-neutral-200 text-neutral-600'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted text-muted-foreground'
                       }`}
                     >
                       {isCompleted && !isCurrent ? <Check className="h-3 w-3" /> : idx + 1}
@@ -776,9 +776,9 @@ export function ClientProposalWorkspace() {
 
       {/* Welcome back banner */}
       {welcomeBackVisible && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-accent px-4 py-2.5 text-xs text-accent-foreground">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-emerald-700" />
+            <Sparkles className="h-4 w-4 shrink-0 text-primary" />
             <span>
               <strong>Welcome back.</strong>{' '}
               {detail.status === 'DRAFT'
@@ -789,7 +789,7 @@ export function ClientProposalWorkspace() {
           <button
             type="button"
             onClick={() => setWelcomeBackVisible(false)}
-            className="shrink-0 font-medium text-emerald-800 underline hover:text-emerald-950"
+            className="shrink-0 font-medium text-primary underline hover:text-accent-foreground"
           >
             Dismiss
           </button>
@@ -797,20 +797,20 @@ export function ClientProposalWorkspace() {
       )}
 
       {saveError && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+        <div className="flex items-center gap-2 rounded-xl border border-destructive bg-destructive-soft px-4 py-2.5 text-xs text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{saveError}</span>
         </div>
       )}
       {actionError && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+        <div className="flex items-center gap-2 rounded-xl border border-destructive bg-destructive-soft px-4 py-2.5 text-xs text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{actionError}</span>
         </div>
       )}
       {actionSuccess && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-accent px-4 py-2.5 text-xs text-accent-foreground">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
           <span>{actionSuccess}</span>
         </div>
       )}
@@ -821,9 +821,9 @@ export function ClientProposalWorkspace() {
         <div className="space-y-5 lg:col-span-7 xl:col-span-8">
           {/* STEP 1: PROPOSAL DETAILS */}
           {currentStep === 'proposal_details' && (
-            <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm">
+            <div className="rounded-2xl border border-primary/10 bg-card p-5 shadow-sm">
               {/* Section Sub-Nav */}
-              <div className="flex flex-wrap gap-2 border-b border-neutral-100 pb-4">
+              <div className="flex flex-wrap gap-2 border-b border-border pb-4">
                 {PROPOSAL_SECTIONS.map((sec) => {
                   const isSecActive = currentSection === sec.key
                   const isSecDone = Boolean(workflow.completion_state?.[sec.key])
@@ -834,10 +834,10 @@ export function ClientProposalWorkspace() {
                       onClick={() => void navigateSection(sec.key)}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                         isSecActive
-                          ? 'bg-emerald-800 text-white'
+                          ? 'bg-primary text-primary-foreground'
                           : isSecDone
-                            ? 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
-                            : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                            ? 'bg-accent text-accent-foreground hover:bg-accent'
+                            : 'bg-muted text-foreground hover:bg-muted'
                       }`}
                     >
                       {isSecDone && <Check className="h-3 w-3" />}
@@ -848,7 +848,7 @@ export function ClientProposalWorkspace() {
               </div>
 
               {detail.status !== 'DRAFT' && (
-                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                <div className="mt-4 rounded-xl border border-warning bg-warning-soft px-3.5 py-2.5 text-xs text-warning-foreground">
                   This proposal has already been submitted. You are viewing the original scope &amp; draft details.
                 </div>
               )}
@@ -857,16 +857,16 @@ export function ClientProposalWorkspace() {
               {currentSection === 'scope' && (
                 <div className="mt-5 space-y-4">
                   <div>
-                    <h2 className="text-base font-semibold text-neutral-900">
+                    <h2 className="text-base font-semibold text-foreground">
                       Step 1 — Project Scope
                     </h2>
-                    <p className="mt-1 text-xs text-neutral-600">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Pre-populated from your approved project brief. Confirm that the scope is accurate before setting commercial terms.
                     </p>
                   </div>
 
                   {!detail.feasibility_is_current && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    <div className="flex items-start gap-2.5 rounded-xl border border-warning bg-warning-soft p-3 text-xs text-warning-foreground">
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                       <div>
                         <p className="font-semibold">Feasibility report may need reassessment</p>
@@ -883,8 +883,8 @@ export function ClientProposalWorkspace() {
                     </div>
                   )}
 
-                  <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 text-sm text-neutral-800">
-                    <p className="text-xs font-semibold text-neutral-500">
+                  <div className="rounded-xl border border-border bg-muted/70 p-4 text-sm text-foreground">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       Project Description
                     </p>
                     <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed">
@@ -893,33 +893,33 @@ export function ClientProposalWorkspace() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="rounded-xl border border-neutral-200 p-3.5">
-                      <p className="text-xs font-semibold text-neutral-800">
+                    <div className="rounded-xl border border-border p-3.5">
+                      <p className="text-xs font-semibold text-foreground">
                         Confirmed Requirements ({detail.scope.confirmed_requirements.length})
                       </p>
-                      <ul className="mt-2 space-y-1 text-xs text-neutral-600">
+                      <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                         {detail.scope.confirmed_requirements.slice(0, 6).map((req, idx) => (
                           <li key={idx} className="flex items-start gap-1.5">
-                            <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-700" />
+                            <Check className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
                             <span>{String(req.title || req.text || req.requirement || 'Requirement')}</span>
                           </li>
                         ))}
                         {detail.scope.confirmed_requirements.length === 0 && (
-                          <li className="text-neutral-400">No confirmed requirements recorded.</li>
+                          <li className="text-muted-foreground">No confirmed requirements recorded.</li>
                         )}
                       </ul>
                     </div>
 
-                    <div className="rounded-xl border border-neutral-200 p-3.5">
-                      <p className="text-xs font-semibold text-neutral-800">
+                    <div className="rounded-xl border border-border p-3.5">
+                      <p className="text-xs font-semibold text-foreground">
                         Deliverables &amp; Tech Stack
                       </p>
-                      <ul className="mt-2 space-y-1 text-xs text-neutral-600">
+                      <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                         {detail.scope.deliverables.slice(0, 5).map((item, idx) => (
                           <li key={idx}>• {item}</li>
                         ))}
                         {detail.scope.deliverables.length === 0 && (
-                          <li className="text-neutral-400">No explicit deliverables listed.</li>
+                          <li className="text-muted-foreground">No explicit deliverables listed.</li>
                         )}
                       </ul>
                       {detail.scope.technical_stack.length > 0 && (
@@ -927,7 +927,7 @@ export function ClientProposalWorkspace() {
                           {detail.scope.technical_stack.map((tech) => (
                             <span
                               key={tech}
-                              className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
+                              className="rounded-md bg-accent px-2 py-0.5 text-[11px] font-medium text-primary"
                             >
                               {tech}
                             </span>
@@ -937,8 +937,8 @@ export function ClientProposalWorkspace() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-800">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
                       <input
                         type="checkbox"
                         disabled={detail.status !== 'DRAFT'}
@@ -950,7 +950,7 @@ export function ClientProposalWorkspace() {
                             selected_section: 'scope',
                           })
                         }}
-                        className="h-4 w-4 rounded border-neutral-300 text-emerald-700 focus:ring-emerald-600"
+                        className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
                       />
                       I have reviewed the project scope and deliverables
                     </label>
@@ -965,7 +965,7 @@ export function ClientProposalWorkspace() {
                           void navigateSection('budget')
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                     >
                       Save &amp; Continue to Budget
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -978,17 +978,17 @@ export function ClientProposalWorkspace() {
               {currentSection === 'budget' && (
                 <div className="mt-5 space-y-4">
                   <div>
-                    <h2 className="text-base font-semibold text-neutral-900">
+                    <h2 className="text-base font-semibold text-foreground">
                       Step 2 — Budget and Payment
                     </h2>
-                    <p className="mt-1 text-xs text-neutral-600">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Set your proposed total budget and payment terms. Changes save automatically.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Proposed Total Budget *
                       </label>
                       <input
@@ -1004,11 +1004,11 @@ export function ClientProposalWorkspace() {
                             selected_section: 'budget',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Currency *
                       </label>
                       <select
@@ -1021,7 +1021,7 @@ export function ClientProposalWorkspace() {
                             selected_section: 'budget',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       >
                         <option value="INR">INR (₹)</option>
                         <option value="USD">USD ($)</option>
@@ -1033,7 +1033,7 @@ export function ClientProposalWorkspace() {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Payment Structure
                       </label>
                       <select
@@ -1046,7 +1046,7 @@ export function ClientProposalWorkspace() {
                             selected_section: 'budget',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       >
                         <option value="FIXED">Fixed Price</option>
                         <option value="MILESTONE">Milestone Based</option>
@@ -1055,7 +1055,7 @@ export function ClientProposalWorkspace() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Advance Payment (optional)
                       </label>
                       <input
@@ -1070,14 +1070,14 @@ export function ClientProposalWorkspace() {
                             selected_section: 'budget',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Milestone Payment Preferences (optional)
                       </label>
                       <textarea
@@ -1092,11 +1092,11 @@ export function ClientProposalWorkspace() {
                             selected_section: 'budget',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Remaining Payment Conditions (optional)
                       </label>
                       <textarea
@@ -1111,16 +1111,16 @@ export function ClientProposalWorkspace() {
                             selected_section: 'budget',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-neutral-100 pt-4">
+                  <div className="flex items-center justify-between border-t border-border pt-4">
                     <button
                       type="button"
                       onClick={() => void navigateSection('scope')}
-                      className="rounded-xl border border-neutral-200 px-3.5 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                      className="rounded-xl border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
                     >
                       ← Back to Scope
                     </button>
@@ -1133,7 +1133,7 @@ export function ClientProposalWorkspace() {
                         }
                         void navigateSection('timeline')
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                     >
                       Save &amp; Continue to Timeline
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -1146,12 +1146,12 @@ export function ClientProposalWorkspace() {
               {currentSection === 'timeline' && (
                 <div className="mt-5 space-y-4">
                   <div>
-                    <h2 className="text-base font-semibold text-neutral-900">
+                    <h2 className="text-base font-semibold text-foreground">
                       Step 3 — Timeline
                     </h2>
-                    <p className="mt-1 text-xs text-neutral-600">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Specify your target schedule. Feasibility reference duration:{' '}
-                      <span className="font-semibold text-neutral-800">
+                      <span className="font-semibold text-foreground">
                         {detail.feasibility_summary?.estimated_duration || 'Not estimated'}
                       </span>{' '}
                       (advisory only — your committed timeline below governs the proposal).
@@ -1160,7 +1160,7 @@ export function ClientProposalWorkspace() {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Proposed Start Date (optional)
                       </label>
                       <input
@@ -1174,11 +1174,11 @@ export function ClientProposalWorkspace() {
                             selected_section: 'timeline',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Target Completion Date
                       </label>
                       <input
@@ -1192,14 +1192,14 @@ export function ClientProposalWorkspace() {
                             selected_section: 'timeline',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Estimated Project Duration *
                       </label>
                       <input
@@ -1215,11 +1215,11 @@ export function ClientProposalWorkspace() {
                             selected_section: 'timeline',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Duration Unit
                       </label>
                       <select
@@ -1232,7 +1232,7 @@ export function ClientProposalWorkspace() {
                             selected_section: 'timeline',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       >
                         <option value="days">Days</option>
                         <option value="weeks">Weeks</option>
@@ -1242,7 +1242,7 @@ export function ClientProposalWorkspace() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700">
+                    <label className="block text-xs font-medium text-foreground">
                       Milestone Dates &amp; Delivery Expectations (optional)
                     </label>
                     <textarea
@@ -1257,15 +1257,15 @@ export function ClientProposalWorkspace() {
                           selected_section: 'timeline',
                         })
                       }
-                      className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                     />
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-neutral-100 pt-4">
+                  <div className="flex items-center justify-between border-t border-border pt-4">
                     <button
                       type="button"
                       onClick={() => void navigateSection('budget')}
-                      className="rounded-xl border border-neutral-200 px-3.5 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                      className="rounded-xl border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
                     >
                       ← Back to Budget
                     </button>
@@ -1282,7 +1282,7 @@ export function ClientProposalWorkspace() {
                         }
                         void navigateSection('conditions')
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                     >
                       Save &amp; Continue to Conditions
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -1295,17 +1295,17 @@ export function ClientProposalWorkspace() {
               {currentSection === 'conditions' && (
                 <div className="mt-5 space-y-4">
                   <div>
-                    <h2 className="text-base font-semibold text-neutral-900">
+                    <h2 className="text-base font-semibold text-foreground">
                       Step 4 — Additional Conditions (Optional)
                     </h2>
-                    <p className="mt-1 text-xs text-neutral-600">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Share working expectations and an introductory note for the freelancer.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Revision Rounds Included
                       </label>
                       <input
@@ -1322,11 +1322,11 @@ export function ClientProposalWorkspace() {
                             selected_section: 'conditions',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Communication Preferences
                       </label>
                       <input
@@ -1341,14 +1341,14 @@ export function ClientProposalWorkspace() {
                             selected_section: 'conditions',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Meeting Expectations
                       </label>
                       <input
@@ -1363,11 +1363,11 @@ export function ClientProposalWorkspace() {
                             selected_section: 'conditions',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">
+                      <label className="block text-xs font-medium text-foreground">
                         Support Requirements
                       </label>
                       <input
@@ -1382,13 +1382,13 @@ export function ClientProposalWorkspace() {
                             selected_section: 'conditions',
                           })
                         }
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700">
+                    <label className="block text-xs font-medium text-foreground">
                       Message to Freelancer
                     </label>
                     <textarea
@@ -1403,15 +1403,15 @@ export function ClientProposalWorkspace() {
                           selected_section: 'conditions',
                         })
                       }
-                      className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                     />
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-neutral-100 pt-4">
+                  <div className="flex items-center justify-between border-t border-border pt-4">
                     <button
                       type="button"
                       onClick={() => void navigateSection('timeline')}
-                      className="rounded-xl border border-neutral-200 px-3.5 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                      className="rounded-xl border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
                     >
                       ← Back to Timeline
                     </button>
@@ -1429,7 +1429,7 @@ export function ClientProposalWorkspace() {
                         setDraft(nextDraft)
                         void persistDraftNow(nextDraft).then(() => navigateStep('review_proposal', 'review'))
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                     >
                       Review Proposal
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -1442,13 +1442,13 @@ export function ClientProposalWorkspace() {
 
           {/* STEP 2: REVIEW & SUBMIT */}
           {currentStep === 'review_proposal' && (
-            <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+            <div className="rounded-2xl border border-primary/10 bg-card p-5 shadow-sm space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <div>
-                  <h2 className="text-base font-semibold text-neutral-900">
+                  <h2 className="text-base font-semibold text-foreground">
                     Review &amp; Submit Proposal
                   </h2>
-                  <p className="text-xs text-neutral-600">
+                  <p className="text-xs text-muted-foreground">
                     Verify your scope, budget, timeline, and conditions before sending to{' '}
                     {detail.freelancer_name}.
                   </p>
@@ -1457,7 +1457,7 @@ export function ClientProposalWorkspace() {
                   <button
                     type="button"
                     onClick={() => void persistDraftNow()}
-                    className="rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                    className="rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
                   >
                     Save as Draft
                   </button>
@@ -1465,22 +1465,22 @@ export function ClientProposalWorkspace() {
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-xl border border-neutral-200 p-4">
+                <div className="rounded-xl border border-border p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-neutral-500">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Budget &amp; Payment
                     </span>
                     {detail.status === 'DRAFT' && (
                       <button
                         type="button"
                         onClick={() => void navigateSection('budget')}
-                        className="text-xs font-semibold text-emerald-800 hover:underline"
+                        className="text-xs font-semibold text-primary hover:underline"
                       >
                         Edit
                       </button>
                     )}
                   </div>
-                  <p className="mt-2 text-lg font-semibold text-neutral-900">
+                  <p className="mt-2 text-lg font-semibold text-foreground">
                     {formatCurrency(
                       detail.status === 'DRAFT'
                         ? draft.budget_amount
@@ -1490,28 +1490,28 @@ export function ClientProposalWorkspace() {
                         : detail.client_budget?.currency ?? latestOffer?.currency,
                     )}
                   </p>
-                  <p className="mt-1 text-xs text-neutral-600">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Type: {draft.payment_type || detail.conditions?.payment_type || 'FIXED'}
                     {draft.advance_terms ? ` · Advance: ${draft.advance_terms}` : ''}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-neutral-200 p-4">
+                <div className="rounded-xl border border-border p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-neutral-500">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Timeline
                     </span>
                     {detail.status === 'DRAFT' && (
                       <button
                         type="button"
                         onClick={() => void navigateSection('timeline')}
-                        className="text-xs font-semibold text-emerald-800 hover:underline"
+                        className="text-xs font-semibold text-primary hover:underline"
                       >
                         Edit
                       </button>
                     )}
                   </div>
-                  <p className="mt-2 text-lg font-semibold text-neutral-900">
+                  <p className="mt-2 text-lg font-semibold text-foreground">
                     {detail.status === 'DRAFT'
                       ? draft.estimated_duration
                         ? `${draft.estimated_duration} ${draft.duration_unit || 'days'}`
@@ -1520,45 +1520,45 @@ export function ClientProposalWorkspace() {
                         ? `${detail.client_target_timeline.duration} ${detail.client_target_timeline.unit}`
                         : detail.client_target_timeline?.target_date || 'Not specified'}
                   </p>
-                  <p className="mt-1 text-xs text-neutral-600">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {draft.proposed_start_date ? `Start: ${draft.proposed_start_date} · ` : ''}
                     {draft.target_completion_date ? `Target: ${draft.target_completion_date}` : 'Target date flexible'}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-neutral-200 p-4">
+              <div className="rounded-xl border border-border p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-neutral-500">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     Conditions &amp; Message
                   </span>
                   {detail.status === 'DRAFT' && (
                     <button
                       type="button"
                       onClick={() => void navigateSection('conditions')}
-                      className="text-xs font-semibold text-emerald-800 hover:underline"
+                      className="text-xs font-semibold text-primary hover:underline"
                     >
                       Edit
                     </button>
                   )}
                 </div>
-                <p className="mt-2 text-xs text-neutral-700">
+                <p className="mt-2 text-xs text-foreground">
                   Revisions: {draft.revision_rounds ?? detail.conditions?.revision_rounds ?? 'Not specified'} ·
                   Communication: {draft.communication_expectations || detail.conditions?.communication_expectations || 'BriefReady chat'}
                 </p>
                 {(draft.message || detail.offers?.[0]?.message) && (
-                  <p className="mt-2 rounded-lg bg-neutral-50 p-3 text-xs text-neutral-700">
+                  <p className="mt-2 rounded-lg bg-muted p-3 text-xs text-foreground">
                     {draft.message || detail.offers?.[0]?.message}
                   </p>
                 )}
               </div>
 
               {detail.status === 'DRAFT' ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <button
                     type="button"
                     onClick={() => void navigateStep('proposal_details', 'conditions')}
-                    className="rounded-xl border border-neutral-200 px-3.5 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                    className="rounded-xl border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
                   >
                     ← Back to Edit
                   </button>
@@ -1566,7 +1566,7 @@ export function ClientProposalWorkspace() {
                     type="button"
                     disabled={submittingProposal}
                     onClick={() => void handleSubmitProposal()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                   >
                     {submittingProposal ? (
                       <>
@@ -1582,7 +1582,7 @@ export function ClientProposalWorkspace() {
                   </button>
                 </div>
               ) : (
-                <div className="flex justify-end border-t border-neutral-100 pt-4">
+                <div className="flex justify-end border-t border-border pt-4">
                   <button
                     type="button"
                     onClick={() =>
@@ -1594,7 +1594,7 @@ export function ClientProposalWorkspace() {
                             : 'final_terms',
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                   >
                     Go to Current Step
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -1606,52 +1606,52 @@ export function ClientProposalWorkspace() {
 
           {/* STEP 3: FREELANCER RESPONSE */}
           {currentStep === 'freelancer_response' && (
-            <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-4">
+            <div className="rounded-2xl border border-primary/10 bg-card p-5 shadow-sm space-y-4">
               <div className="flex items-start gap-3">
-                <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-800">
+                <div className="rounded-xl bg-accent p-2.5 text-primary">
                   <Clock className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold text-neutral-900">
+                  <h2 className="text-base font-semibold text-foreground">
                     {detail.status === 'PENDING'
                       ? `Waiting for ${detail.freelancer_name}'s Response`
                       : `Freelancer Responded (${detail.status})`}
                   </h2>
-                  <p className="mt-1 text-xs text-neutral-600">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Your proposal was sent on {formatDateTime(detail.requested_at)}. You can message the freelancer or propose a call anytime in the panel on the right.
                   </p>
                 </div>
               </div>
 
               {latestOffer && (
-                <div className="grid grid-cols-1 gap-3 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-muted/70 p-4 sm:grid-cols-3">
                   <div>
-                    <p className="text-xs font-medium text-neutral-500">Proposed Budget</p>
-                    <p className="mt-1 text-sm font-semibold text-neutral-900">
+                    <p className="text-xs font-medium text-muted-foreground">Proposed Budget</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">
                       {formatCurrency(latestOffer.proposed_budget, latestOffer.currency)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-neutral-500">Timeline</p>
-                    <p className="mt-1 text-sm font-semibold text-neutral-900">
+                    <p className="text-xs font-medium text-muted-foreground">Timeline</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">
                       {latestOffer.proposed_duration} {latestOffer.proposed_duration_unit}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-neutral-500">Offer Status</p>
-                    <p className="mt-1 text-sm font-semibold text-neutral-900">
+                    <p className="text-xs font-medium text-muted-foreground">Offer Status</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">
                       v{latestOffer.version} · {latestOffer.decision_status}
                     </p>
                   </div>
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 {detail.status === 'PENDING' && (
                   <button
                     type="button"
                     onClick={() => setConfirmWithdraw(true)}
-                    className="rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                    className="rounded-xl border border-destructive px-3.5 py-2 text-xs font-medium text-destructive hover:bg-destructive-soft"
                   >
                     Withdraw Request
                   </button>
@@ -1664,7 +1664,7 @@ export function ClientProposalWorkspace() {
                         detail.status === 'NEGOTIATING' ? 'negotiation' : 'final_terms',
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                   >
                     Continue to {detail.status === 'NEGOTIATING' ? 'Negotiation' : 'Final Terms'}
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -1685,26 +1685,26 @@ export function ClientProposalWorkspace() {
             )
             return (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-white px-4 py-3 shadow-sm">
-                <span className="text-xs font-medium text-neutral-700">
-                  Counter-offers used: <strong className="text-neutral-900">{counterOfferCount} of {maxCounterOffers}</strong>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/10 bg-card px-4 py-3 shadow-sm">
+                <span className="text-xs font-medium text-foreground">
+                  Counter-offers used: <strong className="text-foreground">{counterOfferCount} of {maxCounterOffers}</strong>
                 </span>
                 {negotiationLimitReached && (
-                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                  <span className="inline-flex items-center rounded-full bg-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-warning-foreground">
                     Negotiation Limit Reached
                   </span>
                 )}
               </div>
 
               {negotiationLimitReached && (
-                <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-5 shadow-sm space-y-3">
+                <div className="rounded-2xl border border-warning bg-warning-soft/70 p-5 shadow-sm space-y-3">
                   <div className="flex items-start gap-2.5">
-                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-800" />
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning-foreground" />
                     <div>
-                      <h3 className="text-sm font-semibold text-amber-950">
+                      <h3 className="text-sm font-semibold text-warning-foreground">
                         Negotiation Limit Reached
                       </h3>
-                      <p className="mt-1 text-xs text-amber-900">
+                      <p className="mt-1 text-xs text-warning-foreground">
                         Both parties have reached the maximum of {maxCounterOffers} counter-offers for this request. No further counter-offers can be sent.
                         {hasPendingFreelancerCounter && latestOffer
                           ? ' You can still accept the final pending offer below, choose another freelancer, or withdraw this request.'
@@ -1718,7 +1718,7 @@ export function ClientProposalWorkspace() {
                         type="button"
                         disabled={decidingOffer}
                         onClick={() => void handleAcceptCounterOffer(latestOffer)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Accept Final Offer
@@ -1728,7 +1728,7 @@ export function ClientProposalWorkspace() {
                       type="button"
                       disabled={decidingOffer}
                       onClick={() => void handleChangeFreelancer()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-card px-4 py-2 text-xs font-semibold text-accent-foreground hover:bg-accent disabled:opacity-60"
                     >
                       <UserCheck className="h-3.5 w-3.5" />
                       Choose Another Freelancer
@@ -1737,7 +1737,7 @@ export function ClientProposalWorkspace() {
                       type="button"
                       disabled={decidingOffer}
                       onClick={() => setConfirmWithdraw(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-destructive bg-card px-3.5 py-2 text-xs font-semibold text-destructive hover:bg-destructive-soft disabled:opacity-60"
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       Withdraw Project Request
@@ -1747,17 +1747,17 @@ export function ClientProposalWorkspace() {
               )}
 
               {hasPendingFreelancerCounter && latestOffer ? (
-                <div className="rounded-2xl border border-amber-300 bg-white p-5 shadow-sm space-y-4">
+                <div className="rounded-2xl border border-warning bg-card p-5 shadow-sm space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                      <span className="inline-flex items-center rounded-full bg-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-warning-foreground">
                         Review Counter-Offer v{latestOffer.version}
                       </span>
-                      <h2 className="mt-1.5 text-base font-semibold text-neutral-900">
+                      <h2 className="mt-1.5 text-base font-semibold text-foreground">
                         {detail.freelancer_name} proposed updated commercial terms
                       </h2>
                     </div>
-                    <span className="text-xs text-neutral-500">
+                    <span className="text-xs text-muted-foreground">
                       {formatDateTime(latestOffer.created_at)}
                     </span>
                   </div>
@@ -1767,17 +1767,17 @@ export function ClientProposalWorkspace() {
                     <div
                       className={`rounded-xl border p-3.5 ${
                         previousOffer && previousOffer.proposed_budget !== latestOffer.proposed_budget
-                          ? 'border-amber-300 bg-amber-50/60'
-                          : 'border-neutral-200 bg-neutral-50/50'
+                          ? 'border-warning bg-warning-soft/60'
+                          : 'border-border bg-muted/50'
                       }`}
                     >
-                      <p className="text-xs font-semibold text-neutral-500">Budget</p>
+                      <p className="text-xs font-semibold text-muted-foreground">Budget</p>
                       {previousOffer && previousOffer.proposed_budget !== latestOffer.proposed_budget && (
-                        <p className="mt-1 text-xs text-neutral-500 line-through">
+                        <p className="mt-1 text-xs text-muted-foreground line-through">
                           Previous: {formatCurrency(previousOffer.proposed_budget, previousOffer.currency)}
                         </p>
                       )}
-                      <p className="mt-0.5 text-base font-semibold text-neutral-900">
+                      <p className="mt-0.5 text-base font-semibold text-foreground">
                         {formatCurrency(latestOffer.proposed_budget, latestOffer.currency)}
                       </p>
                     </div>
@@ -1788,19 +1788,19 @@ export function ClientProposalWorkspace() {
                         (previousOffer.proposed_duration !== latestOffer.proposed_duration ||
                           previousOffer.proposed_duration_unit !== latestOffer.proposed_duration_unit ||
                           previousOffer.proposed_completion_date !== latestOffer.proposed_completion_date)
-                          ? 'border-amber-300 bg-amber-50/60'
-                          : 'border-neutral-200 bg-neutral-50/50'
+                          ? 'border-warning bg-warning-soft/60'
+                          : 'border-border bg-muted/50'
                       }`}
                     >
-                      <p className="text-xs font-semibold text-neutral-500">Timeline</p>
+                      <p className="text-xs font-semibold text-muted-foreground">Timeline</p>
                       {previousOffer &&
                         (previousOffer.proposed_duration !== latestOffer.proposed_duration ||
                           previousOffer.proposed_duration_unit !== latestOffer.proposed_duration_unit) && (
-                          <p className="mt-1 text-xs text-neutral-500 line-through">
+                          <p className="mt-1 text-xs text-muted-foreground line-through">
                             Previous: {previousOffer.proposed_duration} {previousOffer.proposed_duration_unit}
                           </p>
                         )}
-                      <p className="mt-0.5 text-base font-semibold text-neutral-900">
+                      <p className="mt-0.5 text-base font-semibold text-foreground">
                         {latestOffer.proposed_duration} {latestOffer.proposed_duration_unit}
                         {latestOffer.proposed_completion_date
                           ? ` (Target ${latestOffer.proposed_completion_date})`
@@ -1810,14 +1810,14 @@ export function ClientProposalWorkspace() {
                   </div>
 
                   {latestOffer.scope_adjustments && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs text-neutral-800">
+                    <div className="rounded-xl border border-warning bg-warning-soft/50 p-3 text-xs text-foreground">
                       <p className="font-semibold">Scope Adjustments</p>
                       <p className="mt-1">{latestOffer.scope_adjustments}</p>
                     </div>
                   )}
 
-                  <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 text-xs text-neutral-800">
-                    <p className="font-semibold text-neutral-900">Freelancer&apos;s Message</p>
+                  <div className="rounded-xl border border-border bg-muted p-3.5 text-xs text-foreground">
+                    <p className="font-semibold text-foreground">Freelancer&apos;s Message</p>
                     <p className="mt-1 whitespace-pre-wrap">{latestOffer.message}</p>
                   </div>
 
@@ -1826,7 +1826,7 @@ export function ClientProposalWorkspace() {
                       type="button"
                       disabled={decidingOffer}
                       onClick={() => void handleAcceptCounterOffer(latestOffer)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Accept Counter-Offer
@@ -1836,7 +1836,7 @@ export function ClientProposalWorkspace() {
                         type="button"
                         disabled={decidingOffer}
                         onClick={() => setShowCounterForm((v) => !v)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-card px-4 py-2 text-xs font-semibold text-accent-foreground hover:bg-accent"
                       >
                         Send a Counter-Offer
                       </button>
@@ -1845,7 +1845,7 @@ export function ClientProposalWorkspace() {
                       type="button"
                       disabled={decidingOffer}
                       onClick={() => void handleRejectCounterOffer(latestOffer)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-destructive bg-card px-3.5 py-2 text-xs font-medium text-destructive hover:bg-destructive-soft disabled:opacity-60"
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       Reject This Offer
@@ -1853,13 +1853,13 @@ export function ClientProposalWorkspace() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-3">
+                <div className="rounded-2xl border border-primary/10 bg-card p-5 shadow-sm space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-base font-semibold text-neutral-900">
+                      <h2 className="text-base font-semibold text-foreground">
                         Negotiation Workspace
                       </h2>
-                      <p className="text-xs text-neutral-600">
+                      <p className="text-xs text-muted-foreground">
                         {workflow.next_action}. Your full offer history is preserved below.
                       </p>
                     </div>
@@ -1867,7 +1867,7 @@ export function ClientProposalWorkspace() {
                       <button
                         type="button"
                         onClick={() => setShowCounterForm((v) => !v)}
-                        className="rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                        className="rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                       >
                         {showCounterForm ? 'Hide Counter-Offer Form' : 'Send Revised Counter-Offer'}
                       </button>
@@ -1878,27 +1878,27 @@ export function ClientProposalWorkspace() {
 
               {/* Counter-offer composer */}
               {showCounterForm && !negotiationLimitReached && (
-                <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-4">
-                  <h3 className="text-sm font-semibold text-neutral-900">
+                <div className="rounded-2xl border border-border bg-card p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-semibold text-foreground">
                     Submit Client Counter-Offer
                   </h3>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-neutral-700">Budget</label>
+                      <label className="block text-xs font-medium text-foreground">Budget</label>
                       <input
                         type="number"
                         min={1}
                         value={counterBudget}
                         onChange={(e) => setCounterBudget(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">Currency</label>
+                      <label className="block text-xs font-medium text-foreground">Currency</label>
                       <select
                         value={counterCurrency}
                         onChange={(e) => setCounterCurrency(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm"
+                        className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
                       >
                         <option value="INR">INR</option>
                         <option value="USD">USD</option>
@@ -1907,19 +1907,19 @@ export function ClientProposalWorkspace() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-neutral-700">Duration</label>
+                      <label className="block text-xs font-medium text-foreground">Duration</label>
                       <div className="mt-1 flex gap-1.5">
                         <input
                           type="number"
                           min={1}
                           value={counterDuration}
                           onChange={(e) => setCounterDuration(e.target.value)}
-                          className="w-20 rounded-xl border border-neutral-200 px-2.5 py-2 text-sm"
+                          className="w-20 rounded-xl border border-border px-2.5 py-2 text-sm"
                         />
                         <select
                           value={counterUnit}
                           onChange={(e) => setCounterUnit(e.target.value as 'days' | 'weeks' | 'months')}
-                          className="w-full rounded-xl border border-neutral-200 px-2 py-2 text-sm"
+                          className="w-full rounded-xl border border-border px-2 py-2 text-sm"
                         >
                           <option value="days">days</option>
                           <option value="weeks">weeks</option>
@@ -1930,7 +1930,7 @@ export function ClientProposalWorkspace() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700">
+                    <label className="block text-xs font-medium text-foreground">
                       Counter-Offer Explanation *
                     </label>
                     <textarea
@@ -1938,7 +1938,7 @@ export function ClientProposalWorkspace() {
                       value={counterMessage}
                       onChange={(e) => setCounterMessage(e.target.value)}
                       placeholder="Explain your revised budget or timeline..."
-                      className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-sm"
                     />
                   </div>
 
@@ -1946,7 +1946,7 @@ export function ClientProposalWorkspace() {
                     <button
                       type="button"
                       onClick={() => setShowCounterForm(false)}
-                      className="rounded-xl border border-neutral-200 px-3.5 py-2 text-xs font-medium text-neutral-700"
+                      className="rounded-xl border border-border px-3.5 py-2 text-xs font-medium text-foreground"
                     >
                       Cancel
                     </button>
@@ -1954,7 +1954,7 @@ export function ClientProposalWorkspace() {
                       type="button"
                       disabled={decidingOffer}
                       onClick={() => void handleSubmitCounterOffer()}
-                      className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                      className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                     >
                       Submit Counter-Offer
                     </button>
@@ -1963,16 +1963,16 @@ export function ClientProposalWorkspace() {
               )}
 
               {/* Offer History Timeline */}
-              <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm">
+              <div className="rounded-2xl border border-primary/10 bg-card p-5 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-neutral-900">
+                  <h3 className="text-sm font-semibold text-foreground">
                     Offer History ({detail.offers.length})
                   </h3>
                   {detail.status === 'NEGOTIATING' && (
                     <button
                       type="button"
                       onClick={() => setConfirmWithdraw(true)}
-                      className="text-xs font-medium text-rose-700 hover:underline"
+                      className="text-xs font-medium text-destructive hover:underline"
                     >
                       Withdraw Entire Request
                     </button>
@@ -1982,21 +1982,21 @@ export function ClientProposalWorkspace() {
                   {detail.offers.map((offer) => (
                     <div
                       key={offer.offer_id}
-                      className="rounded-xl border border-neutral-200 bg-neutral-50/50 p-3 text-xs"
+                      className="rounded-xl border border-border bg-muted/50 p-3 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-neutral-900">
+                        <span className="font-semibold text-foreground">
                           v{offer.version} · {offer.sender_name} ({offer.sender_role})
                         </span>
-                        <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-neutral-700 ring-1 ring-neutral-200">
+                        <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold text-foreground ring-1 ring-border">
                           {offer.decision_status}
                         </span>
                       </div>
-                      <p className="mt-1 text-neutral-700">
+                      <p className="mt-1 text-foreground">
                         {formatCurrency(offer.proposed_budget, offer.currency)} ·{' '}
                         {offer.proposed_duration} {offer.proposed_duration_unit}
                       </p>
-                      <p className="mt-1 text-neutral-600">{offer.message}</p>
+                      <p className="mt-1 text-muted-foreground">{offer.message}</p>
                     </div>
                   ))}
                 </div>
@@ -2013,38 +2013,38 @@ export function ClientProposalWorkspace() {
 
           {/* STEP 5: FINAL TERMS & PHASE 3 */}
           {currentStep === 'final_terms' && (
-            <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm space-y-5">
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-5">
               <div className="flex items-start gap-3">
-                <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-800">
+                <div className="rounded-xl bg-accent p-2.5 text-primary">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold text-neutral-900">
+                  <h2 className="text-base font-semibold text-foreground">
                     Final Commercial Terms Agreed
                   </h2>
-                  <p className="mt-1 text-xs text-neutral-600">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Both parties agreed on the commercial terms. Proceed to Phase 3 to generate, review, and sign the official Project Services Agreement.
                   </p>
                 </div>
               </div>
 
               {latestOffer && (
-                <div className="grid grid-cols-1 gap-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-accent/40 p-4 sm:grid-cols-3">
                   <div>
-                    <p className="text-xs font-medium text-neutral-500">Agreed Budget</p>
-                    <p className="mt-1 text-base font-semibold text-neutral-900">
+                    <p className="text-xs font-medium text-muted-foreground">Agreed Budget</p>
+                    <p className="mt-1 text-base font-semibold text-foreground">
                       {formatCurrency(latestOffer.proposed_budget, latestOffer.currency)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-neutral-500">Agreed Duration</p>
-                    <p className="mt-1 text-base font-semibold text-neutral-900">
+                    <p className="text-xs font-medium text-muted-foreground">Agreed Duration</p>
+                    <p className="mt-1 text-base font-semibold text-foreground">
                       {latestOffer.proposed_duration} {latestOffer.proposed_duration_unit}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-neutral-500">Status</p>
-                    <p className="mt-1 text-base font-semibold text-emerald-800">{detail.status}</p>
+                    <p className="text-xs font-medium text-muted-foreground">Status</p>
+                    <p className="mt-1 text-base font-semibold text-primary">{detail.status}</p>
                   </div>
                 </div>
               )}
@@ -2056,7 +2056,7 @@ export function ClientProposalWorkspace() {
                       ? `/dashboard/agreements/${encodeURIComponent(detail.agreement_id)}`
                       : `/dashboard/project-requests/${encodeURIComponent(detail.request_id)}/agreement`
                   }
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary"
                 >
                   {detail.agreement_id ? 'Open Project Agreement' : 'Generate Project Agreement'}
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -2067,16 +2067,16 @@ export function ClientProposalWorkspace() {
 
           {/* TERMINAL SUMMARY */}
           {currentStep === 'summary' && (
-            <div className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
+            <div className="rounded-2xl border border-primary/10 bg-card p-6 shadow-sm space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
                 <div className="flex items-start gap-3">
                   <div
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                       detail.status === 'REJECTED'
-                        ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
+                        ? 'bg-destructive-soft text-destructive ring-1 ring-destructive'
                         : detail.status === 'EXPIRED'
-                          ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
-                          : 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200'
+                          ? 'bg-warning-soft text-warning-foreground ring-1 ring-warning'
+                          : 'bg-muted text-foreground ring-1 ring-border'
                     }`}
                   >
                     {detail.status === 'REJECTED' ? (
@@ -2088,7 +2088,7 @@ export function ClientProposalWorkspace() {
                     )}
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold text-neutral-900">
+                    <h2 className="text-base font-semibold text-foreground">
                       {detail.status === 'WITHDRAWN'
                         ? 'Proposal Withdrawn'
                         : detail.status === 'REJECTED'
@@ -2097,39 +2097,39 @@ export function ClientProposalWorkspace() {
                             ? 'Proposal Expired'
                             : `Project Request ${detail.status}`}
                     </h2>
-                    <p className="mt-0.5 text-xs text-neutral-600">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       This proposal thread is closed and preserved as a read-only record.
                     </p>
                   </div>
                 </div>
-                <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-semibold text-neutral-600">
+                <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
                   Read-only archive
                 </span>
               </div>
 
               {detail.decision_reason && (
-                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/80 px-4 py-3">
-                  <p className="text-xs font-semibold text-neutral-500">
+                <div className="rounded-xl border border-border/80 bg-muted/80 px-4 py-3">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     {detail.status === 'WITHDRAWN' ? 'Withdrawal Reason' : 'Decision Note'}
                   </p>
-                  <p className="mt-1 text-sm text-neutral-800">{detail.decision_reason}</p>
+                  <p className="mt-1 text-sm text-foreground">{detail.decision_reason}</p>
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
-                  <p className="text-xs font-medium text-neutral-500">
+                <div className="rounded-xl border border-border/80 bg-muted/50 p-3.5">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Freelancer
                   </p>
-                  <p className="mt-1 truncate text-sm font-semibold text-neutral-900">
+                  <p className="mt-1 truncate text-sm font-semibold text-foreground">
                     {detail.freelancer_name || 'Assigned collaborator'}
                   </p>
                 </div>
-                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
-                  <p className="text-xs font-medium text-neutral-500">
+                <div className="rounded-xl border border-border/80 bg-muted/50 p-3.5">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Proposed Budget
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-neutral-900">
+                  <p className="mt-1 text-sm font-semibold text-foreground">
                     {latestOffer
                       ? formatCurrency(latestOffer.proposed_budget, latestOffer.currency)
                       : detail.client_budget?.amount
@@ -2137,11 +2137,11 @@ export function ClientProposalWorkspace() {
                         : 'Not specified'}
                   </p>
                 </div>
-                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5">
-                  <p className="text-xs font-medium text-neutral-500">
+                <div className="rounded-xl border border-border/80 bg-muted/50 p-3.5">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Closed On
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-neutral-900">
+                  <p className="mt-1 text-sm font-semibold text-foreground">
                     {formatDateTime(detail.responded_at || detail.updated_at)}
                   </p>
                 </div>
@@ -2149,19 +2149,19 @@ export function ClientProposalWorkspace() {
 
               {detail.offers.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-neutral-800">
+                  <p className="text-xs font-semibold text-foreground">
                     Recorded Offers ({detail.offers.length})
                   </p>
                   <div className="space-y-1.5">
                     {detail.offers.slice(0, 3).map((offer) => (
                       <div
                         key={offer.offer_id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200/80 bg-white px-3.5 py-2 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card px-3.5 py-2 text-xs"
                       >
-                        <span className="font-medium text-neutral-800">
+                        <span className="font-medium text-foreground">
                           v{offer.version} · {offer.sender_name} ({offer.sender_role})
                         </span>
-                        <span className="text-neutral-600">
+                        <span className="text-muted-foreground">
                           {formatCurrency(offer.proposed_budget, offer.currency)} · {offer.proposed_duration}{' '}
                           {offer.proposed_duration_unit}
                         </span>
@@ -2174,14 +2174,14 @@ export function ClientProposalWorkspace() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href={`/dashboard/clarification-sessions/${encodeURIComponent(detail.session_id)}/assign-freelancers`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-900"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary"
                 >
                   Browse Other Freelancers
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
                 <Link
                   href={`/dashboard/clarification-sessions/${encodeURIComponent(detail.session_id)}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-semibold text-foreground transition hover:bg-muted"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Back to Project
@@ -2192,8 +2192,8 @@ export function ClientProposalWorkspace() {
 
           {/* Explicit Withdraw Confirmation Inline Card */}
           {confirmWithdraw && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">
-              <p className="text-xs font-semibold text-rose-900">
+            <div className="rounded-2xl border border-destructive bg-destructive-soft/70 p-4 space-y-3">
+              <p className="text-xs font-semibold text-destructive">
                 Withdraw this entire project request?
               </p>
               <input
@@ -2201,21 +2201,21 @@ export function ClientProposalWorkspace() {
                 value={withdrawReason}
                 onChange={(e) => setWithdrawReason(e.target.value)}
                 placeholder="Optional reason for withdrawing..."
-                className="w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-destructive bg-card px-3 py-2 text-xs"
               />
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={decidingOffer}
                   onClick={() => void handleWithdrawRequest()}
-                  className="rounded-xl bg-rose-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                  className="rounded-xl bg-destructive-soft px-3.5 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive-soft"
                 >
                   Confirm Withdraw
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmWithdraw(false)}
-                  className="rounded-xl border border-neutral-200 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-700"
+                  className="rounded-xl border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground"
                 >
                   Cancel
                 </button>
@@ -2226,8 +2226,8 @@ export function ClientProposalWorkspace() {
 
         {/* Secondary Persistent Panel: Private Chat, Meetings, and Context */}
         <div className="min-w-0 lg:col-span-5 xl:col-span-4">
-          <div className="sticky top-4 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-neutral-100/90 p-1">
+          <div className="sticky top-4 rounded-2xl border border-primary/10 bg-card p-4 shadow-sm">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/90 p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -2240,14 +2240,14 @@ export function ClientProposalWorkspace() {
                 }}
                 className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:text-xs ${
                   secondaryTab === 'chat'
-                    ? 'bg-emerald-800 text-white shadow-sm'
-                    : 'text-neutral-700 hover:bg-white/70 hover:text-neutral-900'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-foreground hover:bg-card/70 hover:text-foreground'
                 }`}
               >
                 <MessageSquare className="h-3.5 w-3.5 shrink-0" />
                 <span>Chat</span>
                 {unreadCount > 0 && (
-                  <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-neutral-950">
+                  <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-bold text-foreground">
                     {unreadCount}
                   </span>
                 )}
@@ -2257,8 +2257,8 @@ export function ClientProposalWorkspace() {
                 onClick={() => setSecondaryTab('meetings')}
                 className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:text-xs ${
                   secondaryTab === 'meetings'
-                    ? 'bg-emerald-800 text-white shadow-sm'
-                    : 'text-neutral-700 hover:bg-white/70 hover:text-neutral-900'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-foreground hover:bg-card/70 hover:text-foreground'
                 }`}
               >
                 <Calendar className="h-3.5 w-3.5 shrink-0" />
@@ -2269,8 +2269,8 @@ export function ClientProposalWorkspace() {
                 onClick={() => setSecondaryTab('context')}
                 className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:text-xs ${
                   secondaryTab === 'context'
-                    ? 'bg-emerald-800 text-white shadow-sm'
-                    : 'text-neutral-700 hover:bg-white/70 hover:text-neutral-900'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-foreground hover:bg-card/70 hover:text-foreground'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -2282,8 +2282,8 @@ export function ClientProposalWorkspace() {
               <div className="mt-3 flex flex-col">
                 <div className="max-h-96 min-h-[180px] space-y-2.5 overflow-y-auto pr-1">
                   {messages.length === 0 ? (
-                    <div className="flex min-h-[180px] flex-col items-center justify-center rounded-xl border border-dashed border-neutral-200/90 bg-neutral-50/50 p-5 text-center text-xs text-neutral-500">
-                      <MessageSquare className="mb-2 h-5 w-5 text-neutral-400" />
+                    <div className="flex min-h-[180px] flex-col items-center justify-center rounded-xl border border-dashed border-border/90 bg-muted/50 p-5 text-center text-xs text-muted-foreground">
+                      <MessageSquare className="mb-2 h-5 w-5 text-muted-foreground" />
                       {['WITHDRAWN', 'REJECTED', 'EXPIRED'].includes(detail.status)
                         ? `No messages were exchanged before this request was ${detail.status.toLowerCase()}.`
                         : `Private request chat with ${detail.freelancer_name}. Messages are saved automatically across sessions.`}
@@ -2294,13 +2294,13 @@ export function ClientProposalWorkspace() {
                         key={msg.id}
                         className={`rounded-xl p-2.5 text-xs ${
                           msg.sender_role === 'CLIENT'
-                            ? 'ml-6 bg-emerald-50 text-emerald-950'
-                            : 'mr-6 border border-neutral-200 bg-neutral-50 text-neutral-800'
+                            ? 'ml-6 bg-accent text-accent-foreground'
+                            : 'mr-6 border border-border bg-muted text-foreground'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
                           <span>{msg.sender_name}</span>
-                          <span className="font-normal text-neutral-500">
+                          <span className="font-normal text-muted-foreground">
                             {formatDateTime(msg.created_at)}
                           </span>
                         </div>
@@ -2311,11 +2311,11 @@ export function ClientProposalWorkspace() {
                 </div>
 
                 {['WITHDRAWN', 'REJECTED', 'EXPIRED'].includes(detail.status) ? (
-                  <div className="mt-3 border-t border-neutral-100 pt-3 text-center text-[11px] font-medium text-neutral-500">
+                  <div className="mt-3 border-t border-border pt-3 text-center text-[11px] font-medium text-muted-foreground">
                     Messaging is closed because this request is {detail.status.toLowerCase()}.
                   </div>
                 ) : (
-                  <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
+                  <div className="mt-3 flex gap-2 border-t border-border pt-3">
                     <input
                       type="text"
                       value={chatInput}
@@ -2327,14 +2327,14 @@ export function ClientProposalWorkspace() {
                         }
                       }}
                       placeholder={`Message ${detail.freelancer_name || 'freelancer'}...`}
-                      className="min-w-0 flex-1 rounded-xl border border-neutral-200 px-3 py-2 text-xs focus:border-emerald-700 focus:outline-none"
+                      className="min-w-0 flex-1 rounded-xl border border-border px-3 py-2 text-xs focus:border-primary focus:outline-none"
                     />
                     <button
                       type="button"
                       disabled={sendingChat || !chatInput.trim()}
                       onClick={() => void handleSendChat()}
                       aria-label="Send message"
-                      className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-50"
+                      className="inline-flex shrink-0 items-center justify-center rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-50"
                     >
                       <Send className="h-3.5 w-3.5" />
                     </button>
@@ -2366,8 +2366,8 @@ export function ClientProposalWorkspace() {
                       onClick={() => setContextTab(key)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
                         contextTab === key
-                          ? 'bg-emerald-100 text-emerald-900'
-                          : 'bg-neutral-100 text-neutral-600'
+                          ? 'bg-success-soft text-success'
+                          : 'bg-muted text-muted-foreground'
                       }`}
                     >
                       {label}
@@ -2376,10 +2376,10 @@ export function ClientProposalWorkspace() {
                 </div>
 
                 {contextTab === 'brief' && (
-                  <div className="space-y-2 text-xs text-neutral-700">
-                    <p className="font-semibold text-neutral-900">{detail.project_title}</p>
+                  <div className="space-y-2 text-xs text-foreground">
+                    <p className="font-semibold text-foreground">{detail.project_title}</p>
                     <p>{detail.short_description}</p>
-                    <p className="font-semibold text-neutral-900">
+                    <p className="font-semibold text-foreground">
                       Deliverables ({detail.scope.deliverables.length})
                     </p>
                     <ul className="list-disc pl-4 space-y-0.5">
@@ -2391,7 +2391,7 @@ export function ClientProposalWorkspace() {
                 )}
 
                 {contextTab === 'feasibility' && (
-                  <div className="space-y-2 text-xs text-neutral-700">
+                  <div className="space-y-2 text-xs text-foreground">
                     <p>
                       <span className="font-semibold">Verdict:</span>{' '}
                       {detail.feasibility_summary?.overall_verdict || 'Available'}
@@ -2408,10 +2408,10 @@ export function ClientProposalWorkspace() {
                 )}
 
                 {contextTab === 'freelancer' && (
-                  <div className="space-y-2 text-xs text-neutral-700">
+                  <div className="space-y-2 text-xs text-foreground">
                     <div className="flex items-center gap-2">
-                      <UserCheck className="h-4 w-4 text-emerald-700" />
-                      <span className="font-semibold text-neutral-900">{detail.freelancer_name}</span>
+                      <UserCheck className="h-4 w-4 text-success" />
+                      <span className="font-semibold text-foreground">{detail.freelancer_name}</span>
                     </div>
                     {freelancerProfile?.about_me && <p>{freelancerProfile.about_me}</p>}
                     {freelancerProfile?.skills && freelancerProfile.skills.length > 0 && (
@@ -2419,7 +2419,7 @@ export function ClientProposalWorkspace() {
                         {freelancerProfile.skills.slice(0, 10).map((s) => (
                           <span
                             key={s}
-                            className="rounded-md bg-neutral-100 px-2 py-0.5 text-[11px]"
+                            className="rounded-md bg-muted px-2 py-0.5 text-[11px]"
                           >
                             {s}
                           </span>
@@ -2432,15 +2432,15 @@ export function ClientProposalWorkspace() {
                 {contextTab === 'history' && (
                   <div className="space-y-2 text-xs">
                     {detail.offers.length === 0 ? (
-                      <p className="text-neutral-500">No offers submitted yet.</p>
+                      <p className="text-muted-foreground">No offers submitted yet.</p>
                     ) : (
                       detail.offers.map((o) => (
-                        <div key={o.offer_id} className="rounded-lg border border-neutral-200 p-2">
+                        <div key={o.offer_id} className="rounded-lg border border-border p-2">
                           <div className="flex justify-between font-semibold">
                             <span>v{o.version} ({o.sender_role})</span>
                             <span>{o.decision_status}</span>
                           </div>
-                          <p className="mt-0.5 text-neutral-700">
+                          <p className="mt-0.5 text-foreground">
                             {formatCurrency(o.proposed_budget, o.currency)} · {o.proposed_duration}{' '}
                             {o.proposed_duration_unit}
                           </p>

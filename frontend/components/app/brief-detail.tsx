@@ -266,7 +266,7 @@ export function BriefDetail({ id }: { id: string }) {
             <ul className="flex flex-col gap-0.5">
               {brief.deliverables.map((d) => (
                 <li key={d.id}>
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-sm hover:bg-white/65">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-sm hover:bg-card/65">
                     <input type="checkbox" checked={d.done} onChange={() => actions.toggleDeliverable(brief.id, d.id)} className="size-3.5 accent-[var(--brand)]" />
                     <span className={cn(d.done && 'text-muted-foreground line-through')}>{d.label}</span>
                   </label>

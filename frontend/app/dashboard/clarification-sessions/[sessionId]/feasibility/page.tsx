@@ -87,7 +87,7 @@ export default function ClarificationFeasibilityPage() {
       <Link
         href={backHref}
         onClick={clearMyProjectsReturn}
-        className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
+        className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         {cameFromMyProjects(sessionId) ? 'My Projects' : user?.role === 'CLIENT' ? 'Back to project brief' : 'Back to clarification & PRD'}
@@ -101,8 +101,8 @@ export default function ClarificationFeasibilityPage() {
       )}
 
       {loading && !session ? (
-        <div role="status" className="glass-panel flex items-center justify-center gap-3 rounded-xl border p-8 text-sm text-slate-600">
-          <Loader2 className="size-5 animate-spin text-emerald-700" aria-hidden="true" />
+        <div role="status" className="glass-panel flex items-center justify-center gap-3 rounded-xl border p-8 text-sm text-muted-foreground">
+          <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
           Loading session feasibility workspace…
         </div>
       ) : (
@@ -112,7 +112,7 @@ export default function ClarificationFeasibilityPage() {
               <p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Step 4 of 6 · Feasibility</p>
               <h1 className="text-xl font-bold tracking-tight">Create the project brief before feasibility</h1>
               <p className="text-sm text-muted-foreground">The feasibility report should be grounded in the saved brief and clarification decisions. Complete the brief step first.</p>
-              <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/brief`} className="inline-flex w-fit items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50">
+              <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/brief`} className="inline-flex w-fit items-center gap-2 rounded-lg bg-card px-4 py-2.5 text-sm font-semibold text-accent-foreground shadow-sm hover:bg-accent">
                 Go to project brief <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </section>
@@ -131,11 +131,11 @@ export default function ClarificationFeasibilityPage() {
                       Review the assessment, estimates, open decisions, and delivery plan before finding a freelancer for this project.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                      <span className={`rounded-full border px-3 py-1 font-semibold ${report ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+                      <span className={`rounded-full border px-3 py-1 font-semibold ${report ? 'border-border bg-accent text-accent-foreground' : 'border-warning bg-warning-soft text-warning-foreground'}`}>
                         {report ? `Report version ${report.report_version}` : 'Feasibility report not generated'}
                       </span>
                       {report && (
-                        <span className={`rounded-full border px-3 py-1 font-semibold ${report.is_stale ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
+                        <span className={`rounded-full border px-3 py-1 font-semibold ${report.is_stale ? 'border-warning bg-warning-soft text-warning-foreground' : 'border-border bg-accent text-accent-foreground'}`}>
                           {report.is_stale ? 'Reassessment needed' : 'Current report'}
                         </span>
                       )}
@@ -146,14 +146,14 @@ export default function ClarificationFeasibilityPage() {
                       {!costProposal && <button
                         type="button"
                         onClick={() => navigate(`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/assign-freelancers`)}
-                        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50"
+                        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-card px-4 text-sm font-semibold text-accent-foreground shadow-sm hover:bg-accent"
                       >
                         Next: Find a freelancer <ArrowRight className="size-4" aria-hidden="true" />
                       </button>}
                       {reportHasRequiredConstraints && <button
                         type="button"
                         onClick={() => navigate(`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/cost-estimate`)}
-                        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50"
+                        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-accent-foreground shadow-sm hover:bg-accent"
                       >
                         {costProposal ? 'Review cost estimate' : 'Check cost estimate'} <ArrowRight className="size-4" aria-hidden="true" />
                       </button>}
@@ -184,12 +184,12 @@ export default function ClarificationFeasibilityPage() {
                             {projectBrief.brief.overview || projectBrief.brief.scope}
                           </p>
                         </div>
-                        <span className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${projectBrief.draft_status === 'approved' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+                        <span className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${projectBrief.draft_status === 'approved' ? 'border-border bg-accent text-primary' : 'border-warning bg-warning-soft text-warning-foreground'}`}>
                           {projectBrief.draft_status === 'approved' ? 'Client-approved brief' : 'Draft brief'}
                         </span>
                       </div>
                       <details className="mt-4">
-                        <summary className="w-fit cursor-pointer rounded-lg border bg-white/80 px-3 py-2 text-sm font-semibold text-foreground hover:bg-white">
+                        <summary className="w-fit cursor-pointer rounded-lg border bg-card/80 px-3 py-2 text-sm font-semibold text-foreground hover:bg-card">
                           Review full project brief
                         </summary>
                         <div className="mt-3">
@@ -214,8 +214,8 @@ export default function ClarificationFeasibilityPage() {
                 </section>
               )}
               <Suspense fallback={
-                <div role="status" className="glass-panel flex items-center justify-center gap-3 rounded-xl border p-8 text-sm text-slate-600">
-                  <Loader2 className="size-5 animate-spin text-emerald-700" aria-hidden="true" />
+                <div role="status" className="glass-panel flex items-center justify-center gap-3 rounded-xl border p-8 text-sm text-muted-foreground">
+                  <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
                   Loading feasibility dashboard…
                 </div>
               }>

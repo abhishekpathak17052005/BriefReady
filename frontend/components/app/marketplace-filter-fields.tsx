@@ -24,7 +24,7 @@ export function MarketplaceFilterFields({ filters, onChange }: {
   filters: MarketplaceFilters
   onChange: (changes: Partial<MarketplaceFilters>) => void
 }) {
-  const selectClass = 'mt-1.5 h-10 w-full min-w-0 rounded-lg border bg-white/75 px-3 text-sm font-normal text-foreground'
+  const selectClass = 'mt-1.5 h-10 w-full min-w-0 rounded-lg border bg-card/75 px-3 text-sm font-normal text-foreground'
   return (
     <>
       <label className="min-w-0 text-xs font-semibold text-foreground">

@@ -70,7 +70,7 @@ export default function DashboardHelpPage() {
           </Link>
           <Link
             href="/help-center"
-            className="rounded-lg border border-border/80 bg-white/80 px-4 py-2 text-xs font-semibold text-foreground transition hover:bg-secondary"
+            className="rounded-lg border border-border/80 bg-card/80 px-4 py-2 text-xs font-semibold text-foreground transition hover:bg-secondary"
           >
             Open Public Help Center
           </Link>

@@ -82,32 +82,32 @@ function EvidenceList({ refs }: { refs: FeasibilityEvidenceRef[] }) {
   if (!refs.length) return null
   return (
     <div className="mt-3 space-y-1.5">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         Supporting evidence
       </p>
       {refs.map((ref, idx) => (
         <div
           key={`${ref.requirement_id ?? 'ev'}-${ref.question_id ?? idx}`}
-          className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
+          className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-foreground"
         >
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-            <span className="font-mono font-semibold text-slate-700">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="font-mono font-semibold text-foreground">
               {ref.requirement_id || ref.question_id || 'Scope source'}
             </span>
             <span>· {ref.information_source.replace('_', ' ')}</span>
             {ref.verified && (
-              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <span className="rounded bg-success-soft px-1.5 py-0.5 text-[10px] font-semibold text-success">
                 Verified
               </span>
             )}
           </div>
           {ref.source_quote && (
-            <blockquote className="mt-1 whitespace-pre-wrap border-l-2 border-emerald-400 pl-2 text-slate-700">
+            <blockquote className="mt-1 whitespace-pre-wrap border-l-2 border-primary pl-2 text-foreground">
               {ref.source_quote}
             </blockquote>
           )}
           {ref.answer_excerpt && (
-            <p className="mt-1 whitespace-pre-wrap rounded bg-sky-50/70 px-2 py-1 text-sky-900">
+            <p className="mt-1 whitespace-pre-wrap rounded bg-info-soft/70 px-2 py-1 text-info">
               Client answer: {ref.answer_excerpt}
             </p>
           )}
@@ -135,66 +135,66 @@ function RecommendationBadgeCard({
   const categoryLabel = RECOMMENDATION_CATEGORY_LABELS[rec.category] ?? rec.category
   const targetDimensionLabel = RECOMMENDATION_TARGET_DIMENSION_LABELS[rec.target_dimension] ?? rec.target_dimension
   return (
-    <article className="rounded-lg border border-violet-200 bg-violet-50/40 p-4">
+    <article className="rounded-lg border border-info bg-info-soft/40 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-800">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-info">
             {categoryLabel} · {targetDimensionLabel}
           </p>
-          <h4 className="mt-0.5 text-sm font-semibold text-slate-900">{rec.title}</h4>
+          <h4 className="mt-0.5 text-sm font-semibold text-foreground">{rec.title}</h4>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#075B46]">
+        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-semibold text-primary">
           <BriefReadyAiMark className="size-3" />
           {AI_SUGGESTION_LABEL}
         </span>
       </div>
 
-      <p className="mt-2 text-sm leading-relaxed text-slate-700">{rec.recommendation}</p>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-violet-200/70 pt-3">
-        <p className="text-xs text-slate-600">
+      <p className="mt-2 text-sm leading-relaxed text-foreground">{rec.recommendation}</p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-info/70 pt-3">
+        <p className="text-xs text-muted-foreground">
           {decisionRecord?.decision && decisionRecord.decision !== 'pending'
             ? `Client decision: ${decisionRecord.decision}`
             : 'This suggestion does not change the confirmed project scope.'}
         </p>
         {!readOnly && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy || decisionRecord?.decision === 'accepted'} onClick={() => onReview('accepted')} className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">
+            <button type="button" disabled={busy || decisionRecord?.decision === 'accepted'} onClick={() => onReview('accepted')} className="rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-accent disabled:opacity-50">
               {busy ? 'Saving…' : 'Accept suggestion'}
             </button>
             {onDefer && (
-              <button type="button" disabled={busy || decisionRecord?.decision === 'deferred'} onClick={onDefer} className="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-50">
+              <button type="button" disabled={busy || decisionRecord?.decision === 'deferred'} onClick={onDefer} className="rounded-md border border-warning bg-card px-2.5 py-1.5 text-xs font-semibold text-warning-foreground hover:bg-warning-soft disabled:opacity-50">
                 Defer
               </button>
             )}
-            <button type="button" disabled={busy || decisionRecord?.decision === 'ignored'} onClick={() => onReview('ignored')} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            <button type="button" disabled={busy || decisionRecord?.decision === 'ignored'} onClick={() => onReview('ignored')} className="rounded-md border border-input bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50">
               Dismiss
             </button>
           </div>
         )}
       </div>
       {rec.plain_language_risk_addressed && (
-        <p className="mt-2 text-xs text-slate-600">
-          <strong className="text-slate-800">Risk addressed:</strong> {rec.plain_language_risk_addressed}
+        <p className="mt-2 text-xs text-muted-foreground">
+          <strong className="text-foreground">Risk addressed:</strong> {rec.plain_language_risk_addressed}
         </p>
       )}
 
       {rec.related_requirement_ids.length > 0 && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-muted-foreground">
           Related items:{' '}
-          <span className="font-mono text-slate-700">{rec.related_requirement_ids.join(', ')}</span>
+          <span className="font-mono text-foreground">{rec.related_requirement_ids.join(', ')}</span>
         </p>
       )}
 
       {rec.source_references.length > 0 && (
-        <div className="mt-2.5 border-t border-violet-200/70 pt-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <div className="mt-2.5 border-t border-info/70 pt-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Source references
           </p>
-          <ul className="mt-1 space-y-1 text-xs text-slate-600">
+          <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
             {rec.source_references.map((src) => (
               <li key={src.doc_id}>
-                <span className="font-medium text-slate-800">{src.title}</span> — {src.source}{' '}
-                <span className="font-mono text-[11px] text-slate-400">({src.doc_id})</span>
+                <span className="font-medium text-foreground">{src.title}</span> — {src.source}{' '}
+                <span className="font-mono text-[11px] text-muted-foreground">({src.doc_id})</span>
               </li>
             ))}
           </ul>
@@ -536,16 +536,16 @@ export function FeasibilityDashboard({
   )
 
   const constraintForm = shouldShowConstraintInputs && (
-    <div className="mt-4 grid gap-3 rounded-xl border-2 border-emerald-400 bg-emerald-50/70 p-4 shadow-sm sm:grid-cols-2">
-      <div className="flex items-center gap-2 border-b border-emerald-200 pb-2 sm:col-span-2">
-        <CircleDollarSign className="size-4 text-emerald-700" aria-hidden="true" />
-        <p className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+    <div className="mt-4 grid gap-3 rounded-xl border-2 border-primary bg-accent/70 p-4 shadow-sm sm:grid-cols-2">
+      <div className="flex items-center gap-2 border-b border-border pb-2 sm:col-span-2">
+        <CircleDollarSign className="size-4 text-primary" aria-hidden="true" />
+        <p className="text-xs font-bold uppercase tracking-wider text-accent-foreground">
           Optional planning inputs (commercial budget &amp; deadlines are finalized in Phase 2)
         </p>
       </div>
       <div>
-        <label htmlFor="feasibility-budget-input" className="block text-xs font-semibold text-emerald-950">
-          Reference budget <span className="font-normal text-slate-500">(optional)</span>
+        <label htmlFor="feasibility-budget-input" className="block text-xs font-semibold text-accent-foreground">
+          Reference budget <span className="font-normal text-muted-foreground">(optional)</span>
         </label>
         <div className="mt-1 grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
           <input
@@ -557,7 +557,7 @@ export function FeasibilityDashboard({
             value={budgetInput}
             onChange={(event) => setBudgetInput(event.target.value)}
             placeholder="e.g., 20000"
-            className="w-full rounded-md border-2 border-emerald-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="w-full rounded-md border-2 border-primary bg-card px-3 py-2 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <label htmlFor="feasibility-budget-currency" className="sr-only">Budget and planning currency</label>
           <select
@@ -565,15 +565,15 @@ export function FeasibilityDashboard({
             disabled={assessing}
             value={budgetCurrency}
             onChange={(event) => setBudgetCurrency(event.target.value as typeof budgetCurrency)}
-            className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="rounded-md border border-input bg-card px-2 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {SUPPORTED_BUDGET_CURRENCIES.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
           </select>
         </div>
       </div>
       <div>
-        <label htmlFor="feasibility-deadline-input" className="block text-xs font-semibold text-slate-700">
-          Target timeline or duration <span className="font-normal text-slate-500">(optional)</span>
+        <label htmlFor="feasibility-deadline-input" className="block text-xs font-semibold text-foreground">
+          Target timeline or duration <span className="font-normal text-muted-foreground">(optional)</span>
         </label>
         <input
           id="feasibility-deadline-input"
@@ -583,11 +583,11 @@ export function FeasibilityDashboard({
           value={deadlineInput}
           onChange={(event) => setDeadlineInput(event.target.value)}
           placeholder="e.g., Launch in 8 weeks or by 15 March 2027"
-          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
       <div>
-        <label htmlFor="feasibility-hourly-rate-input" className="block text-xs font-semibold text-slate-700">
+        <label htmlFor="feasibility-hourly-rate-input" className="block text-xs font-semibold text-foreground">
           Optional planning hourly rate ({budgetCurrency}/hr)
         </label>
         <input
@@ -599,10 +599,10 @@ export function FeasibilityDashboard({
           value={hourlyRateInput}
           onChange={(event) => setHourlyRateInput(event.target.value)}
           placeholder="Enter your rate; leave blank to show effort only"
-          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
-      <p className="text-xs text-slate-500 sm:col-span-2">
+      <p className="text-xs text-muted-foreground sm:col-span-2">
         Commercial budget and delivery commitments belong in Phase 2 after selecting a freelancer. You can generate technical feasibility without entering them here.
       </p>
       <div className="flex justify-end sm:col-span-2">
@@ -610,7 +610,7 @@ export function FeasibilityDashboard({
           type="button"
           disabled={assessing || readOnly}
           onClick={() => void runAssessment(Boolean(report))}
-          className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary-hover hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
         >
           {assessing ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="size-4" aria-hidden="true" />}
           {assessing
@@ -627,10 +627,10 @@ export function FeasibilityDashboard({
     <section
       id="feasibility-dashboard"
       aria-label="Feasibility validation dashboard"
-      className="relative min-w-0 scroll-mt-24 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6"
+      className="relative min-w-0 scroll-mt-24 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-6"
     >
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary ring-1 ring-border">
             <Layers className="size-5" aria-hidden="true" />
@@ -639,10 +639,10 @@ export function FeasibilityDashboard({
             <p className="text-xs font-semibold text-primary">
               Feasibility validation
             </p>
-            <h2 className="mt-0.5 text-xl font-semibold text-slate-950">
+            <h2 className="mt-0.5 text-xl font-semibold text-foreground">
               Project Feasibility &amp; Risk Analysis
             </h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               Evaluate the technical approach, project constraints, dependencies, timeline, budget, and unresolved scope decisions.
             </p>
           </div>
@@ -709,9 +709,9 @@ export function FeasibilityDashboard({
               size="sm"
               onClick={() => setShowRevisionForm((prev) => !prev)}
               disabled={submittingRevision}
-              className="border-indigo-400 bg-indigo-50 text-indigo-950 hover:bg-indigo-100"
+              className="border-info bg-info-soft text-info hover:bg-info-soft"
             >
-              <ShieldAlert className="size-4 text-indigo-700" aria-hidden="true" />
+              <ShieldAlert className="size-4 text-info" aria-hidden="true" />
               {showRevisionForm ? 'Close revision form' : 'Request Feasibility Revision'}
             </Button>
           </div>
@@ -720,11 +720,11 @@ export function FeasibilityDashboard({
         {showPlanApprovalAction && report && (
           <div className="flex items-center">
             {report.is_stale ? (
-              <span className="inline-flex h-9 items-center rounded-[9px] border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-900">
+              <span className="inline-flex h-9 items-center rounded-[9px] border border-warning bg-warning-soft px-3 text-xs font-semibold text-warning-foreground">
                 Reassess before approval
               </span>
             ) : currentUserPlanApproval ? (
-              <span className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900">
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-border bg-accent px-3 text-xs font-semibold text-accent-foreground">
                 <CheckCircle2 className="size-3.5" aria-hidden="true" /> Approved by you
               </span>
             ) : (
@@ -749,18 +749,18 @@ export function FeasibilityDashboard({
       {canManageScope && constraintForm}
 
       {report && isFreelancerView && showRevisionForm && (
-        <div className="mt-4 rounded-xl border-2 border-indigo-300 bg-indigo-50/70 p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2 border-b border-indigo-200 pb-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-indigo-950">
+        <div className="mt-4 rounded-xl border-2 border-info bg-info-soft/70 p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2 border-b border-info pb-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-info">
               Request Feasibility Revision (Version {report.report_version})
             </p>
-            <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-800 border border-indigo-200">
+            <span className="rounded bg-card px-2 py-0.5 text-[11px] font-semibold text-info border border-info">
               Does not alter client-confirmed scope
             </span>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label htmlFor="feasibility-revision-area" className="block text-xs font-semibold text-slate-800">
+              <label htmlFor="feasibility-revision-area" className="block text-xs font-semibold text-foreground">
                 Section or estimate to challenge
               </label>
               <select
@@ -768,7 +768,7 @@ export function FeasibilityDashboard({
                 value={revisionTargetArea}
                 disabled={submittingRevision}
                 onChange={(event) => setRevisionTargetArea(event.target.value as RevisionTargetArea)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-info"
               >
                 {(Object.keys(REVISION_TARGET_AREA_LABELS) as RevisionTargetArea[]).map((areaKey) => (
                   <option key={areaKey} value={areaKey}>
@@ -778,7 +778,7 @@ export function FeasibilityDashboard({
               </select>
             </div>
             <div>
-              <label htmlFor="feasibility-revision-reason" className="block text-xs font-semibold text-slate-800">
+              <label htmlFor="feasibility-revision-reason" className="block text-xs font-semibold text-foreground">
                 Why needs revision
               </label>
               <textarea
@@ -788,11 +788,11 @@ export function FeasibilityDashboard({
                 value={revisionReason}
                 onChange={(event) => setRevisionReason(event.target.value)}
                 placeholder="e.g., Payment webhook reconciliation and retry handling add backend testing effort."
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-info"
               />
             </div>
             <div>
-              <label htmlFor="feasibility-revision-suggestion" className="block text-xs font-semibold text-slate-800">
+              <label htmlFor="feasibility-revision-suggestion" className="block text-xs font-semibold text-foreground">
                 Suggested adjustment
               </label>
               <textarea
@@ -802,12 +802,12 @@ export function FeasibilityDashboard({
                 value={revisionSuggestion}
                 onChange={(event) => setRevisionSuggestion(event.target.value)}
                 placeholder="e.g., Increase backend integration estimate by 12–16 hours and add a dependency risk item."
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-info"
               />
             </div>
           </div>
           {revisionError && (
-            <p role="alert" className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-800">
+            <p role="alert" className="mt-2 rounded border border-destructive bg-destructive-soft px-3 py-1.5 text-xs text-destructive">
               {revisionError}
             </p>
           )}
@@ -816,7 +816,7 @@ export function FeasibilityDashboard({
               type="button"
               disabled={submittingRevision}
               onClick={() => setShowRevisionForm(false)}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-md border border-input bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
             >
               Cancel
             </button>
@@ -824,7 +824,7 @@ export function FeasibilityDashboard({
               type="button"
               disabled={submittingRevision}
               onClick={() => void handleRequestRevision()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-indigo-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md bg-info-soft px-3.5 py-1.5 text-xs font-semibold text-info hover:bg-info-soft disabled:opacity-50"
             >
               {submittingRevision && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
               {submittingRevision ? 'Submitting…' : 'Submit revision request'}
@@ -834,14 +834,14 @@ export function FeasibilityDashboard({
       )}
 
       {statusMessage && (
-        <p role="status" className="mt-4 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900">
-          <CheckCircle2 className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+        <p role="status" className="mt-4 flex items-center gap-2 rounded-md border border-success bg-success-soft px-3.5 py-2.5 text-sm text-success">
+          <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
           {statusMessage}
         </p>
       )}
 
       {(loadError || actionError) && (
-        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive">
           <span>{actionError || loadError}</span>
           {loadError && onRetryLoad && !actionError && (
             <button
@@ -857,15 +857,15 @@ export function FeasibilityDashboard({
 
       {/* Loading state */}
       {loading && !report && (
-        <div role="status" className="mt-6 flex items-center justify-center gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-8 text-sm text-slate-600">
-          <Loader2 className="size-5 animate-spin text-emerald-700" aria-hidden="true" />
+        <div role="status" className="mt-6 flex items-center justify-center gap-3 rounded-lg border border-border bg-muted/70 p-8 text-sm text-muted-foreground">
+          <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
           Checking saved feasibility report…
         </div>
       )}
 
       {/* Empty / Generating state */}
       {!loading && !report && assessing && (
-        <div className="mt-6 rounded-xl border border-emerald-200/80 bg-emerald-50/35">
+        <div className="mt-6 rounded-xl border border-border/80 bg-accent/35">
           <AiAnalysisLoader
             heading="Analyzing project feasibility"
             description="Evaluating confirmed requirements, technical constraints, budget and timeline inputs, and open scope risks."
@@ -874,12 +874,12 @@ export function FeasibilityDashboard({
       )}
 
       {!loading && !report && !assessing && (
-        <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 p-6 text-center sm:p-8">
-          <Layers className="mx-auto size-8 text-emerald-700" aria-hidden="true" />
-          <h3 className="mt-3 text-base font-semibold text-slate-900">
+        <div className="mt-6 rounded-lg border border-dashed border-input bg-muted/60 p-6 text-center sm:p-8">
+          <Layers className="mx-auto size-8 text-primary" aria-hidden="true" />
+          <h3 className="mt-3 text-base font-semibold text-foreground">
             No feasibility report has been generated yet
           </h3>
-          <p className="mx-auto mt-1.5 max-w-xl text-sm text-slate-600">
+          <p className="mx-auto mt-1.5 max-w-xl text-sm text-muted-foreground">
             Run a feasibility check to review technical complexity, measurable budget/timeline constraints, dependencies, conflicts, and open information gaps grounded in this session.
           </p>
           {!readOnly ? (
@@ -888,7 +888,7 @@ export function FeasibilityDashboard({
                   type="button"
                   disabled={assessing}
                   onClick={() => void runAssessment(false)}
-                  className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
                 >
                   {assessing ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="size-4" aria-hidden="true" />}
                   {assessing ? 'Generating feasibility report…' : 'Generate Feasibility Report'}
@@ -897,14 +897,14 @@ export function FeasibilityDashboard({
                   type="button"
                   disabled={assessing}
                   onClick={() => setShowConstraintInputs((prev) => !prev)}
-                  className="inline-flex items-center gap-2 rounded-md border border-emerald-300 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold text-accent-foreground transition hover:bg-accent disabled:opacity-50"
                 >
-                  <CircleDollarSign className="size-4 text-emerald-700" aria-hidden="true" />
+                  <CircleDollarSign className="size-4 text-primary" aria-hidden="true" />
                   {showConstraintInputs ? 'Hide optional planning inputs' : 'Optional planning inputs'}
                 </button>
               </div>
           ) : (
-            <p className="mt-4 text-xs font-medium text-slate-500">
+            <p className="mt-4 text-xs font-medium text-muted-foreground">
               Only the project owner or an admin can generate or refresh a feasibility assessment.
             </p>
           )}
@@ -917,13 +917,13 @@ export function FeasibilityDashboard({
           {report.is_stale && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning-soft px-4 py-3 text-sm text-warning-foreground"
             >
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">This feasibility report is stale</p>
-                  <p className="text-xs text-amber-900">
+                  <p className="text-xs text-warning-foreground">
                     {report.stale_reason || 'Clarification answers or brief scope changed since this report was generated.'}
                   </p>
                 </div>
@@ -933,7 +933,7 @@ export function FeasibilityDashboard({
                   type="button"
                   disabled={assessing}
                   onClick={() => void runAssessment(true)}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-amber-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-950 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning-foreground hover:bg-warning-soft disabled:opacity-50"
                 >
                   <RefreshCw className="size-3.5" aria-hidden="true" />
                   {assessing ? 'Reassessing…' : 'Reassess now'}
@@ -943,17 +943,17 @@ export function FeasibilityDashboard({
           )}
 
           <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[190px_minmax(0,1fr)]">
-            <label className="grid gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5 print:hidden xl:hidden">
-              <span className="text-xs font-semibold text-slate-700">Report section</span>
-              <select value={reportPageIndex} onChange={(event) => setReportPageIndex(Number(event.target.value))} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900">
+            <label className="grid gap-1.5 rounded-xl border border-border bg-muted p-2.5 print:hidden xl:hidden">
+              <span className="text-xs font-semibold text-foreground">Report section</span>
+              <select value={reportPageIndex} onChange={(event) => setReportPageIndex(Number(event.target.value))} className="min-h-11 w-full rounded-lg border border-input bg-card px-2 text-sm text-foreground">
                 {FEASIBILITY_REPORT_PAGES.map((page, index) => <option key={page} value={index}>{index + 1}. {page}</option>)}
               </select>
             </label>
             <nav
               aria-label="Feasibility report pages"
-              className="hidden self-start rounded-xl border border-slate-200 bg-slate-50/70 p-3 xl:sticky xl:top-20 xl:block print:hidden"
+              className="hidden self-start rounded-xl border border-border bg-muted/70 p-3 xl:sticky xl:top-20 xl:block print:hidden"
             >
-              <p className="px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              <p className="px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                 Report pages
               </p>
               <div className="grid gap-1.5">
@@ -965,11 +965,11 @@ export function FeasibilityDashboard({
                     onClick={() => setReportPageIndex(index)}
                     className={`flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition lg:w-full ${
                       reportPageIndex === index
-                        ? 'bg-emerald-100 font-semibold text-emerald-900 ring-1 ring-emerald-200'
-                        : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                        ? 'bg-accent font-semibold text-accent-foreground ring-1 ring-ring'
+                        : 'text-muted-foreground hover:bg-card hover:text-foreground'
                     }`}
                   >
-                    <span className="font-mono text-[10px] text-slate-400">
+                    <span className="font-mono text-[10px] text-muted-foreground">
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     <span>{page}</span>
@@ -979,13 +979,13 @@ export function FeasibilityDashboard({
             </nav>
 
             <div className="min-w-0 space-y-6">
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 print:hidden">
+              <div className="rounded-xl border border-border bg-card px-4 py-3 print:hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-800">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
                       Report page {String(reportPageIndex + 1).padStart(2, '0')} / {String(FEASIBILITY_REPORT_PAGES.length).padStart(2, '0')}
                     </p>
-                    <h3 className="mt-0.5 text-sm font-semibold text-slate-900">
+                    <h3 className="mt-0.5 text-sm font-semibold text-foreground">
                       {FEASIBILITY_REPORT_PAGES[reportPageIndex]}
                     </h3>
                   </div>
@@ -994,7 +994,7 @@ export function FeasibilityDashboard({
                       type="button"
                       disabled={reportPageIndex === 0}
                       onClick={() => setReportPageIndex((current) => Math.max(0, current - 1))}
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                     >
                       <ArrowRight className="size-3.5 rotate-180" aria-hidden="true" />
                       Previous
@@ -1003,16 +1003,16 @@ export function FeasibilityDashboard({
                       type="button"
                       disabled={reportPageIndex === FEASIBILITY_REPORT_PAGES.length - 1}
                       onClick={() => setReportPageIndex((current) => Math.min(FEASIBILITY_REPORT_PAGES.length - 1, current + 1))}
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                     >
                       Next page
                       <ArrowRight className="size-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
-                <div className="mt-3 h-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                   <div
-                    className="h-full rounded-full bg-emerald-600 transition-[width] duration-300"
+                    className="h-full rounded-full bg-primary transition-[width] duration-300"
                     style={{ width: `${((reportPageIndex + 1) / FEASIBILITY_REPORT_PAGES.length) * 100}%` }}
                   />
                 </div>
@@ -1026,9 +1026,9 @@ export function FeasibilityDashboard({
             aria-labelledby="feasibility-overall-heading"
             className={`rounded-2xl border p-3 shadow-sm sm:p-5 ${VERDICT_META[report.overall_verdict].surfaceClass}`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/80 pb-4">
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                   Overall assessment
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1037,30 +1037,30 @@ export function FeasibilityDashboard({
                   >
                     {VERDICT_META[report.overall_verdict].label}
                   </span>
-                  <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
+                  <span className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground">
                     Version {report.report_version}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       report.is_stale
-                        ? 'border border-amber-300 bg-amber-100 text-amber-900'
-                        : 'border border-emerald-200 bg-white text-emerald-800'
+                        ? 'border border-warning bg-warning-soft text-warning-foreground'
+                        : 'border border-success bg-card text-success'
                     }`}
                   >
                     {report.is_stale ? 'Stale' : 'Current'}
                   </span>
                 </div>
               </div>
-              <div className="shrink-0 rounded-lg border border-slate-200/80 bg-white/80 px-3 py-2 text-xs text-slate-600">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Assessed</p>
-                <p className="mt-0.5 font-medium text-slate-800">{formatFeasibilityDate(report.updated_at || report.created_at)}</p>
+              <div className="shrink-0 rounded-lg border border-border/80 bg-card/80 px-3 py-2 text-xs text-muted-foreground">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Assessed</p>
+                <p className="mt-0.5 font-medium text-foreground">{formatFeasibilityDate(report.updated_at || report.created_at)}</p>
               </div>
             </div>
 
             {history.length > 1 && (
-              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white/80 px-3 py-2 text-xs">
-                <History className="size-3.5 text-slate-500" aria-hidden="true" />
-                <span className="font-semibold text-slate-700">Report versions:</span>
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card/80 px-3 py-2 text-xs">
+                <History className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <span className="font-semibold text-foreground">Report versions:</span>
                 {history.map((item) => {
                   const selected = item.report_id === report.report_id
                   return (
@@ -1070,8 +1070,8 @@ export function FeasibilityDashboard({
                       onClick={() => setSelectedVersionReport(item)}
                       className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold transition ${
                         selected
-                          ? 'border-emerald-700 bg-emerald-700 text-white'
-                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-input bg-card text-foreground hover:bg-muted'
                       }`}
                     >
                       v{item.report_version}
@@ -1083,12 +1083,12 @@ export function FeasibilityDashboard({
             )}
 
             {report.estimates_provisional && (
-              <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+              <div className="mt-3 rounded-lg border border-warning bg-warning-soft px-3.5 py-2.5 text-xs text-warning-foreground">
                 <p className="font-semibold">
                   Provisional estimates: some requirements or budget/timeline constraints still need clarification.
                 </p>
                 {report.items_to_clarify && report.items_to_clarify.length > 0 && (
-                  <p className="mt-1 text-amber-900">
+                  <p className="mt-1 text-warning-foreground">
                     Open items ({report.items_to_clarify.length}): {report.items_to_clarify.slice(0, 2).join(' · ')}
                   </p>
                 )}
@@ -1096,21 +1096,21 @@ export function FeasibilityDashboard({
             )}
 
             <h3 id="feasibility-overall-heading" className="sr-only">Overall assessment</h3>
-            <p className="mt-3 text-sm leading-6 text-slate-800">
+            <p className="mt-3 text-sm leading-6 text-foreground">
               {report.verdict_summary || VERDICT_META[report.overall_verdict].description}
             </p>
             {report.plan_approval && (
-              <div className="mt-3 rounded-lg border border-slate-200 bg-white/85 px-3.5 py-2.5 text-xs">
+              <div className="mt-3 rounded-lg border border-border bg-card/85 px-3.5 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-foreground">
                     Plan approval
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`rounded-full border px-2 py-0.5 font-semibold ${
                         report.plan_approval.client_approved
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                          : 'border-slate-200 bg-slate-50 text-slate-700'
+                          ? 'border-success bg-success-soft text-success'
+                          : 'border-border bg-muted text-foreground'
                       }`}
                     >
                       Client: {report.plan_approval.client_approved ? 'Approved' : 'Pending'}
@@ -1118,21 +1118,21 @@ export function FeasibilityDashboard({
                     <span
                       className={`rounded-full border px-2 py-0.5 font-semibold ${
                         report.plan_approval.freelancer_approved
-                          ? 'border-indigo-300 bg-indigo-50 text-indigo-900'
-                          : 'border-slate-200 bg-slate-50 text-slate-700'
+                          ? 'border-info bg-info-soft text-info'
+                          : 'border-border bg-muted text-foreground'
                       }`}
                     >
                       Freelancer: {report.plan_approval.freelancer_approved ? 'Approved' : 'Pending'}
                     </span>
                   </div>
                 </div>
-                <p className="mt-1.5 text-slate-600">
+                <p className="mt-1.5 text-muted-foreground">
                   Both parties must approve this report version before work proceeds.
                 </p>
               </div>
             )}
             {report.recommendations.length > 0 && (
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Recommendations do not change confirmed scope.
               </p>
             )}
@@ -1144,7 +1144,7 @@ export function FeasibilityDashboard({
             {(printingAllPages || reportPageIndex === 1) && (
               <div className="space-y-6">
           <section aria-labelledby="feasibility-dimensions-heading">
-            <h3 id="feasibility-dimensions-heading" className="text-sm font-semibold text-slate-600">
+            <h3 id="feasibility-dimensions-heading" className="text-sm font-semibold text-muted-foreground">
               B. Feasibility dimensions
             </h3>
             <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -1154,9 +1154,9 @@ export function FeasibilityDashboard({
                 const isBudget = dim.key === 'budget'
                 const cardClass = isBudget
                   ? dim.status === 'insufficient_information' || dim.status === 'infeasible'
-                    ? 'border-2 border-amber-400 bg-amber-50/40 shadow-sm ring-2 ring-amber-400/20'
-                    : 'border-2 border-emerald-400 bg-emerald-50/40 shadow-sm ring-2 ring-emerald-500/15'
-                  : 'border border-slate-200 bg-white'
+                    ? 'border-2 border-warning bg-warning-soft/40 shadow-sm ring-2 ring-warning/20'
+                    : 'border-2 border-primary bg-accent/40 shadow-sm ring-2 ring-ring/15'
+                  : 'border border-border bg-card'
                 return (
                   <article
                     key={dim.key}
@@ -1169,13 +1169,13 @@ export function FeasibilityDashboard({
                         <span
                           className={`flex size-8 items-center justify-center rounded-lg ${
                             isBudget
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-slate-100 text-slate-700'
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-muted text-foreground'
                           }`}
                         >
                           <Icon className="size-4" aria-hidden="true" />
                         </span>
-                        <h4 className="text-sm font-semibold text-slate-900">{dim.title}</h4>
+                        <h4 className="text-sm font-semibold text-foreground">{dim.title}</h4>
                       </div>
                       <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}>
                         {statusMeta.label}
@@ -1183,16 +1183,16 @@ export function FeasibilityDashboard({
                     </div>
 
                     {dim.metaLine && (
-                      <p className="mt-2 text-xs font-medium text-slate-600">{dim.metaLine}</p>
+                      <p className="mt-2 text-xs font-medium text-muted-foreground">{dim.metaLine}</p>
                     )}
-                    <p className="mt-2 text-sm leading-relaxed text-slate-700">{dim.summary}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-foreground">{dim.summary}</p>
 
                     {dim.risks.length > 0 && (
                       <div className="mt-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                           {dim.key === 'dependencies' ? 'Identified dependencies' : 'Constraints & risks'}
                         </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-700">
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-foreground">
                           {dim.risks.map((risk, idx) => (
                             <li key={`${dim.key}-r-${idx}`}>{risk}</li>
                           ))}
@@ -1203,17 +1203,17 @@ export function FeasibilityDashboard({
                     <EvidenceList refs={dim.evidenceRefs} />
 
                     {dim.recommendations.length > 0 && (
-                      <div className="mt-3 border-t border-slate-100 pt-2.5 space-y-1.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-800">
+                      <div className="mt-3 border-t border-border pt-2.5 space-y-1.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-info">
                           Dimension recommendations
                         </p>
                         {dim.recommendations.map((rec) => (
-                          <div key={rec.id} className="rounded border border-violet-200 bg-violet-50/40 p-2 text-xs text-slate-800">
-                            <span className="mb-1 inline-block rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-violet-900 border border-violet-200">
+                          <div key={rec.id} className="rounded border border-info bg-info-soft/40 p-2 text-xs text-foreground">
+                            <span className="mb-1 inline-block rounded bg-card px-1.5 py-0.5 text-[10px] font-semibold text-info border border-info">
                               {AI_SUGGESTION_LABEL}
                             </span>
-                            <p className="font-semibold text-slate-900">{rec.title}</p>
-                            <p className="mt-0.5 text-slate-700">{rec.recommendation}</p>
+                            <p className="font-semibold text-foreground">{rec.title}</p>
+                            <p className="mt-0.5 text-foreground">{rec.recommendation}</p>
                           </div>
                         ))}
                       </div>
@@ -1230,21 +1230,21 @@ export function FeasibilityDashboard({
             {(printingAllPages || reportPageIndex === 2) && (
               <div className="space-y-6">
           <section aria-labelledby="feasibility-constraints-heading">
-            <h3 id="feasibility-constraints-heading" className="text-sm font-semibold text-slate-600">
+            <h3 id="feasibility-constraints-heading" className="text-sm font-semibold text-muted-foreground">
               C. Budget and timeline constraints
             </h3>
             <div className="mt-3 grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <div className="rounded-xl border border-border bg-muted/60 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-slate-900">Budget analysis</h4>
-                  <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 border border-slate-200">
+                  <h4 className="text-sm font-semibold text-foreground">Budget analysis</h4>
+                  <span className="rounded bg-card px-2 py-0.5 text-xs font-semibold text-foreground border border-border">
                     {report.budget_feasibility.budget_provided ? 'Measurable budget provided' : 'Not measurable'}
                   </span>
                 </div>
                 <dl className="mt-3 space-y-2 text-sm">
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Stated numeric budget</dt>
-                    <dd className="mt-0.5 font-medium text-slate-900">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stated numeric budget</dt>
+                    <dd className="mt-0.5 font-medium text-foreground">
                       {report.budget_feasibility.budget_provided && report.budget_feasibility.stated_budget
                         ? report.budget_feasibility.stated_budget
                         : 'No measurable budget specified'}
@@ -1252,19 +1252,19 @@ export function FeasibilityDashboard({
                   </div>
                   {!report.budget_feasibility.budget_provided && report.budget_feasibility.vague_preference_noted && (
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-warning-foreground">
                         Qualitative preference only (not a numeric budget)
                       </dt>
-                      <dd className="mt-0.5 rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
+                      <dd className="mt-0.5 rounded border border-warning bg-warning-soft px-2.5 py-1.5 text-xs text-warning-foreground">
                         “{report.budget_feasibility.vague_preference_noted}”
                       </dd>
                     </div>
                   )}
                   {report.budget_feasibility.cost_drivers.length > 0 && (
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Identified cost drivers</dt>
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identified cost drivers</dt>
                       <dd>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-foreground">
                           {report.budget_feasibility.cost_drivers.map((item, idx) => <li key={idx}>{item}</li>)}
                         </ul>
                       </dd>
@@ -1276,17 +1276,17 @@ export function FeasibilityDashboard({
                 )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <div className="rounded-xl border border-border bg-muted/60 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-slate-900">Timeline analysis</h4>
-                  <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 border border-slate-200">
+                  <h4 className="text-sm font-semibold text-foreground">Timeline analysis</h4>
+                  <span className="rounded bg-card px-2 py-0.5 text-xs font-semibold text-foreground border border-border">
                     {report.timeline_feasibility.deadline_provided ? 'Measurable deadline provided' : 'Not measurable'}
                   </span>
                 </div>
                 <dl className="mt-3 space-y-2 text-sm">
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Stated deadline / duration</dt>
-                    <dd className="mt-0.5 font-medium text-slate-900">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stated deadline / duration</dt>
+                    <dd className="mt-0.5 font-medium text-foreground">
                       {report.timeline_feasibility.deadline_provided && report.timeline_feasibility.stated_deadline
                         ? report.timeline_feasibility.stated_deadline
                         : 'No measurable deadline specified'}
@@ -1294,19 +1294,19 @@ export function FeasibilityDashboard({
                   </div>
                   {!report.timeline_feasibility.deadline_provided && report.timeline_feasibility.vague_preference_noted && (
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-warning-foreground">
                         Qualitative preference only (not a fixed deadline)
                       </dt>
-                      <dd className="mt-0.5 rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
+                      <dd className="mt-0.5 rounded border border-warning bg-warning-soft px-2.5 py-1.5 text-xs text-warning-foreground">
                         “{report.timeline_feasibility.vague_preference_noted}”
                       </dd>
                     </div>
                   )}
                   {report.timeline_feasibility.critical_path_risks.length > 0 && (
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Critical-path constraints</dt>
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Critical-path constraints</dt>
                       <dd>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-foreground">
                           {report.timeline_feasibility.critical_path_risks.map((item, idx) => <li key={idx}>{item}</li>)}
                         </ul>
                       </dd>
@@ -1322,22 +1322,22 @@ export function FeasibilityDashboard({
 
           {/* D. Risks and Conflicts */}
           <section aria-labelledby="feasibility-risks-heading">
-            <h3 id="feasibility-risks-heading" className="text-sm font-semibold text-slate-600">
+            <h3 id="feasibility-risks-heading" className="text-sm font-semibold text-muted-foreground">
               D. Risks and conflicts
             </h3>
             {risks.length > 3 && (
               <button
                 type="button"
-                className="mt-2 text-xs font-semibold text-emerald-800 underline underline-offset-2"
+                className="mt-2 text-xs font-semibold text-primary underline underline-offset-2"
                 onClick={() => setShowAllRisks((shown) => !shown)}
               >
                 {showAllRisks ? 'Show top three' : `Show all ${risks.length} risks`}
               </button>
             )}
             {risks.length > 0 ? (
-              <div className="mt-3 responsive-table rounded-xl border border-slate-200">
+              <div className="mt-3 responsive-table rounded-xl border border-border">
                 <table role="table" className="w-full border-collapse text-left text-sm">
-                  <thead role="rowgroup" className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                  <thead role="rowgroup" className="bg-muted text-[11px] uppercase tracking-wider text-muted-foreground">
                     <tr role="row">
                       <th role="columnheader" className="px-3 py-2.5 font-semibold">Risk / conflict</th>
                       <th role="columnheader" className="w-24 px-3 py-2.5 font-semibold">Severity</th>
@@ -1346,37 +1346,37 @@ export function FeasibilityDashboard({
                       <th role="columnheader" className="px-3 py-2.5 font-semibold">Suggested mitigation</th>
                     </tr>
                   </thead>
-                  <tbody role="rowgroup" className="divide-y divide-slate-100 bg-white">
+                  <tbody role="rowgroup" className="divide-y divide-slate-100 bg-card">
                     {visibleRisks.map((risk) => {
                       const sev = RISK_SEVERITY_META[risk.severity]
                       return (
                         <tr role="row" key={risk.id} className="align-top">
                           <td role="cell" className="px-3 py-3">
-                            <p className="font-semibold text-slate-900">{risk.title}</p>
-                            <p className="font-mono text-[11px] text-slate-500">{risk.id} · {risk.dimension}</p>
+                            <p className="font-semibold text-foreground">{risk.title}</p>
+                            <p className="font-mono text-[11px] text-muted-foreground">{risk.id} · {risk.dimension}</p>
                           </td>
                           <td role="cell" data-label="Severity" className="px-3 py-3">
                             <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${sev.badgeClass}`}>
                               {sev.label}
                             </span>
                           </td>
-                          <td role="cell" data-label="Description and impact" className="px-3 py-3 text-xs leading-relaxed text-slate-700">
-                            <p className="font-medium text-slate-900">{risk.description}</p>
-                            <p className="mt-1 text-slate-600">{risk.impact}</p>
+                          <td role="cell" data-label="Description and impact" className="px-3 py-3 text-xs leading-relaxed text-foreground">
+                            <p className="font-medium text-foreground">{risk.description}</p>
+                            <p className="mt-1 text-muted-foreground">{risk.impact}</p>
                           </td>
-                          <td role="cell" data-label="Related items" className="px-3 py-3 font-mono text-xs text-slate-600">
+                          <td role="cell" data-label="Related items" className="px-3 py-3 font-mono text-xs text-muted-foreground">
                             {risk.relatedRequirementIds.length ? risk.relatedRequirementIds.join(', ') : 'General scope'}
                           </td>
-                          <td role="cell" data-label="Suggested mitigation" className="px-3 py-3 text-xs leading-relaxed text-slate-700">
+                          <td role="cell" data-label="Suggested mitigation" className="px-3 py-3 text-xs leading-relaxed text-foreground">
                             {risk.mitigation ? (
                               <div>
-                                <span className="mb-1 inline-block rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-900 border border-violet-200">
+                                <span className="mb-1 inline-block rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-semibold text-info border border-info">
                                   {AI_SUGGESTION_LABEL}
                                 </span>
                                 <p>{risk.mitigation}</p>
                               </div>
                             ) : (
-                              <span className="text-slate-400">No mitigation suggestion recorded.</span>
+                              <span className="text-muted-foreground">No mitigation suggestion recorded.</span>
                             )}
                           </td>
                         </tr>
@@ -1386,7 +1386,7 @@ export function FeasibilityDashboard({
                 </table>
               </div>
             ) : (
-              <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-600">
+              <p className="mt-3 rounded-lg border border-dashed border-border bg-muted/60 p-4 text-sm text-muted-foreground">
                 No delivery risks or requirement conflicts are recorded in this report.
               </p>
             )}
@@ -1400,10 +1400,10 @@ export function FeasibilityDashboard({
               <div className="space-y-6">
           <section aria-labelledby="feasibility-recommendations-heading">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 id="feasibility-recommendations-heading" className="text-sm font-semibold text-slate-600">
+              <h3 id="feasibility-recommendations-heading" className="text-sm font-semibold text-muted-foreground">
                 E. Recommendations
               </h3>
-              <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-violet-900">
+              <span className="rounded-full border border-info bg-info-soft px-2.5 py-0.5 text-[11px] font-semibold text-info">
                 Advisory only — separate from confirmed requirements
               </span>
             </div>
@@ -1423,19 +1423,19 @@ export function FeasibilityDashboard({
                 ))}
               </div>
             ) : (
-              <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-600">
+              <p className="mt-3 rounded-lg border border-dashed border-border bg-muted/60 p-4 text-sm text-muted-foreground">
                 No AI recommendations were generated for this report.
               </p>
             )}
-            {reviewError && <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{reviewError}</p>}
+            {reviewError && <p role="alert" className="mt-3 rounded-md border border-destructive bg-destructive-soft px-3 py-2 text-xs text-destructive">{reviewError}</p>}
 
             {knowledgeSources.length > 0 && (
-              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600">
-                <p className="font-semibold text-slate-800">Knowledge references consulted</p>
+              <div className="mt-3 rounded-lg border border-border bg-muted/70 p-3 text-xs text-muted-foreground">
+                <p className="font-semibold text-foreground">Knowledge references consulted</p>
                 <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                   {knowledgeSources.map((src) => (
                     <li key={src.doc_id}>
-                      {src.title} <span className="font-mono text-[11px] text-slate-400">({src.doc_id})</span>
+                      {src.title} <span className="font-mono text-[11px] text-muted-foreground">({src.doc_id})</span>
                     </li>
                   ))}
                 </ul>
@@ -1445,7 +1445,7 @@ export function FeasibilityDashboard({
 
           {/* F. Missing Information */}
           <section aria-labelledby="feasibility-missing-heading">
-            <h3 id="feasibility-missing-heading" className="text-sm font-semibold text-slate-600">
+            <h3 id="feasibility-missing-heading" className="text-sm font-semibold text-muted-foreground">
               F. Missing information &amp; open clarification gaps
             </h3>
             {missingItems.length > 0 ? (
@@ -1453,14 +1453,14 @@ export function FeasibilityDashboard({
                 {missingItems.map((item) => (
                   <li
                     key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/50 px-4 py-3 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning-soft/50 px-4 py-3 text-sm"
                   >
                     <div className="flex items-start gap-2.5">
-                      <HelpCircle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
+                      <HelpCircle className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden="true" />
                       <div>
-                        <p className="font-medium text-slate-900">{item.gap}</p>
+                        <p className="font-medium text-foreground">{item.gap}</p>
                         {item.requirementId && (
-                          <p className="mt-0.5 font-mono text-xs text-slate-500">
+                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                             Related decision: {item.requirementId}
                           </p>
                         )}
@@ -1471,7 +1471,7 @@ export function FeasibilityDashboard({
                         <button
                           type="button"
                           onClick={() => onJumpToQuestion(item.question!.id)}
-                          className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                          className="inline-flex items-center gap-1 rounded-md border border-warning bg-card px-2.5 py-1.5 text-xs font-semibold text-warning-foreground hover:bg-warning-soft"
                         >
                           Answer question
                           <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1479,7 +1479,7 @@ export function FeasibilityDashboard({
                       ) : (
                         <a
                           href="#clarification-session"
-                          className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                          className="inline-flex items-center gap-1 rounded-md border border-warning bg-card px-2.5 py-1.5 text-xs font-semibold text-warning-foreground hover:bg-warning-soft"
                         >
                           Open clarification
                           <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1488,7 +1488,7 @@ export function FeasibilityDashboard({
                     ) : (
                       <a
                         href="#clarification-session"
-                        className="text-xs font-semibold text-amber-900 underline underline-offset-2"
+                        className="text-xs font-semibold text-warning-foreground underline underline-offset-2"
                       >
                         Review clarification session
                       </a>
@@ -1497,7 +1497,7 @@ export function FeasibilityDashboard({
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-600">
+              <p className="mt-3 rounded-lg border border-dashed border-border bg-muted/60 p-4 text-sm text-muted-foreground">
                 No blocking information gaps were flagged in this feasibility assessment.
               </p>
             )}
@@ -1510,28 +1510,28 @@ export function FeasibilityDashboard({
               <div className="space-y-6">
             <section aria-labelledby="feasibility-cost-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 id="feasibility-cost-heading" className="text-sm font-semibold text-slate-600">
+                <h3 id="feasibility-cost-heading" className="text-sm font-semibold text-muted-foreground">
                   G. Effort &amp; cost breakdown
                 </h3>
                 {report.cost_estimate.provisional && (
-                  <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                  <span className="rounded-full border border-warning bg-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-warning-foreground">
                     Provisional planning range
                   </span>
                 )}
               </div>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs font-semibold text-slate-500">Estimated Build Effort</p>
-                  <p className="mt-1 text-lg font-bold text-slate-900">
+                <div className="rounded-xl border border-border bg-muted/70 p-4">
+                  <p className="text-xs font-semibold text-muted-foreground">Estimated Build Effort</p>
+                  <p className="mt-1 text-lg font-bold text-foreground">
                     {report.cost_estimate.effort_estimate_available === false
                       ? 'Not available until scope is confirmed'
                       : `${report.cost_estimate.total_effort_hours_min}–${report.cost_estimate.total_effort_hours_max} hrs`}
                   </p>
                 </div>
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
-                  <p className="text-xs font-semibold text-emerald-800">Estimated Build Cost</p>
-                  <p className="mt-1 text-lg font-bold text-slate-950">
+                <div className="rounded-xl border border-border bg-accent/50 p-4">
+                  <p className="text-xs font-semibold text-primary">Estimated Build Cost</p>
+                  <p className="mt-1 text-lg font-bold text-foreground">
                     {report.cost_estimate.effort_estimate_available === false
                       ? 'Not available until scope is confirmed'
                       : report.cost_estimate.build_cost_min !== null && report.cost_estimate.build_cost_max !== null && report.cost_estimate.currency
@@ -1539,27 +1539,27 @@ export function FeasibilityDashboard({
                       : 'Rate card not configured'}
                   </p>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs font-semibold text-slate-500">Recurring Infra &amp; 3rd-Party (Est.)</p>
-                  <p className="mt-1 text-lg font-bold text-slate-900">
+                <div className="rounded-xl border border-border bg-muted/70 p-4">
+                  <p className="text-xs font-semibold text-muted-foreground">Recurring Infra &amp; 3rd-Party (Est.)</p>
+                  <p className="mt-1 text-lg font-bold text-foreground">
                     {report.cost_estimate.recurring_expenses.length === 0
                       ? 'No recurring providers confirmed'
                       : report.cost_estimate.recurring_monthly_min !== null && report.cost_estimate.recurring_monthly_max !== null && report.cost_estimate.currency
                       ? formatCurrencyRange(report.cost_estimate.recurring_monthly_min, report.cost_estimate.recurring_monthly_max, report.cost_estimate.currency)
                       : 'Provider quote required'}
-                    {report.cost_estimate.recurring_expenses.length > 0 && <span className="text-xs font-normal text-slate-600"> / mo</span>}
+                    {report.cost_estimate.recurring_expenses.length > 0 && <span className="text-xs font-normal text-muted-foreground"> / mo</span>}
                   </p>
                 </div>
               </div>
 
               {report.cost_estimate.effort_estimate_available === false ? (
-                <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-4 text-sm text-slate-600">
+                <p className="mt-3 rounded-lg border border-dashed border-border bg-muted/60 p-4 text-sm text-muted-foreground">
                   Workstream estimates will appear after at least one requirement or client decision is confirmed.
                 </p>
               ) : (
-              <div className="mt-3 responsive-table rounded-xl border border-slate-200">
+              <div className="mt-3 responsive-table rounded-xl border border-border">
                 <table role="table" className="w-full border-collapse text-left text-sm">
-                  <thead role="rowgroup" className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                  <thead role="rowgroup" className="bg-muted text-[11px] uppercase tracking-wider text-muted-foreground">
                     <tr role="row">
                       <th role="columnheader" className="px-3 py-2.5 font-semibold">Workstream</th>
                       <th role="columnheader" className="px-3 py-2.5 font-semibold">Scope status</th>
@@ -1568,38 +1568,38 @@ export function FeasibilityDashboard({
                       <th role="columnheader" className="px-3 py-2.5 font-semibold">Basis</th>
                     </tr>
                   </thead>
-                  <tbody role="rowgroup" className="divide-y divide-slate-100 bg-white">
+                  <tbody role="rowgroup" className="divide-y divide-slate-100 bg-card">
                     {visibleCostItems.map((item) => (
                       <tr role="row" key={item.category} className="align-top">
                         <td role="cell" className="px-3 py-2.5">
-                          <p className="font-semibold text-slate-900">{item.label}</p>
-                          <p className="text-xs text-slate-600">{item.description}</p>
+                          <p className="font-semibold text-foreground">{item.label}</p>
+                          <p className="text-xs text-muted-foreground">{item.description}</p>
                         </td>
                         <td role="cell" data-label="Scope status" className="px-3 py-2.5 text-xs">
                           <span
                             className={`inline-flex rounded-full border px-2 py-0.5 font-semibold ${
                               item.necessity === 'required'
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                : 'border-slate-200 bg-slate-50 text-slate-700'
+                                ? 'border-success bg-success-soft text-success'
+                                : 'border-border bg-muted text-foreground'
                             }`}
                           >
                             {item.is_recurring ? 'Optional recurring' : item.necessity}
                           </span>
                         </td>
-                        <td role="cell" data-label="Hours" className="px-3 py-2.5 font-mono text-xs text-slate-700">
+                        <td role="cell" data-label="Hours" className="px-3 py-2.5 font-mono text-xs text-foreground">
                           {report.cost_estimate?.effort_estimate_available === false
                             ? 'Not estimated · scope unconfirmed'
                             : item.necessity === 'optional' && item.effort_hours_max === 0
                               ? 'Not included in confirmed scope'
                               : `${item.effort_hours_min}–${item.effort_hours_max}h${item.hourly_rate !== null && item.currency ? ` @ ${item.currency} ${item.hourly_rate}/h` : ' · rate not configured'}`}
                         </td>
-                        <td role="cell" data-label="Cost range" className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-900">
+                        <td role="cell" data-label="Cost range" className="px-3 py-2.5 font-mono text-xs font-semibold text-foreground">
                           {item.cost_min !== null && item.cost_max !== null && item.currency
                             ? formatCurrencyRange(item.cost_min, item.cost_max, item.currency)
                             : 'Not priced'}
                           {item.is_recurring ? '/mo' : ''}
                         </td>
-                        <td role="cell" data-label="Basis" className="px-3 py-2.5 text-xs text-slate-600">{item.calculation_basis}</td>
+                        <td role="cell" data-label="Basis" className="px-3 py-2.5 text-xs text-muted-foreground">{item.calculation_basis}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1608,13 +1608,13 @@ export function FeasibilityDashboard({
               )}
 
               {report.cost_estimate.recurring_expenses.length > 0 && (
-                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
-                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Recurring costs and provider charges</h4>
+                <div className="mt-3 rounded-lg border border-border bg-muted/60 p-3.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recurring costs and provider charges</h4>
                   <ul className="mt-2 space-y-2">
                     {report.cost_estimate.recurring_expenses.map((item) => (
                       <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 text-xs">
-                        <div><p className="font-semibold text-slate-800">{item.name}{item.is_optional ? ' · optional' : ''}</p><p className="mt-0.5 text-slate-600">{item.reason}</p></div>
-                        <span className="font-semibold text-slate-700">
+                        <div><p className="font-semibold text-foreground">{item.name}{item.is_optional ? ' · optional' : ''}</p><p className="mt-0.5 text-muted-foreground">{item.reason}</p></div>
+                        <span className="font-semibold text-foreground">
                           {item.pricing_status === 'configured' && item.monthly_cost_min !== null && item.monthly_cost_max !== null && item.currency
                             ? `${formatCurrencyRange(item.monthly_cost_min, item.monthly_cost_max, item.currency)} / mo`
                             : 'Quote required'}
@@ -1627,16 +1627,16 @@ export function FeasibilityDashboard({
 
               {(report.cost_estimate.assumptions.length > 0 || report.cost_estimate.exclusions.length > 0) && (
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-xs text-slate-700">
-                    <p className="font-semibold text-slate-900">Assumptions</p>
+                  <div className="rounded-lg border border-border bg-muted/70 p-3.5 text-xs text-foreground">
+                    <p className="font-semibold text-foreground">Assumptions</p>
                     <ul className="mt-1.5 list-disc space-y-1 pl-4">
                       {report.cost_estimate.assumptions.map((entry, idx) => (
                         <li key={idx}>{entry}</li>
                       ))}
                     </ul>
                   </div>
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-xs text-slate-700">
-                    <p className="font-semibold text-slate-900">Exclusions (separate from build quote)</p>
+                  <div className="rounded-lg border border-border bg-muted/70 p-3.5 text-xs text-foreground">
+                    <p className="font-semibold text-foreground">Exclusions (separate from build quote)</p>
                     <ul className="mt-1.5 list-disc space-y-1 pl-4">
                       {report.cost_estimate.exclusions.map((entry, idx) => (
                         <li key={idx}>{entry}</li>
@@ -1646,12 +1646,12 @@ export function FeasibilityDashboard({
                 </div>
               )}
 
-              <p className="mt-2 text-xs text-slate-500">{report.cost_estimate.disclaimer}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{report.cost_estimate.disclaimer}</p>
             </section>
               </div>
             )}
             {(printingAllPages || reportPageIndex === 4) && userRole !== 'FREELANCER' && !report.cost_estimate && (
-              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
+              <p className="rounded-lg border border-dashed border-border bg-muted/70 p-4 text-sm text-muted-foreground">
                 Cost estimates are not available in this report.
               </p>
             )}
@@ -1663,18 +1663,18 @@ export function FeasibilityDashboard({
             <section aria-labelledby="feasibility-timeline-plan-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 id="feasibility-timeline-plan-heading" className="text-sm font-semibold text-slate-600">
+                  <h3 id="feasibility-timeline-plan-heading" className="text-sm font-semibold text-muted-foreground">
                     H. Delivery timeline, milestones &amp; plan approval
                   </h3>
-                  <p className="mt-1 text-xs text-slate-600">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {report.timeline_plan.plan_available === false
                       ? 'A delivery plan will be available after project scope is confirmed.'
-                      : <>Estimated duration: <strong className="text-slate-900">{report.timeline_plan.total_duration_weeks_min}–{report.timeline_plan.total_duration_weeks_max} weeks</strong> across {report.timeline_plan.milestones.length} scope-driven milestones.</>}
+                      : <>Estimated duration: <strong className="text-foreground">{report.timeline_plan.total_duration_weeks_min}–{report.timeline_plan.total_duration_weeks_max} weeks</strong> across {report.timeline_plan.milestones.length} scope-driven milestones.</>}
                   </p>
                 </div>
 
                 {effectiveCanApprovePlan && report.is_stale ? (
-                  <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                  <p role="status" className="rounded-md border border-warning bg-warning-soft px-3 py-2 text-xs font-medium text-warning-foreground">
                     {userRole === 'FREELANCER'
                       ? 'This report is stale. The project owner must reassess it before plan approval.'
                       : 'This report is stale. Reassess it before approving the plan.'}
@@ -1684,24 +1684,24 @@ export function FeasibilityDashboard({
 
               <div className="mt-3 grid gap-3 md:grid-cols-2">
                 {report.timeline_plan.milestones.map((ms) => (
-                  <article key={ms.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                  <article key={ms.id} className="rounded-xl border border-border bg-card p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="font-mono text-[11px] font-semibold uppercase text-emerald-800">
+                        <p className="font-mono text-[11px] font-semibold uppercase text-primary">
                           {ms.id} · {ms.duration_weeks_min}–{ms.duration_weeks_max} wks
                         </p>
-                        <h4 className="mt-0.5 text-sm font-semibold text-slate-900">{ms.name}</h4>
+                        <h4 className="mt-0.5 text-sm font-semibold text-foreground">{ms.name}</h4>
                       </div>
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                      <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                         Suggested split: {ms.suggested_payment_percentage}%
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{ms.description}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{ms.description}</p>
 
                     {ms.deliverables.length > 0 && (
                       <div className="mt-2.5 text-xs">
-                        <p className="font-semibold text-slate-800">Deliverables</p>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+                        <p className="font-semibold text-foreground">Deliverables</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-foreground">
                           {ms.deliverables.map((d, idx) => (
                             <li key={idx}>{d}</li>
                           ))}
@@ -1711,8 +1711,8 @@ export function FeasibilityDashboard({
 
                     {ms.acceptance_criteria.length > 0 && (
                       <div className="mt-2.5 text-xs">
-                        <p className="font-semibold text-slate-800">Acceptance criteria</p>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+                        <p className="font-semibold text-foreground">Acceptance criteria</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-foreground">
                           {ms.acceptance_criteria.map((ac, idx) => (
                             <li key={idx}>{ac}</li>
                           ))}
@@ -1721,7 +1721,7 @@ export function FeasibilityDashboard({
                     )}
 
                     {ms.dependencies.length > 0 && (
-                      <p className="mt-2 text-[11px] text-slate-500">
+                      <p className="mt-2 text-[11px] text-muted-foreground">
                         <Clock className="mr-1 inline size-3" aria-hidden="true" />
                         Depends on: {ms.dependencies.join(', ')}
                       </p>
@@ -1730,7 +1730,7 @@ export function FeasibilityDashboard({
                 ))}
               </div>
 
-              <p className="mt-2.5 text-xs text-slate-500">
+              <p className="mt-2.5 text-xs text-muted-foreground">
                 {report.timeline_plan.payment_disclaimer}
               </p>
             </section>
@@ -1741,10 +1741,10 @@ export function FeasibilityDashboard({
             <section aria-labelledby="feasibility-revisions-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 id="feasibility-revisions-heading" className="text-sm font-semibold text-slate-600">
+                  <h3 id="feasibility-revisions-heading" className="text-sm font-semibold text-muted-foreground">
                     I. Collaborative revision requests
                   </h3>
-                  <p className="mt-1 text-xs text-slate-600">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {isFreelancerView
                       ? 'Suggest effort, risk, dependency, budget, or milestone revisions for the client to review without modifying confirmed client requirements.'
                       : 'Revision challenges raised by the assigned freelancer. If you change scope, budget, or timeline to address a request, run Reassess to create a new version for mutual re-approval.'}
@@ -1754,7 +1754,7 @@ export function FeasibilityDashboard({
                   <button
                     type="button"
                     onClick={() => setShowRevisionForm(true)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-900 hover:bg-indigo-100"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-info bg-info-soft px-3 py-1.5 text-xs font-semibold text-info hover:bg-info-soft"
                   >
                     <ShieldAlert className="size-3.5" aria-hidden="true" />
                     Request Feasibility Revision
@@ -1763,7 +1763,7 @@ export function FeasibilityDashboard({
               </div>
 
               {revisionError && !showRevisionForm && (
-                <p role="alert" className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                <p role="alert" className="mt-2 rounded border border-destructive bg-destructive-soft px-3 py-2 text-xs text-destructive">
                   {revisionError}
                 </p>
               )}
@@ -1774,13 +1774,13 @@ export function FeasibilityDashboard({
                     const statusMeta = REVISION_STATUS_META[entry.status] ?? REVISION_STATUS_META.open
                     const busy = resolvingRevisionId === entry.id
                     return (
-                      <li key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
+                      <li key={entry.id} className="rounded-xl border border-border bg-muted/70 p-4 text-xs">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <p className="font-mono text-[11px] font-semibold text-slate-600">
+                            <p className="font-mono text-[11px] font-semibold text-muted-foreground">
                               {entry.id} · {REVISION_TARGET_AREA_LABELS[entry.target_area] ?? entry.target_area} · v{entry.report_version}
                             </p>
-                            <p className="mt-0.5 text-xs font-medium text-slate-800">
+                            <p className="mt-0.5 text-xs font-medium text-foreground">
                               Raised by {entry.requested_by_name} ({entry.requested_by_role.toLowerCase()})
                             </p>
                           </div>
@@ -1789,22 +1789,22 @@ export function FeasibilityDashboard({
                           </span>
                         </div>
                         <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                          <div className="rounded border border-slate-200 bg-white p-2.5">
-                            <p className="font-semibold text-slate-700">Reason</p>
-                            <p className="mt-0.5 text-slate-700">{entry.reason}</p>
+                          <div className="rounded border border-border bg-card p-2.5">
+                            <p className="font-semibold text-foreground">Reason</p>
+                            <p className="mt-0.5 text-foreground">{entry.reason}</p>
                           </div>
-                          <div className="rounded border border-indigo-200 bg-indigo-50/40 p-2.5">
-                            <p className="font-semibold text-indigo-950">Suggested correction</p>
-                            <p className="mt-0.5 text-slate-700">{entry.suggested_correction}</p>
+                          <div className="rounded border border-info bg-info-soft/40 p-2.5">
+                            <p className="font-semibold text-info">Suggested correction</p>
+                            <p className="mt-0.5 text-foreground">{entry.suggested_correction}</p>
                           </div>
                         </div>
                         {entry.client_response_note && (
-                          <p className="mt-2 rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-emerald-950">
+                          <p className="mt-2 rounded border border-border bg-accent/70 px-2.5 py-1.5 text-accent-foreground">
                             <strong>Client note:</strong> {entry.client_response_note}
                           </p>
                         )}
                         {canManageScope && entry.status === 'open' && (
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
                             <input
                               type="text"
                               disabled={busy}
@@ -1817,14 +1817,14 @@ export function FeasibilityDashboard({
                               }
                               placeholder="Optional client response note…"
                               aria-label={`Response note for ${entry.id}`}
-                              className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-w-[14rem]"
+                              className="min-w-0 flex-1 rounded-md border border-input bg-card px-2.5 py-1.5 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-w-[14rem]"
                             />
                             <div className="flex flex-wrap gap-2">
                               <button
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void handleResolveRevision(entry, 'addressed')}
-                                className="rounded-md border border-emerald-300 bg-white px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                                className="rounded-md border border-border bg-card px-2.5 py-1.5 font-semibold text-primary hover:bg-accent disabled:opacity-50"
                               >
                                 {busy ? 'Saving…' : 'Mark addressed'}
                               </button>
@@ -1832,7 +1832,7 @@ export function FeasibilityDashboard({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void handleResolveRevision(entry, 'dismissed')}
-                                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                className="rounded-md border border-input bg-card px-2.5 py-1.5 font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                               >
                                 Dismiss revision
                               </button>
@@ -1844,7 +1844,7 @@ export function FeasibilityDashboard({
                   })}
                 </ul>
               ) : (
-                <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-4 text-xs text-slate-600">
+                <p className="mt-3 rounded-lg border border-dashed border-border bg-muted/60 p-4 text-xs text-muted-foreground">
                   No feasibility revision requests have been raised on report v{report.report_version} yet.
                 </p>
               )}
@@ -1853,7 +1853,7 @@ export function FeasibilityDashboard({
           {(printingAllPages || reportPageIndex === 5) &&
             !report.timeline_plan &&
             !((report.revision_requests?.length ?? 0) > 0 || isFreelancerView) && (
-              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
+              <p className="rounded-lg border border-dashed border-border bg-muted/70 p-4 text-sm text-muted-foreground">
                 A delivery plan and collaboration review are not available in this report.
               </p>
             )}
@@ -1866,19 +1866,19 @@ export function FeasibilityDashboard({
                   type="button"
                   disabled={reportPageIndex === 0}
                   onClick={() => setReportPageIndex((current) => Math.max(0, current - 1))}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-1.5 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   <ArrowRight className="size-3.5 rotate-180" aria-hidden="true" />
                   Previous page
                 </button>
-                <span className="col-span-2 row-start-2 text-center text-xs text-slate-500">
+                <span className="col-span-2 row-start-2 text-center text-xs text-muted-foreground">
                   {String(reportPageIndex + 1).padStart(2, '0')} of {String(FEASIBILITY_REPORT_PAGES.length).padStart(2, '0')}
                 </span>
                 <button
                   type="button"
                   disabled={reportPageIndex === FEASIBILITY_REPORT_PAGES.length - 1}
                   onClick={() => setReportPageIndex((current) => Math.min(FEASIBILITY_REPORT_PAGES.length - 1, current + 1))}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   Next page
                   <ArrowRight className="size-3.5" aria-hidden="true" />

@@ -51,7 +51,7 @@ function ChartCard({ title, description, children, className }: { title: string;
 export function RequirementMixChart({ briefs }: { briefs: Brief[] }) {
   const all = briefs.flatMap((b) => b.requirements)
   const data = [
-    { name: 'Confirmed', value: all.filter((r) => r.status === 'confirmed').length, color: COLORS.brand },
+    { name: 'Confirmed', value: all.filter((r) => r.status === 'confirmed').length, color: 'var(--success)' },
     { name: 'Unclear', value: all.filter((r) => r.status === 'unclear').length, color: COLORS.warning },
     { name: 'Missing', value: all.filter((r) => r.status === 'missing').length, color: COLORS.soft },
   ]
@@ -160,7 +160,7 @@ export function ScopeTimelineChart({ briefs }: { briefs: Brief[] }) {
             <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: 'var(--muted-foreground)' }} />
             <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} tick={{ fill: 'var(--muted-foreground)' }} />
             <Tooltip {...tooltipStyle} />
-            <Area type="monotone" dataKey="confirmed" name="Confirmed" stroke={COLORS.brand} strokeWidth={2.5} fill="url(#fillConfirmed)" />
+            <Area type="monotone" dataKey="confirmed" name="Confirmed" stroke="var(--success)" strokeWidth={2.5} fill="url(#fillConfirmed)" />
             <Area type="monotone" dataKey="open" name="Unclear + missing" stroke={COLORS.warning} strokeWidth={2.5} fill="url(#fillOpen)" />
           </AreaChart>
         </ResponsiveContainer>

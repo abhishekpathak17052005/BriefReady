@@ -41,26 +41,26 @@ const STATUS_FILTERS: { id: 'ALL' | ProjectRequestStatus; label: string }[] = [
 export function requestStatusBadge(status: ProjectRequestStatus): { label: string; className: string } {
   switch (status) {
     case 'DRAFT':
-      return { label: 'Draft', className: 'border-slate-200 bg-slate-100 text-slate-700' }
+      return { label: 'Draft', className: 'border-border bg-muted text-foreground' }
     case 'PENDING':
-      return { label: 'Pending Response', className: 'border-amber-200 bg-amber-50 text-amber-900' }
+      return { label: 'Pending Response', className: 'border-warning bg-warning-soft text-warning-foreground' }
     case 'NEGOTIATING':
-      return { label: 'Negotiating', className: 'border-sky-200 bg-sky-50 text-sky-900' }
+      return { label: 'Negotiating', className: 'border-info bg-info-soft text-info' }
     case 'COUNTER_LIMIT_REACHED':
-      return { label: 'Negotiation Limit Reached', className: 'border-amber-200 bg-amber-50 text-amber-900' }
+      return { label: 'Negotiation Limit Reached', className: 'border-warning bg-warning-soft text-warning-foreground' }
     case 'READY_FOR_AGREEMENT':
-      return { label: 'Ready for Agreement', className: 'border-emerald-200 bg-emerald-50 text-emerald-900' }
+      return { label: 'Ready for Agreement', className: 'border-success bg-success-soft text-success' }
     case 'ACCEPTED':
-      return { label: 'Accepted', className: 'border-emerald-200 bg-emerald-50 text-emerald-900' }
+      return { label: 'Accepted', className: 'border-success bg-success-soft text-success' }
     case 'REJECTED':
-      return { label: 'Rejected', className: 'border-rose-200 bg-rose-50 text-rose-900' }
+      return { label: 'Rejected', className: 'border-destructive bg-destructive-soft text-destructive' }
     case 'WITHDRAWN':
     case 'WITHDRAWN_BY_CLIENT':
-      return { label: 'Withdrawn', className: 'border-slate-200 bg-slate-100 text-slate-700' }
+      return { label: 'Withdrawn', className: 'border-border bg-muted text-foreground' }
     case 'FREELANCER_CHANGED':
-      return { label: 'Freelancer Changed', className: 'border-slate-200 bg-slate-100 text-slate-700' }
+      return { label: 'Freelancer Changed', className: 'border-border bg-muted text-foreground' }
     case 'EXPIRED':
-      return { label: 'Expired', className: 'border-slate-200 bg-slate-100 text-slate-600' }
+      return { label: 'Expired', className: 'border-border bg-muted text-muted-foreground' }
   }
 }
 
@@ -185,7 +185,7 @@ export function ProjectRequestsPage() {
             <span className="rounded-xl border border-brand/25 bg-brand/[0.06] px-3 py-2 text-xs font-semibold tabular-nums text-brand">
               {pendingCount} pending
             </span>
-            <span className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold tabular-nums text-sky-900">
+            <span className="rounded-xl border border-info bg-info-soft px-3 py-2 text-xs font-semibold tabular-nums text-info">
               {negotiatingCount} negotiating
             </span>
           </div>
@@ -206,7 +206,7 @@ export function ProjectRequestsPage() {
                     'min-h-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:min-h-0',
                     active
                       ? 'border-brand bg-brand text-brand-foreground'
-                      : 'border-border/80 bg-white/80 text-foreground hover:bg-secondary',
+                      : 'border-border/80 bg-card/80 text-foreground hover:bg-secondary',
                   )}
                 >
                   {filter.label}
@@ -226,20 +226,20 @@ export function ProjectRequestsPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search title, client, tech..."
               aria-label="Search project requests"
-              className="h-11 w-full rounded-lg border border-border/80 bg-white/90 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:h-9"
+              className="h-11 w-full rounded-lg border border-border/80 bg-card/90 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:h-9"
             />
           </div>
         </div>
       </section>
 
       {actionSuccess ? (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+        <div role="status" className="rounded-xl border border-success bg-success-soft px-4 py-3 text-xs font-medium text-success">
           {actionSuccess}
         </div>
       ) : null}
 
       {actionError ? (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-900">
+        <div role="alert" className="rounded-xl border border-destructive bg-destructive-soft px-4 py-3 text-xs font-medium text-destructive">
           {actionError}
         </div>
       ) : null}
@@ -322,7 +322,7 @@ export function ProjectRequestsPage() {
                     {req.technologies.slice(0, 8).map((tech) => (
                       <span
                         key={tech}
-                        className="rounded-md border border-border/70 bg-white/80 px-2 py-0.5 text-[11px] font-medium text-foreground"
+                        className="rounded-md border border-border/70 bg-card/80 px-2 py-0.5 text-[11px] font-medium text-foreground"
                       >
                         {tech}
                       </span>
@@ -332,7 +332,7 @@ export function ProjectRequestsPage() {
 
                 <div className="mt-4 grid gap-3 border-t border-border/60 pt-4 md:grid-cols-2">
                   {/* Client Information */}
-                  <div className="rounded-xl border border-border/60 bg-white/70 p-3.5">
+                  <div className="rounded-xl border border-border/60 bg-card/70 p-3.5">
                     <p className="text-xs font-semibold text-muted-foreground">
                       Client Information
                     </p>
@@ -357,7 +357,7 @@ export function ProjectRequestsPage() {
                       </div>
                       <Link
                         href={`/dashboard/clients/${encodeURIComponent(req.client_id)}`}
-                        className="rounded-lg border border-border/80 bg-white px-2.5 py-1 text-[11px] font-semibold text-foreground transition hover:border-brand/40 hover:text-brand"
+                        className="rounded-lg border border-border/80 bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground transition hover:border-brand/40 hover:text-brand"
                       >
                         Client profile
                       </Link>
@@ -365,7 +365,7 @@ export function ProjectRequestsPage() {
                   </div>
 
                   {/* Project Feasibility */}
-                  <div className="rounded-xl border border-border/60 bg-white/70 p-3.5">
+                  <div className="rounded-xl border border-border/60 bg-card/70 p-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-muted-foreground">
                         Project Feasibility (AI Estimate)
@@ -396,7 +396,7 @@ export function ProjectRequestsPage() {
                       </p>
                     ) : null}
                     {feas?.risks?.length ? (
-                      <p className="mt-1 flex items-start gap-1.5 text-[11px] text-amber-800">
+                      <p className="mt-1 flex items-start gap-1.5 text-[11px] text-warning-foreground">
                         <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
                         <span>{feas.risks[0]}</span>
                       </p>
@@ -469,7 +469,7 @@ export function ProjectRequestsPage() {
           aria-labelledby="confirm-request-dialog-title"
           className="fixed inset-0 z-50 grid place-items-center overflow-y-auto overscroll-contain bg-foreground/40 p-3"
         >
-          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-white p-4 shadow-xl sm:p-6">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-card p-4 shadow-xl sm:p-6">
             <h2 id="confirm-request-dialog-title" className="text-base font-bold text-foreground">
               {confirmAction.type === 'accept' ? 'Accept Project Request?' : 'Reject Project Request?'}
             </h2>
@@ -513,7 +513,7 @@ export function ProjectRequestsPage() {
                   'inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white transition',
                   confirmAction.type === 'accept'
                     ? 'bg-brand hover:opacity-90'
-                    : 'bg-rose-600 hover:bg-rose-700',
+                    : 'bg-destructive-soft hover:bg-destructive-soft',
                 )}
               >
                 {submittingId ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}

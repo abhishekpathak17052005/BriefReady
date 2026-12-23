@@ -150,19 +150,19 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
           <p className="mt-0.5 text-xs text-muted-foreground">Client answers are shown separately from quotes in the original request.</p>
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs tabular-nums" aria-label="Requirement classification summary">
-          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
+          <span className="rounded-full border border-success bg-success-soft px-2.5 py-1 font-semibold text-success">
             Confirmed {confirmedCount}
           </span>
-          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-semibold text-amber-900">
+          <span className="rounded-full border border-warning bg-warning-soft px-2.5 py-1 font-semibold text-warning-foreground">
             Unclear {unclearCount}
           </span>
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-700">
+          <span className="rounded-full border border-border bg-muted px-2.5 py-1 font-semibold text-foreground">
             Missing {missingCount}
           </span>
         </div>
       </div>
       {activeRequirements.length === 0 ? (
-        <p className="rounded-lg bg-white/60 p-3 text-sm text-muted-foreground">
+        <p className="rounded-lg bg-card/60 p-3 text-sm text-muted-foreground">
           No requirements have been recorded yet.
         </p>
       ) : (
@@ -175,9 +175,9 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
               aria-label={`${group.label} requirements`}
               className={cn(
                 'rounded-lg border p-2.5 sm:p-3',
-                group.status === 'confirmed' && 'border-emerald-200/80 bg-emerald-50/40',
-                group.status === 'unclear' && 'border-amber-200/80 bg-amber-50/40',
-                group.status === 'missing' && 'border-slate-200/90 bg-slate-50/60',
+                group.status === 'confirmed' && 'border-success/80 bg-success-soft/40',
+                group.status === 'unclear' && 'border-warning/80 bg-warning-soft/40',
+                group.status === 'missing' && 'border-border/90 bg-muted/60',
               )}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -187,9 +187,9 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                 <span
                   className={cn(
                     'rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
-                    group.status === 'confirmed' && 'bg-emerald-100 text-emerald-900',
-                    group.status === 'unclear' && 'bg-amber-100 text-amber-900',
-                    group.status === 'missing' && 'bg-slate-200/80 text-slate-700',
+                    group.status === 'confirmed' && 'bg-success-soft text-success',
+                    group.status === 'unclear' && 'bg-warning-soft text-warning-foreground',
+                    group.status === 'missing' && 'bg-muted/80 text-foreground',
                   )}
                 >
                   {items.length}
@@ -208,10 +208,10 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                     <li
                       key={item.id}
                       className={cn(
-                        'rounded-lg border bg-white/90 p-2.5 shadow-2xs',
-                        group.status === 'confirmed' && 'border-emerald-200/70',
-                        group.status === 'unclear' && 'border-amber-200/70',
-                        group.status === 'missing' && 'border-slate-200/80',
+                        'rounded-lg border bg-card/90 p-2.5 shadow-2xs',
+                        group.status === 'confirmed' && 'border-success/70',
+                        group.status === 'unclear' && 'border-warning/70',
+                        group.status === 'missing' && 'border-border/80',
                       )}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -226,15 +226,15 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                                 className={cn(
                                   'rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize',
                                   item.priority === 'required'
-                                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
-                                    : 'border-slate-200 bg-slate-50 text-slate-600',
+                                    ? 'border-success bg-success-soft/70 text-success'
+                                    : 'border-border bg-muted text-muted-foreground',
                                 )}
                               >
                                 {item.priority}
                               </span>
                             )}
                             {isSkipped && (
-                              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                              <span className="rounded-full border border-warning bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-foreground">
                                 Deferred by client
                               </span>
                             )}
@@ -245,7 +245,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.reason}</p>
                       )}
                       {item.source_quote && (
-                        <blockquote className="mt-2 rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-2.5 py-1.5 text-xs text-foreground">
+                        <blockquote className="mt-2 rounded-lg border border-border/60 bg-accent/50 px-2.5 py-1.5 text-xs text-foreground">
                           <span className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                             <Quote className="size-3 shrink-0" aria-hidden="true" />
                             Source evidence
@@ -254,7 +254,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                         </blockquote>
                       )}
                       {item.client_answer !== null && (
-                        <div className="mt-2 rounded-lg border border-brand/25 bg-white px-2.5 py-1.5">
+                        <div className="mt-2 rounded-lg border border-brand/25 bg-card px-2.5 py-1.5">
                           <p className="text-xs font-semibold text-primary">Client answer</p>
                           <p className="mt-1 whitespace-pre-wrap text-[13px] text-foreground">{item.client_answer}</p>
                         </div>
@@ -940,14 +940,14 @@ export function ClarificationSessionPage() {
             <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Let’s make the project specific</h1>
             <p className="mt-2 line-clamp-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-full bg-white/85 px-2.5 py-1 font-medium text-emerald-950">
+              <span className="rounded-full bg-card/85 px-2.5 py-1 font-medium text-accent-foreground">
                 {session.progress.resolved_decisions ?? session.progress.answered_questions} decisions resolved
               </span>
-              <span className="rounded-full bg-white/85 px-2.5 py-1 font-medium text-amber-900">
+              <span className="rounded-full bg-card/85 px-2.5 py-1 font-medium text-warning-foreground">
                 {session.progress.important_remaining ?? session.progress.remaining_questions} important decisions remaining
               </span>
               {(session.progress.required_remaining ?? 0) > 0 && (
-                <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-950">
+                <span className="rounded-full bg-warning-soft px-2.5 py-1 font-semibold text-warning-foreground">
                   {session.progress.required_remaining} required remaining
                 </span>
               )}
@@ -984,9 +984,9 @@ export function ClarificationSessionPage() {
           <div className="space-y-4">
             <section className="workflow-step-header flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-xs font-semibold text-emerald-100">Step 2 · Discovery Review</p>
+                <p className="text-xs font-semibold text-sidebar-foreground">Step 2 · Discovery Review</p>
                 <h2 className="mt-1 text-lg font-semibold text-white">Review your project discovery summary</h2>
-                <p className="mt-1 text-sm text-emerald-50/90">
+                <p className="mt-1 text-sm text-sidebar-foreground/90">
                   Confirm your decisions or reopen any question before generating the project brief.
                 </p>
               </div>
@@ -1002,8 +1002,8 @@ export function ClarificationSessionPage() {
             ) : discoverySummary && (
               <section className="glass-panel rounded-2xl border p-5 space-y-5">
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="rounded-xl border bg-white/80 p-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+                  <div className="rounded-xl border bg-card/80 p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-accent-foreground">
                       Confirmed Requirements ({discoverySummary.confirmed_requirements.length})
                     </h3>
                     <ul className="mt-2 space-y-1.5 text-xs text-foreground">
@@ -1016,8 +1016,8 @@ export function ClarificationSessionPage() {
                     </ul>
                   </div>
 
-                  <div className="rounded-xl border bg-white/80 p-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-sky-900">
+                  <div className="rounded-xl border bg-card/80 p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-info">
                       AI Suggestions Accepted ({discoverySummary.ai_suggestions_accepted.length})
                     </h3>
                     <ul className="mt-2 space-y-1.5 text-xs text-foreground">
@@ -1030,8 +1030,8 @@ export function ClarificationSessionPage() {
                     </ul>
                   </div>
 
-                  <div className="rounded-xl border bg-white/80 p-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-amber-900">
+                  <div className="rounded-xl border bg-card/80 p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-warning-foreground">
                       Important Decisions Deferred ({discoverySummary.important_decisions_deferred.length})
                     </h3>
                     <ul className="mt-2 space-y-1.5 text-xs text-foreground">
@@ -1056,8 +1056,8 @@ export function ClarificationSessionPage() {
                     </ul>
                   </div>
 
-                  <div className="rounded-xl border bg-white/80 p-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-rose-900">
+                  <div className="rounded-xl border bg-card/80 p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-destructive">
                       Missing Info &amp; Potential Scope Risks ({discoverySummary.missing_information.length + discoverySummary.potential_scope_risks.length})
                     </h3>
                     <ul className="mt-2 space-y-1.5 text-xs text-foreground">
@@ -1092,7 +1092,7 @@ export function ClarificationSessionPage() {
                   </h3>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {discoverySummary.coverage_checklist.map((item) => (
-                      <div key={item.dimension} className="rounded-lg border bg-white/75 px-3 py-2 text-xs">
+                      <div key={item.dimension} className="rounded-lg border bg-card/75 px-3 py-2 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-foreground">{item.dimension}</span>
                           <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold capitalize text-primary">
@@ -1174,7 +1174,7 @@ export function ClarificationSessionPage() {
                         value={customAnswer}
                         onChange={(e) => setCustomAnswer(e.target.value)}
                         placeholder={question.placeholder || 'Describe the workflow, rule, or requirement in your own words...'}
-                        className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="w-full resize-y rounded-xl border bg-card/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     ) : (
                       <input
@@ -1182,7 +1182,7 @@ export function ClarificationSessionPage() {
                         value={customAnswer}
                         onChange={(e) => setCustomAnswer(e.target.value)}
                         placeholder={question.placeholder || 'Enter your answer...'}
-                        className="h-11 w-full rounded-xl border bg-white/80 px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="h-11 w-full rounded-xl border bg-card/80 px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     )}
                   </div>
@@ -1199,7 +1199,7 @@ export function ClarificationSessionPage() {
                             <select
                               value={structuredValues[field.key] ?? ''}
                               onChange={(e) => setStructuredValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                              className="h-10 w-full rounded-xl border bg-white/80 px-3 text-sm"
+                              className="h-10 w-full rounded-xl border bg-card/80 px-3 text-sm"
                             >
                               <option value="">Select...</option>
                               {field.options.map((opt) => (
@@ -1212,7 +1212,7 @@ export function ClarificationSessionPage() {
                               value={structuredValues[field.key] ?? ''}
                               onChange={(e) => setStructuredValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
                               placeholder={field.placeholder || ''}
-                              className="h-10 w-full rounded-xl border bg-white/80 px-3 text-sm"
+                              className="h-10 w-full rounded-xl border bg-card/80 px-3 text-sm"
                             />
                           )}
                         </div>
@@ -1247,7 +1247,7 @@ export function ClarificationSessionPage() {
                                 : setSelectedOption(value)
                             }
                             className={cn(
-                              'flex min-h-12 items-center justify-between rounded-xl border bg-white/75 px-4 py-3 text-left text-sm transition hover:border-brand/50 hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                              'flex min-h-12 items-center justify-between rounded-xl border bg-card/75 px-4 py-3 text-left text-sm transition hover:border-brand/50 hover:bg-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                               selected && 'border-primary bg-secondary/75 text-primary shadow-sm',
                             )}
                           >
@@ -1274,7 +1274,7 @@ export function ClarificationSessionPage() {
                     rows={3}
                     disabled={saving || !canAnswerClarifications}
                     placeholder={question.placeholder || 'Describe how this should work for your project...'}
-                    className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full resize-y rounded-xl border bg-card/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
               )}
@@ -1285,7 +1285,7 @@ export function ClarificationSessionPage() {
                   type="button"
                   disabled={recommending || saving}
                   onClick={() => void handleRequestRecommendation()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100/70 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-accent/70 px-3 py-1.5 text-xs font-semibold text-accent-foreground hover:bg-accent/70 disabled:opacity-50"
                 >
                   {recommending ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
                   {recommending ? 'Analyzing options...' : 'Not sure — help me decide'}
@@ -1293,20 +1293,20 @@ export function ClarificationSessionPage() {
                 <button
                   type="button"
                   onClick={() => setShowAdditionalContext((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border bg-white/80 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  className="inline-flex items-center gap-1.5 rounded-lg border bg-card/80 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                 >
                   {showAdditionalContext ? 'Hide extra context' : 'Add more context'}
                 </button>
               </div>
 
               {recommendError && (
-                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900">
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive bg-destructive-soft px-3.5 py-2.5 text-xs text-destructive">
                   <span>{recommendError}</span>
                   <button
                     type="button"
                     disabled={recommending}
                     onClick={() => void handleRequestRecommendation()}
-                    className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-900 hover:bg-rose-100"
+                    className="rounded-lg border border-destructive bg-card px-2.5 py-1 font-semibold text-destructive hover:bg-destructive-soft"
                   >
                     Try again
                   </button>
@@ -1314,15 +1314,15 @@ export function ClarificationSessionPage() {
               )}
 
               {activeRecommendation && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs space-y-2.5">
+                <div className="rounded-xl border border-border bg-accent/50 p-4 text-xs space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-emerald-950">AI Advisory Recommendation (Not Confirmed Yet)</span>
+                    <span className="font-bold text-accent-foreground">AI Advisory Recommendation (Not Confirmed Yet)</span>
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
                         disabled={recommending}
                         onClick={() => void handleRequestRecommendation()}
-                        className="text-emerald-800 underline"
+                        className="text-primary underline"
                       >
                         Ask again
                       </button>
@@ -1332,44 +1332,44 @@ export function ClarificationSessionPage() {
                           setActiveRecommendation(null)
                           setRecommendationAccepted(false)
                         }}
-                        className="text-emerald-800 underline"
+                        className="text-primary underline"
                       >
                         Reject
                       </button>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-emerald-200 bg-white/80 p-2.5">
-                    <p className="font-semibold text-emerald-950">
+                  <div className="rounded-lg border border-border bg-card/80 p-2.5">
+                    <p className="font-semibold text-accent-foreground">
                       Recommended decision: {activeRecommendation.recommended_decision || activeRecommendation.suggested_answer}
                     </p>
-                    <p className="mt-1 text-emerald-900 leading-relaxed">
+                    <p className="mt-1 text-accent-foreground leading-relaxed">
                       {activeRecommendation.explanation || activeRecommendation.recommendation}
                     </p>
                   </div>
                   {activeRecommendation.project_impact && (
-                    <p className="text-emerald-950">
+                    <p className="text-accent-foreground">
                       <span className="font-semibold">Project impact:</span> {activeRecommendation.project_impact}
                     </p>
                   )}
                   {activeRecommendation.advantages.length > 0 && (
                     <div>
-                      <span className="font-semibold text-emerald-900">Advantages:</span>
-                      <ul className="mt-1 list-disc pl-4 space-y-0.5 text-emerald-900">
+                      <span className="font-semibold text-accent-foreground">Advantages:</span>
+                      <ul className="mt-1 list-disc pl-4 space-y-0.5 text-accent-foreground">
                         {activeRecommendation.advantages.map((adv, idx) => <li key={idx}>{adv}</li>)}
                       </ul>
                     </div>
                   )}
                   {activeRecommendation.limitations.length > 0 && (
                     <div>
-                      <span className="font-semibold text-amber-900">Disadvantages &amp; trade-offs:</span>
-                      <ul className="mt-1 list-disc pl-4 space-y-0.5 text-amber-900">
+                      <span className="font-semibold text-warning-foreground">Disadvantages &amp; trade-offs:</span>
+                      <ul className="mt-1 list-disc pl-4 space-y-0.5 text-warning-foreground">
                         {activeRecommendation.limitations.map((lim, idx) => <li key={idx}>{lim}</li>)}
                       </ul>
                     </div>
                   )}
                   {activeRecommendation.alternative_options && activeRecommendation.alternative_options.length > 0 && (
                     <div>
-                      <span className="font-semibold text-emerald-900">Alternative options (click to select):</span>
+                      <span className="font-semibold text-accent-foreground">Alternative options (click to select):</span>
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         {activeRecommendation.alternative_options.map((alt) => (
                           <button
@@ -1380,7 +1380,7 @@ export function ClarificationSessionPage() {
                               setCustomAnswer(alt)
                               setRecommendationAccepted(false)
                             }}
-                            className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100"
+                            className="rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-accent-foreground hover:bg-accent"
                           >
                             {alt}
                           </button>
@@ -1392,7 +1392,7 @@ export function ClarificationSessionPage() {
                     <button
                       type="button"
                       onClick={() => applyRecommendedAnswer(true)}
-                      className="rounded-lg bg-emerald-800 px-3 py-1.5 font-semibold text-white hover:bg-emerald-900"
+                      className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:bg-primary"
                     >
                       Accept Recommendation
                     </button>
@@ -1403,11 +1403,11 @@ export function ClarificationSessionPage() {
                         setCustomAnswer(activeRecommendation.suggested_answer)
                         setRecommendationAccepted(false)
                       }}
-                      className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-50"
+                      className="rounded-lg border border-border bg-card px-3 py-1.5 font-semibold text-accent-foreground hover:bg-accent"
                     >
                       Edit Answer
                     </button>
-                    <span className="text-[11px] text-emerald-800">
+                    <span className="text-[11px] text-primary">
                       (Click Save answer below to confirm)
                     </span>
                   </div>
@@ -1426,7 +1426,7 @@ export function ClarificationSessionPage() {
                     value={additionalContext}
                     onChange={(e) => setAdditionalContext(e.target.value)}
                     placeholder="Add any extra rules, exceptions, or notes for this decision..."
-                    className="w-full rounded-xl border bg-white/80 p-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full rounded-xl border bg-card/80 p-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
               )}
@@ -1523,7 +1523,7 @@ export function ClarificationSessionPage() {
             </section>
           )}
           {clientQuizOnly && !quizFinished && canProceedWithOptionalUnresolved && (
-            <section className="glass-panel flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <section className="glass-panel flex flex-col gap-3 rounded-2xl border border-warning/80 bg-warning-soft/40 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-semibold text-foreground">All required questions are answered</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -1534,7 +1534,7 @@ export function ClarificationSessionPage() {
                 type="button"
                 disabled={saving}
                 onClick={continueWithOpenDecisions}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-amber-300 bg-white px-4 text-sm font-semibold leading-none whitespace-nowrap text-amber-950 hover:bg-amber-50 disabled:pointer-events-none disabled:opacity-50"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-warning bg-card px-4 text-sm font-semibold leading-none whitespace-nowrap text-warning-foreground hover:bg-warning-soft disabled:pointer-events-none disabled:opacity-50"
               >Continue with open decisions</button>
             </section>
           )}
@@ -1549,7 +1549,7 @@ export function ClarificationSessionPage() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-primary">Assigned project workspace</p>
-              <span className={`rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-900 ${user?.role === 'FREELANCER' ? 'text-[10px]' : 'text-xs'}`}>
+              <span className={`rounded-full border border-success bg-success-soft px-2.5 py-0.5 font-semibold text-success ${user?.role === 'FREELANCER' ? 'text-[10px]' : 'text-xs'}`}>
                 {session.progress.answered_questions} of {session.progress.total_questions} client selections recorded
               </span>
             </div>
@@ -1558,10 +1558,10 @@ export function ClarificationSessionPage() {
           </motion.header>
 
           {user?.role === 'FREELANCER' && (
-            <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+            <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-accent/40 p-4">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-primary">Project execution</p>
-                <h2 className="mt-1 text-base font-semibold text-neutral-900">
+                <h2 className="mt-1 text-base font-semibold text-foreground">
                   {executionUiState === 'ACTIVATING'
                     ? 'Verifying agreement & activating project...'
                     : executionUiState === 'GENERATING_TIMELINE'
@@ -1588,7 +1588,7 @@ export function ClarificationSessionPage() {
                             : 'Activate your phase-wise timeline and move this project into your Project Progress workspace.'}
                 </p>
                 {startWorkError && (
-                  <div role="alert" className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  <div role="alert" className="mt-2 flex items-start gap-2 rounded-lg border border-destructive bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive">
                     <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                     <span>
                       {startWorkError}
@@ -1603,7 +1603,7 @@ export function ClarificationSessionPage() {
                     {executionUiState === 'AWAITING_REVIEW' && (
                       <Link
                         href={`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/implementation-plan`}
-                        className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-50"
+                        className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-semibold text-accent-foreground hover:bg-accent"
                       >
                         <ListChecks className="size-4" aria-hidden="true" />
                         Review Timeline
@@ -1648,7 +1648,7 @@ export function ClarificationSessionPage() {
                         setStartingWork(false)
                       }
                     }}
-                    className="border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                    className="border-warning bg-warning-soft text-warning-foreground hover:bg-warning-soft"
                   >
                     <RefreshCw className="size-4" aria-hidden="true" />
                     Retry Timeline Generation
@@ -1680,7 +1680,7 @@ export function ClarificationSessionPage() {
                         setStartingWork(false)
                       }
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                   >
                     {startingWork || executionUiState === 'ACTIVATING' || executionUiState === 'GENERATING_TIMELINE' ? (
                       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -1726,7 +1726,7 @@ export function ClarificationSessionPage() {
       <RequirementReview session={session} />
 
       {!generatedBrief && session.progress.completion_status !== 'complete' && (
-        <p className="rounded-lg border bg-white/60 p-3 text-sm text-muted-foreground">
+        <p className="rounded-lg border bg-card/60 p-3 text-sm text-muted-foreground">
           No brief is available to print yet. Complete the clarification session and generate a draft first.
         </p>
       )}
@@ -1752,7 +1752,7 @@ export function ClarificationSessionPage() {
         </section>
       )}
       {canProceedWithOptionalUnresolved && (
-        <section className="glass-panel flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="glass-panel flex flex-col gap-3 rounded-2xl border border-warning/80 bg-warning-soft/40 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold text-foreground">All required questions answered</h2>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -1763,7 +1763,7 @@ export function ClarificationSessionPage() {
             type="button"
             disabled={generatingBrief}
             onClick={() => void generateBrief(true)}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-amber-300 bg-white px-4 text-sm font-semibold leading-none whitespace-nowrap text-amber-950 hover:bg-amber-50 disabled:pointer-events-none disabled:opacity-50"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-warning bg-card px-4 text-sm font-semibold leading-none whitespace-nowrap text-warning-foreground hover:bg-warning-soft disabled:pointer-events-none disabled:opacity-50"
           >
             {generatingBrief ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" /> : <FileText className="size-4 shrink-0" aria-hidden="true" />}
             Proceed with unresolved questions
@@ -1771,7 +1771,7 @@ export function ClarificationSessionPage() {
         </section>
       )}
       {!canAnswerClarifications && !generatedBrief && session.progress.completion_status === 'complete' && (
-        <p className="rounded-lg border bg-white/60 p-3 text-sm text-muted-foreground">
+        <p className="rounded-lg border bg-card/60 p-3 text-sm text-muted-foreground">
           No generated PRD has been published by the project owner yet.
         </p>
       )}
@@ -1817,7 +1817,7 @@ export function ClarificationSessionPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="rounded-xl border border-slate-200 bg-white/75 px-4 py-3 text-sm text-slate-600" role="status">
+          <p className="rounded-xl border border-border bg-card/75 px-4 py-3 text-sm text-muted-foreground" role="status">
             <strong>Read-only review mode:</strong> You are viewing an assigned project. Only the project owner or an administrator can edit clarification answers, manage assignments, assess feasibility, or edit the PRD.
           </p>
           {clientProfile && (
@@ -1834,7 +1834,7 @@ export function ClarificationSessionPage() {
               </div>
               <Link
                 href={`/dashboard/clients/${encodeURIComponent(clientProfile.user_id)}`}
-                className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100"
+                className="rounded-lg border border-border bg-accent/80 px-3.5 py-2 text-xs font-semibold text-accent-foreground transition hover:bg-accent"
               >
                 View client profile
               </Link>

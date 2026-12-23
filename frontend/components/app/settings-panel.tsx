@@ -203,12 +203,12 @@ export function SettingsPanel() {
           <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
           <h2 className="text-base font-semibold">Two-Factor Authentication (Email OTP)</h2>
         </div>
-        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${mfaEnabled ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${mfaEnabled ? 'border-success bg-success-soft text-success' : 'border-border bg-muted text-foreground'}`}>
           {mfaEnabled ? 'Enabled' : 'Disabled'}
         </span>
       </div>
       {mfaError && <p role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{mfaError}</p>}
-      {mfaNotice && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{mfaNotice}</p>}
+      {mfaNotice && <p role="status" className="mt-3 rounded-lg border border-success bg-success-soft px-3 py-2 text-xs text-success">{mfaNotice}</p>}
       {!mfaEnabled ? (
         mfaChallengeToken ? (
           <form onSubmit={confirmMfaEnable} className="mt-4 flex flex-wrap items-end gap-3">
@@ -253,7 +253,7 @@ export function SettingsPanel() {
               className="h-10 w-64 rounded-lg border px-3 text-sm"
             />
           </label>
-          <button type="submit" disabled={mfaBusy || !disablePassword} className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] border border-rose-200 bg-rose-50 px-4 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50">
+          <button type="submit" disabled={mfaBusy || !disablePassword} className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] border border-destructive bg-destructive-soft px-4 text-sm font-semibold text-destructive hover:bg-destructive-soft disabled:opacity-50">
             {mfaBusy ? 'Updating…' : 'Disable MFA'}
           </button>
         </form>
@@ -270,25 +270,25 @@ export function SettingsPanel() {
           <button type="button" onClick={() => void handleRevokeOthers()} disabled={sessionBusy || sessions.length <= 1} className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold hover:bg-muted disabled:opacity-50">
             Revoke other sessions
           </button>
-          <button type="button" onClick={() => void handleRevokeAll()} disabled={sessionBusy || sessions.length === 0} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50">
+          <button type="button" onClick={() => void handleRevokeAll()} disabled={sessionBusy || sessions.length === 0} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-destructive bg-destructive-soft px-3 text-xs font-semibold text-destructive hover:bg-destructive-soft disabled:opacity-50">
             <LogOut className="size-3.5" aria-hidden="true" /> Sign out everywhere
           </button>
         </div>
       </div>
       {sessionsError && <p role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{sessionsError}</p>}
-      {sessionNotice && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{sessionNotice}</p>}
+      {sessionNotice && <p role="status" className="mt-3 rounded-lg border border-success bg-success-soft px-3 py-2 text-xs text-success">{sessionNotice}</p>}
       {sessionsLoading ? (
         <p className="mt-3 text-xs text-muted-foreground">Loading active sessions…</p>
       ) : sessions.length === 0 ? (
         <p className="mt-3 text-xs text-muted-foreground">No active server sessions found.</p>
       ) : (
-        <ul className="mt-3 divide-y rounded-xl border bg-white/70">
+        <ul className="mt-3 divide-y rounded-xl border bg-card/70">
           {sessions.map((item) => (
             <li key={item.session_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
               <div>
                 <p className="font-semibold text-foreground">
                   {item.device_label}
-                  {item.is_current && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">Current session</span>}
+                  {item.is_current && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-foreground">Current session</span>}
                 </p>
                 <p className="mt-0.5 text-muted-foreground">
                   Started {new Date(item.created_at).toLocaleString()} · Expires {new Date(item.expires_at).toLocaleString()}
@@ -298,7 +298,7 @@ export function SettingsPanel() {
                 type="button"
                 disabled={sessionBusy}
                 onClick={() => void handleRevokeSession(item.session_id, item.is_current)}
-                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive-soft disabled:opacity-50"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" /> Revoke
               </button>

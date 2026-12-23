@@ -140,7 +140,7 @@ export default function ProjectCostEstimatePage() {
 
       <header className="workflow-step-header flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800"><CircleDollarSign className="size-5" aria-hidden="true" /></span>
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-accent text-primary"><CircleDollarSign className="size-5" aria-hidden="true" /></span>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Project cost estimate</p>
             <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">{user?.role === 'FREELANCER' ? 'Prepare the project estimate' : 'Cost estimate review'}</h1>
@@ -151,8 +151,8 @@ export default function ProjectCostEstimatePage() {
         </div>
       </header>
 
-      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
-      {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{message}</p>}
+      {error && <p role="alert" className="rounded-xl border border-destructive bg-destructive-soft px-4 py-3 text-sm text-destructive">{error}</p>}
+      {message && <p role="status" className="rounded-xl border border-border bg-accent px-4 py-3 text-sm text-accent-foreground">{message}</p>}
 
       {loading ? (
         <section role="status" className="glass-panel flex items-center justify-center gap-2 rounded-2xl border p-10 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> Loading cost estimate…</section>
@@ -163,46 +163,46 @@ export default function ProjectCostEstimatePage() {
           return latest
         }} />
       ) : proposal ? (
-        <section className="glass-panel rounded-2xl border border-emerald-200 p-5 md:p-7">
+        <section className="glass-panel rounded-2xl border border-border p-5 md:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/60 pb-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Freelancer cost proposal · v{proposal.version}</p>
               <h2 className="mt-1 text-xl font-bold text-foreground">{proposal.title}</h2>
               <p className="mt-1 text-sm text-muted-foreground">Submitted by {proposal.freelancer_name} · {new Date(proposal.submitted_at).toLocaleString()}</p>
             </div>
-            <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${proposal.is_stale ? 'border-amber-300 bg-amber-50 text-amber-900' : proposal.status === 'approved' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : proposal.status === 'rejected' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+            <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${proposal.is_stale ? 'border-warning bg-warning-soft text-warning-foreground' : proposal.status === 'approved' ? 'border-border bg-accent text-accent-foreground' : proposal.status === 'rejected' ? 'border-destructive bg-destructive-soft text-destructive' : 'border-info bg-info-soft text-info'}`}>
               {proposal.is_stale ? 'Based on an older feasibility report' : proposal.status}
             </span>
           </div>
 
           {proposal.summary && <p className="py-4 text-sm leading-relaxed text-muted-foreground">{proposal.summary}</p>}
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl bg-emerald-50/80 p-4">
-            <div><p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">One-time total</p><p className="mt-1 text-2xl font-bold tabular-nums text-emerald-900">{formatAmount(proposal.total_amount, proposal.currency)}</p></div>
-            {proposal.monthly_recurring_amount > 0 && <div className="text-right"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">Monthly recurring</p><p className="mt-1 text-lg font-bold tabular-nums text-emerald-900">{formatAmount(proposal.monthly_recurring_amount, proposal.currency)}/month</p></div>}
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl bg-accent/80 p-4">
+            <div><p className="text-xs font-semibold uppercase tracking-wide text-accent-foreground">One-time total</p><p className="mt-1 text-2xl font-bold tabular-nums text-accent-foreground">{formatAmount(proposal.total_amount, proposal.currency)}</p></div>
+            {proposal.monthly_recurring_amount > 0 && <div className="text-right"><p className="text-xs font-semibold uppercase tracking-wide text-accent-foreground">Monthly recurring</p><p className="mt-1 text-lg font-bold tabular-nums text-accent-foreground">{formatAmount(proposal.monthly_recurring_amount, proposal.currency)}/month</p></div>}
           </div>
 
-          <div className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+          <div className="mt-4 divide-y divide-slate-100 rounded-xl border border-border bg-card">
             {proposal.items.map((item, index) => <article key={`${item.category ?? item.area}-${index}`} className="flex flex-wrap items-start justify-between gap-3 p-4">
-              <div><h3 className="font-semibold text-slate-900">{item.area}{item.is_recurring ? ' · monthly' : ''}</h3>{item.effort_hours_min !== null && item.effort_hours_max !== null && <p className="mt-1 text-xs text-slate-500">{item.effort_hours_min}–{item.effort_hours_max} estimated hours</p>}{item.description && <p className="mt-1 text-sm text-slate-600">{item.description}</p>}</div>
-              <p className="font-semibold tabular-nums text-slate-900">{formatAmount(item.amount, proposal.currency)}{item.is_recurring ? '/mo' : ''}</p>
+              <div><h3 className="font-semibold text-foreground">{item.area}{item.is_recurring ? ' · monthly' : ''}</h3>{item.effort_hours_min !== null && item.effort_hours_max !== null && <p className="mt-1 text-xs text-muted-foreground">{item.effort_hours_min}–{item.effort_hours_max} estimated hours</p>}{item.description && <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>}</div>
+              <p className="font-semibold tabular-nums text-foreground">{formatAmount(item.amount, proposal.currency)}{item.is_recurring ? '/mo' : ''}</p>
             </article>)}
-            <div className="flex justify-between bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900"><span>One-time total</span><span>{formatAmount(proposal.total_amount, proposal.currency)}</span></div>
+            <div className="flex justify-between bg-muted px-4 py-3 text-sm font-bold text-foreground"><span>One-time total</span><span>{formatAmount(proposal.total_amount, proposal.currency)}</span></div>
           </div>
 
           {(proposal.assumptions.length > 0 || proposal.exclusions.length > 0) && <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {proposal.assumptions.length > 0 && <div className="rounded-xl border bg-white p-4"><h3 className="text-sm font-semibold">Assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{proposal.assumptions.map((entry, i) => <li key={i}>{entry}</li>)}</ul></div>}
-            {proposal.exclusions.length > 0 && <div className="rounded-xl border bg-white p-4"><h3 className="text-sm font-semibold">Not included</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{proposal.exclusions.map((entry, i) => <li key={i}>{entry}</li>)}</ul></div>}
+            {proposal.assumptions.length > 0 && <div className="rounded-xl border bg-card p-4"><h3 className="text-sm font-semibold">Assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{proposal.assumptions.map((entry, i) => <li key={i}>{entry}</li>)}</ul></div>}
+            {proposal.exclusions.length > 0 && <div className="rounded-xl border bg-card p-4"><h3 className="text-sm font-semibold">Not included</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{proposal.exclusions.map((entry, i) => <li key={i}>{entry}</li>)}</ul></div>}
           </div>}
 
-          {proposal.decision_note && <p className="mt-4 rounded-lg border bg-white p-3 text-sm text-muted-foreground"><strong>Decision note:</strong> {proposal.decision_note}</p>}
-          {proposal.is_stale && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This estimate uses an older feasibility report. Ask the project owner to reassess, then request an updated estimate.</p>}
+          {proposal.decision_note && <p className="mt-4 rounded-lg border bg-card p-3 text-sm text-muted-foreground"><strong>Decision note:</strong> {proposal.decision_note}</p>}
+          {proposal.is_stale && <p role="status" className="mt-4 rounded-lg border border-warning bg-warning-soft p-3 text-sm text-warning-foreground">This estimate uses an older feasibility report. Ask the project owner to reassess, then request an updated estimate.</p>}
 
           {canDecide && <div className="mt-5 border-t border-border/60 pt-4">
             <label htmlFor="cost-estimate-note" className="text-sm font-semibold text-foreground">Note to freelancer (optional)</label>
-            <textarea id="cost-estimate-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={3} disabled={savingDecision} placeholder="Add a note about your decision" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" />
+            <textarea id="cost-estimate-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={3} disabled={savingDecision} placeholder="Add a note about your decision" className="mt-2 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
             <div className="mt-3 flex flex-wrap justify-end gap-2">
-              <button type="button" disabled={savingDecision} onClick={() => void decide('rejected')} className="rounded-lg border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-60">Reject estimate</button>
-              <button type="button" disabled={savingDecision} onClick={() => void decide('approved')} className="inline-flex items-center gap-2 rounded-lg bg-[#075B46] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#094e3a] disabled:opacity-60"><CheckCircle2 className="size-4" aria-hidden="true" /> Approve estimate</button>
+              <button type="button" disabled={savingDecision} onClick={() => void decide('rejected')} className="rounded-lg border border-destructive bg-card px-4 py-2.5 text-sm font-semibold text-destructive hover:bg-destructive-soft disabled:opacity-60">Reject estimate</button>
+              <button type="button" disabled={savingDecision} onClick={() => void decide('approved')} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"><CheckCircle2 className="size-4" aria-hidden="true" /> Approve estimate</button>
             </div>
           </div>}
           <p className="mt-4 text-xs text-muted-foreground">This records a project estimate only. BriefReady does not collect or process payment.</p>
@@ -222,17 +222,17 @@ export default function ProjectCostEstimatePage() {
               const badge = formatWorkflowStatusBadge(item.workflow_status)
               const resume = getClientProposalResumeTarget(item)
               return (
-                <article key={item.request_id} className="rounded-xl border border-emerald-200 bg-white p-4 space-y-2">
+                <article key={item.request_id} className="rounded-xl border border-border bg-card p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-sm text-foreground">{item.freelancer_name || 'Freelancer'}</span>
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900">{badge.label}</span>
+                    <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-accent-foreground">{badge.label}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {item.latest_budget != null ? `${item.latest_currency || 'INR'} ${item.latest_budget.toLocaleString()}` : 'Budget not set'}
                     {item.latest_duration != null ? ` · ${item.latest_duration} ${item.latest_duration_unit || 'days'}` : ''}
                   </p>
                   <p className="text-xs text-muted-foreground">Next: {item.next_action}</p>
-                  <Link href={resume.path} className="inline-flex items-center rounded-lg bg-[#075B46] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#094e3a]">
+                  <Link href={resume.path} className="inline-flex items-center rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover">
                     {resume.label} →
                   </Link>
                 </article>
@@ -242,11 +242,11 @@ export default function ProjectCostEstimatePage() {
         </section>
       ) : (
         <section className="glass-panel flex flex-col items-center rounded-2xl border p-10 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><CircleDollarSign className="size-6" aria-hidden="true" /></span>
+          <span className="flex size-12 items-center justify-center rounded-full bg-accent text-primary"><CircleDollarSign className="size-6" aria-hidden="true" /></span>
           <h2 className="mt-3 text-lg font-semibold">No estimate was submitted for this project</h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">Select a freelancer and send a work proposal to begin commercial negotiation. An assigned freelancer can submit a workstream cost estimate later.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`} className="inline-flex items-center gap-2 rounded-lg bg-[#075B46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#094e3a]">
+            <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/assign-freelancers`} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">
               Find Freelancer &amp; Send Proposal →
             </Link>
           </div>

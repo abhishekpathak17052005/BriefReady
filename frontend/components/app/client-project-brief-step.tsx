@@ -98,7 +98,7 @@ export default function ClientProjectBriefStep() {
   }
 
   if (!session) {
-    return <section className="glass-panel flex flex-col gap-3 rounded-2xl border p-6" role="alert"><p className="text-sm text-destructive">{error || 'This project could not be loaded.'}</p><button type="button" onClick={() => void load()} className="w-fit rounded-lg border bg-white px-3 py-2 text-sm font-semibold">Retry</button></section>
+    return <section className="glass-panel flex flex-col gap-3 rounded-2xl border p-6" role="alert"><p className="text-sm text-destructive">{error || 'This project could not be loaded.'}</p><button type="button" onClick={() => void load()} className="w-fit rounded-lg border bg-card px-3 py-2 text-sm font-semibold">Retry</button></section>
   }
 
   return (
@@ -113,7 +113,7 @@ export default function ClientProjectBriefStep() {
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Step 3 of 6 · Project brief</p>
           <h1 className="text-xl font-bold tracking-tight">Finish the clarification quiz first</h1>
           <p className="text-sm text-muted-foreground">Your saved answers and any unresolved decisions are used to prepare the brief. Complete the quiz, or continue with optional decisions clearly left open.</p>
-          <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`} className="inline-flex w-fit items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50">
+          <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}`} className="inline-flex w-fit items-center gap-2 rounded-lg bg-card px-4 py-2.5 text-sm font-semibold text-accent-foreground shadow-sm hover:bg-accent">
             Return to clarification <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </section>
@@ -125,8 +125,8 @@ export default function ClientProjectBriefStep() {
               <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Review and create the project brief</h1>
               <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">The brief is based on the client request and saved answers. Open decisions remain identified as unresolved; AI suggestions are not treated as approved scope.</p>
               <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-semibold text-emerald-900">Confirmed requirements: {confirmedCount}</span>
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-semibold text-amber-900">Open or unresolved: {openCount}</span>
+                <span className="rounded-full border border-success bg-success-soft px-3 py-1 font-semibold text-success">Confirmed requirements: {confirmedCount}</span>
+                <span className="rounded-full border border-warning bg-warning-soft px-3 py-1 font-semibold text-warning-foreground">Open or unresolved: {openCount}</span>
               </div>
             </div>
             {brief && (
@@ -135,7 +135,7 @@ export default function ClientProjectBriefStep() {
                 onClick={() => navigate(`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/feasibility`)}
                 disabled={!canContinueToFeasibility}
                 title={canContinueToFeasibility ? 'Continue to the feasibility report' : 'Save or discard your brief edits before continuing.'}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-card px-4 text-sm font-semibold text-accent-foreground shadow-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
               >
                 Next: Feasibility <ArrowRight className="size-4" aria-hidden="true" />
               </button>
@@ -149,7 +149,7 @@ export default function ClientProjectBriefStep() {
                   <h2 className="font-semibold">The saved brief could not be loaded</h2>
                   <p className="text-sm text-muted-foreground">Retry loading the existing saved draft, or generate a fresh project brief.</p>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => void load()} className="inline-flex w-fit items-center gap-2 rounded-lg border bg-white px-4 py-2.5 text-sm font-semibold"><RotateCw className="size-4" aria-hidden="true" /> Retry loading brief</button>
+                    <button type="button" onClick={() => void load()} className="inline-flex w-fit items-center gap-2 rounded-lg border bg-card px-4 py-2.5 text-sm font-semibold"><RotateCw className="size-4" aria-hidden="true" /> Retry loading brief</button>
                     <button type="button" disabled={generating} onClick={() => void createBrief()} className="inline-flex w-fit items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
                       {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FileText className="size-4" aria-hidden="true" />}
                       {generating ? 'Creating brief…' : 'Regenerate project brief'}
@@ -158,8 +158,8 @@ export default function ClientProjectBriefStep() {
                 </>
               ) : (
                 <>
-                  <div className="flex items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-primary"><FileText className="size-5" aria-hidden="true" /></span><div><h2 className="font-semibold">Create your project brief</h2><p className="mt-1 text-sm text-muted-foreground">Generate an editable draft from the original request and the client’s saved answers.</p></div></div>
-                  {continuedWithOpenDecisions && openCount > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-950">The brief will preserve {openCount} open requirement(s) as unresolved.</p>}
+                  <div className="flex items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary"><FileText className="size-5" aria-hidden="true" /></span><div><h2 className="font-semibold">Create your project brief</h2><p className="mt-1 text-sm text-muted-foreground">Generate an editable draft from the original request and the client’s saved answers.</p></div></div>
+                  {continuedWithOpenDecisions && openCount > 0 && <p className="rounded-lg border border-warning bg-warning-soft/70 p-3 text-sm text-warning-foreground">The brief will preserve {openCount} open requirement(s) as unresolved.</p>}
                   <button type="button" disabled={generating} onClick={() => void createBrief()} className="inline-flex w-fit items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
                     {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FileText className="size-4" aria-hidden="true" />}
                     {generating ? 'Creating brief…' : 'Create project brief'}

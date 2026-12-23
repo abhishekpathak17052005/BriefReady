@@ -164,11 +164,11 @@ export function MilestoneProposalPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-4">
+    <section className="rounded-2xl border border-primary/10 bg-card p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-bold text-neutral-900">Proposed Milestone Structure</h3>
-          <p className="text-xs text-neutral-600">
+          <h3 className="text-base font-bold text-foreground">Proposed Milestone Structure</h3>
+          <p className="text-xs text-muted-foreground">
             Mutually negotiate deliverable-backed payment milestones before signing the final agreement.
           </p>
         </div>
@@ -176,7 +176,7 @@ export function MilestoneProposalPanel({
           <button
             type="button"
             onClick={() => setShowBuilder((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
           >
             <Plus className="h-3.5 w-3.5" />
             {showBuilder ? 'Close Builder' : latest ? 'Counter-Propose Milestones' : 'Propose Milestones'}
@@ -184,30 +184,30 @@ export function MilestoneProposalPanel({
         )}
       </div>
 
-      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{error}</p>}
-      {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{notice}</p>}
+      {error && <p role="alert" className="rounded-xl border border-destructive bg-destructive-soft px-3 py-2 text-xs text-destructive">{error}</p>}
+      {notice && <p role="status" className="rounded-xl border border-success bg-success-soft px-3 py-2 text-xs text-success">{notice}</p>}
 
       {showBuilder && !accepted && (
-        <form onSubmit={handleSubmitProposal} className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/30 p-4">
+        <form onSubmit={handleSubmitProposal} className="space-y-4 rounded-xl border border-border bg-accent/30 p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-neutral-700">Total Project Budget</label>
+              <label className="block text-xs font-semibold text-foreground">Total Project Budget</label>
               <input
                 type="number"
                 min={1}
                 step="0.01"
                 value={totalAmount}
                 onChange={(e) => setTotalAmount(e.target.value)}
-                className="mt-1 w-full rounded-xl border bg-white px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border bg-card px-3 py-2 text-xs"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-neutral-700">Currency</label>
+              <label className="block text-xs font-semibold text-foreground">Currency</label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="mt-1 w-full rounded-xl border bg-white px-3 py-2 text-xs"
+                className="mt-1 w-full rounded-xl border bg-card px-3 py-2 text-xs"
               >
                 <option value="INR">INR</option>
                 <option value="USD">USD</option>
@@ -215,7 +215,7 @@ export function MilestoneProposalPanel({
               </select>
             </div>
             <div className="flex flex-col justify-end text-xs">
-              <span className={Math.abs(remaining) <= 0.01 ? 'font-semibold text-emerald-800' : 'font-semibold text-amber-800'}>
+              <span className={Math.abs(remaining) <= 0.01 ? 'font-semibold text-success' : 'font-semibold text-warning-foreground'}>
                 Remaining to allocate: {currency} {remaining.toFixed(2)}
               </span>
             </div>
@@ -223,14 +223,14 @@ export function MilestoneProposalPanel({
 
           <div className="space-y-3">
             {rows.map((r, idx) => (
-              <div key={idx} className="rounded-xl border bg-white p-3 space-y-2">
+              <div key={idx} className="rounded-xl border bg-card p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-neutral-700">Milestone {idx + 1}</span>
+                  <span className="text-xs font-bold text-foreground">Milestone {idx + 1}</span>
                   {rows.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-rose-600 hover:text-rose-800"
+                      className="text-destructive hover:text-destructive"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -326,14 +326,14 @@ export function MilestoneProposalPanel({
                   },
                 ])
               }
-              className="rounded-lg border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900"
+              className="rounded-lg border border-primary bg-card px-3 py-1.5 text-xs font-semibold text-accent-foreground"
             >
               + Add Milestone
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
             >
               {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Submit Milestone Proposal
@@ -343,9 +343,9 @@ export function MilestoneProposalPanel({
       )}
 
       {loading ? (
-        <p className="text-xs text-neutral-500">Loading milestone proposals...</p>
+        <p className="text-xs text-muted-foreground">Loading milestone proposals...</p>
       ) : proposals.length === 0 ? (
-        <p className="text-xs text-neutral-500">No milestone breakdown proposed yet.</p>
+        <p className="text-xs text-muted-foreground">No milestone breakdown proposed yet.</p>
       ) : (
         <div className="space-y-3">
           {proposals.map((p) => {
@@ -354,22 +354,22 @@ export function MilestoneProposalPanel({
               p.submitted_by !== user?.id &&
               (p.status === 'SUBMITTED' || p.status === 'COUNTER_PROPOSED')
             return (
-              <div key={p.proposal_id} className="rounded-xl border border-neutral-200 p-4 space-y-3">
+              <div key={p.proposal_id} className="rounded-xl border border-border p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900">
+                    <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success">
                       Version {p.version} · {p.status}
                     </span>
-                    <p className="mt-1 text-xs text-neutral-600">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       By {p.submitted_by_name || p.submitted_by_role} · Total: <strong>{p.currency} {p.total_amount}</strong>
                     </p>
                   </div>
-                  <span className="text-[11px] text-neutral-400">{new Date(p.created_at).toLocaleString()}</span>
+                  <span className="text-[11px] text-muted-foreground">{new Date(p.created_at).toLocaleString()}</span>
                 </div>
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b text-neutral-500">
+                    <thead className="border-b text-muted-foreground">
                       <tr>
                         <th className="py-1.5 pr-2">#</th>
                         <th className="py-1.5 pr-2">Title &amp; Deliverables</th>
@@ -382,10 +382,10 @@ export function MilestoneProposalPanel({
                         <tr key={m.milestone_id}>
                           <td className="py-2 pr-2 font-semibold">{m.sequence}</td>
                           <td className="py-2 pr-2">
-                            <p className="font-semibold text-neutral-900">{m.title}</p>
-                            <p className="text-[11px] text-neutral-600">{m.deliverables.join(' · ')}</p>
+                            <p className="font-semibold text-foreground">{m.title}</p>
+                            <p className="text-[11px] text-muted-foreground">{m.deliverables.join(' · ')}</p>
                           </td>
-                          <td className="py-2 pr-2 text-neutral-600">{m.due_date || 'TBD'}</td>
+                          <td className="py-2 pr-2 text-muted-foreground">{m.due_date || 'TBD'}</td>
                           <td className="py-2 text-right font-semibold">
                             {m.currency} {m.amount} ({m.percentage}%)
                           </td>
@@ -408,7 +408,7 @@ export function MilestoneProposalPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => void handleDecision(p.proposal_id, 'ACCEPT')}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Accept Schedule
@@ -417,7 +417,7 @@ export function MilestoneProposalPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => void handleDecision(p.proposal_id, 'REQUEST_CHANGES')}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900"
+                      className="inline-flex items-center gap-1 rounded-lg border border-warning bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning-foreground"
                     >
                       Request Changes
                     </button>
@@ -425,7 +425,7 @@ export function MilestoneProposalPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => void handleDecision(p.proposal_id, 'REJECT')}
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700"
+                      className="inline-flex items-center gap-1 rounded-lg border border-destructive bg-card px-3 py-1.5 text-xs font-semibold text-destructive"
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       Reject

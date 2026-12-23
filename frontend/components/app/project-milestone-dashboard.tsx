@@ -116,79 +116,79 @@ export function ProjectMilestoneDashboard() {
   return (
     <div className="mx-auto max-w-5xl space-y-5 pb-12">
       <div className="flex items-center justify-between">
-        <Link href={`/dashboard/project-progress/${encodeURIComponent(sessionId)}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:underline">
+        <Link href={`/dashboard/project-progress/${encodeURIComponent(sessionId)}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Project Progress
         </Link>
       </div>
 
-      <header className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
+      <header className="rounded-2xl border border-primary/10 bg-card p-6 shadow-sm">
         <p className="text-xs font-semibold text-primary">Project milestone dashboard</p>
-        <h1 className="mt-1 text-2xl font-bold text-neutral-900">Execution Milestones &amp; Payment Schedule</h1>
+        <h1 className="mt-1 text-2xl font-bold text-foreground">Execution Milestones &amp; Payment Schedule</h1>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
-          <div className="rounded-xl border bg-neutral-50 p-3">
-            <p className="text-neutral-500">Milestones</p>
+          <div className="rounded-xl border bg-muted p-3">
+            <p className="text-muted-foreground">Milestones</p>
             <p className="mt-0.5 text-base font-bold">{completedCount} / {milestones.length} Done</p>
           </div>
-          <div className="rounded-xl border bg-neutral-50 p-3">
-            <p className="text-neutral-500">Agreed Total</p>
+          <div className="rounded-xl border bg-muted p-3">
+            <p className="text-muted-foreground">Agreed Total</p>
             <p className="mt-0.5 text-base font-bold">{currency} {totalAmount.toLocaleString()}</p>
           </div>
-          <div className="rounded-xl border bg-neutral-50 p-3">
-            <p className="text-neutral-500">Role</p>
+          <div className="rounded-xl border bg-muted p-3">
+            <p className="text-muted-foreground">Role</p>
             <p className="mt-0.5 text-base font-bold">{role}</p>
           </div>
-          <div className="rounded-xl border bg-emerald-50 p-3">
-            <p className="text-emerald-800">Completion</p>
-            <p className="mt-0.5 text-base font-bold text-emerald-950">
+          <div className="rounded-xl border bg-accent p-3">
+            <p className="text-primary">Completion</p>
+            <p className="mt-0.5 text-base font-bold text-accent-foreground">
               {milestones.length ? Math.round((completedCount / milestones.length) * 100) : 0}%
             </p>
           </div>
         </div>
       </header>
 
-      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
-      {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{notice}</p>}
+      {error && <p role="alert" className="rounded-xl border border-destructive bg-destructive-soft px-4 py-3 text-sm text-destructive">{error}</p>}
+      {notice && <p role="status" className="rounded-xl border border-success bg-success-soft px-4 py-3 text-sm text-success">{notice}</p>}
 
       {loading ? (
-        <div className="flex items-center gap-2 rounded-2xl border bg-white p-6 text-sm text-neutral-600">
-          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" /> Loading milestones...
+        <div className="flex items-center gap-2 rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading milestones...
         </div>
       ) : milestones.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-white p-8 text-center text-sm text-neutral-600">
+        <div className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
           Execution milestones are initialized once the official Project Services Agreement is executed.
         </div>
       ) : (
         <ol className="space-y-4">
           {milestones.map((m) => (
-            <li key={m.milestone_id} className="rounded-2xl border bg-white p-5 shadow-sm space-y-3">
+            <li key={m.milestone_id} className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900">
+                    <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-foreground">
                       Milestone {m.sequence}
                     </span>
-                    <span className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold text-neutral-800">
+                    <span className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
                       Delivery: {m.status.replaceAll('_', ' ')}
                     </span>
-                    <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-900">
+                    <span className="rounded-full border border-info bg-info-soft px-2.5 py-0.5 text-[11px] font-semibold text-info">
                       Payment: {m.payment_status.replaceAll('_', ' ')}
                     </span>
                   </div>
-                  <h2 className="mt-2 text-lg font-bold text-neutral-900">{m.title}</h2>
-                  <p className="mt-1 text-xs text-neutral-600">{m.description}</p>
+                  <h2 className="mt-2 text-lg font-bold text-foreground">{m.title}</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">{m.description}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-lg font-bold text-neutral-900">{m.currency} {Number(m.amount).toLocaleString()}</p>
-                  <p className="text-[11px] text-neutral-500">
+                  <p className="text-lg font-bold text-foreground">{m.currency} {Number(m.amount).toLocaleString()}</p>
+                  <p className="text-[11px] text-muted-foreground">
                     {m.percentage}% · Due {m.due_date || 'Per schedule'} · Revisions {m.revision_count}/{m.revision_allowance}
                   </p>
                 </div>
               </div>
 
               {m.acceptance_criteria.length > 0 && (
-                <div className="rounded-xl border border-neutral-100 bg-neutral-50 p-3 text-xs">
-                  <p className="font-semibold text-neutral-800">Acceptance Criteria</p>
-                  <ul className="mt-1 list-disc pl-4 text-neutral-600">
+                <div className="rounded-xl border border-border bg-muted p-3 text-xs">
+                  <p className="font-semibold text-foreground">Acceptance Criteria</p>
+                  <ul className="mt-1 list-disc pl-4 text-muted-foreground">
                     {m.acceptance_criteria.map((c) => <li key={c}>{c}</li>)}
                   </ul>
                 </div>
@@ -199,7 +199,7 @@ export function ProjectMilestoneDashboard() {
                   type="button"
                   disabled={busyId !== ''}
                   onClick={() => void runAction(m.milestone_id, () => startMilestoneWork(sessionId, m.milestone_id), `Started ${m.title}.`)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                 >
                   <PlayCircle className="h-3.5 w-3.5" /> Start Milestone
                 </button>
@@ -235,7 +235,7 @@ export function ProjectMilestoneDashboard() {
                         `Submitted deliverables for ${m.title}.`,
                       )
                     }
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                    className="inline-flex items-center gap-1 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                   >
                     <Send className="h-3.5 w-3.5" /> Submit Work
                   </button>
@@ -248,7 +248,7 @@ export function ProjectMilestoneDashboard() {
                     type="button"
                     disabled={busyId !== ''}
                     onClick={() => void runAction(m.milestone_id, () => approveMilestoneWork(sessionId, m.milestone_id), `Approved ${m.title}.`)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                    className="inline-flex items-center gap-1 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" /> Approve Milestone
                   </button>
@@ -269,7 +269,7 @@ export function ProjectMilestoneDashboard() {
                         `Revision requested for ${m.title}.`,
                       )
                     }
-                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                    className="inline-flex items-center gap-1 rounded-xl border border-destructive bg-card px-3.5 py-2 text-xs font-semibold text-destructive hover:bg-destructive-soft disabled:opacity-60"
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Request Revision
                   </button>
@@ -277,10 +277,10 @@ export function ProjectMilestoneDashboard() {
               )}
 
               <div className="flex flex-wrap items-center gap-3 border-t pt-2 text-xs">
-                <button type="button" onClick={() => setCrMsId(m.milestone_id)} className="text-emerald-800 hover:underline">
+                <button type="button" onClick={() => setCrMsId(m.milestone_id)} className="text-primary hover:underline">
                   Propose Change Request
                 </button>
-                <button type="button" onClick={() => setDisputeMsId(m.milestone_id)} className="inline-flex items-center gap-1 text-rose-700 hover:underline">
+                <button type="button" onClick={() => setDisputeMsId(m.milestone_id)} className="inline-flex items-center gap-1 text-destructive hover:underline">
                   <ShieldAlert className="h-3.5 w-3.5" /> Open Dispute
                 </button>
               </div>
@@ -290,7 +290,7 @@ export function ProjectMilestoneDashboard() {
       )}
 
       {crMsId && (
-        <form onSubmit={handleCreateCR} className="rounded-2xl border bg-white p-5 shadow-sm space-y-3">
+        <form onSubmit={handleCreateCR} className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
           <h3 className="text-sm font-bold">Propose Change Request for {crMsId}</h3>
           <textarea
             rows={2}
@@ -301,15 +301,15 @@ export function ProjectMilestoneDashboard() {
             required
           />
           <div className="flex gap-2">
-            <button type="submit" className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white">Submit Change Request</button>
+            <button type="submit" className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Submit Change Request</button>
             <button type="button" onClick={() => setCrMsId('')} className="rounded-xl border px-4 py-2 text-xs">Cancel</button>
           </div>
         </form>
       )}
 
       {disputeMsId && (
-        <form onSubmit={handleOpenDispute} className="rounded-2xl border border-rose-200 bg-rose-50/40 p-5 shadow-sm space-y-3">
-          <h3 className="flex items-center gap-1.5 text-sm font-bold text-rose-900">
+        <form onSubmit={handleOpenDispute} className="rounded-2xl border border-destructive bg-destructive-soft/40 p-5 shadow-sm space-y-3">
+          <h3 className="flex items-center gap-1.5 text-sm font-bold text-destructive">
             <AlertTriangle className="h-4 w-4" /> Open Milestone Dispute ({disputeMsId})
           </h3>
           <textarea
@@ -317,12 +317,12 @@ export function ProjectMilestoneDashboard() {
             value={disputeDesc}
             onChange={(e) => setDisputeDesc(e.target.value)}
             placeholder="Describe the dispute and supporting agreement clause (min 10 chars)..."
-            className="w-full rounded-xl border bg-white px-3 py-2 text-xs"
+            className="w-full rounded-xl border bg-card px-3 py-2 text-xs"
             required
           />
           <div className="flex gap-2">
-            <button type="submit" className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-semibold text-white">Open Dispute</button>
-            <button type="button" onClick={() => setDisputeMsId('')} className="rounded-xl border bg-white px-4 py-2 text-xs">Cancel</button>
+            <button type="submit" className="rounded-xl bg-destructive-soft px-4 py-2 text-xs font-semibold text-destructive">Open Dispute</button>
+            <button type="button" onClick={() => setDisputeMsId('')} className="rounded-xl border bg-card px-4 py-2 text-xs">Cancel</button>
           </div>
         </form>
       )}

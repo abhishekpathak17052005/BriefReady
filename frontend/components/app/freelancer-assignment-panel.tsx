@@ -9,7 +9,7 @@ export function FreelancerAssignmentPanel({ sessionId }: { sessionId: string }) 
       className="glass-panel flex flex-wrap items-center justify-between gap-5 rounded-2xl border p-5 md:p-6"
     >
       <div className="flex items-start gap-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-900">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
           <Users className="size-5" aria-hidden="true" />
         </span>
         <div>

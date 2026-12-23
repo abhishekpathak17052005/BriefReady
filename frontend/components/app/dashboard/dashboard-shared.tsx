@@ -10,6 +10,7 @@ import {
   MessageSquare,
   RefreshCw,
   Scale,
+  type LucideIcon,
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -212,7 +213,7 @@ export function NeedsYouBlock({
       ) : visible.length === 0 ? (
         <div className="flex flex-col items-start gap-3 py-8 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+            <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
             <div>
               <p className="font-semibold text-foreground">You&apos;re all caught up</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
@@ -283,6 +284,7 @@ export interface GlanceRow {
   value: number | string
   note?: string
   href: string
+  icon?: LucideIcon
 }
 
 export function AtAGlanceBlock({
@@ -316,26 +318,36 @@ export function AtAGlanceBlock({
           </div>
         ) : (
           <ul className="divide-y divide-border">
-            {items.map((item) => (
-              <li key={item.label}>
-                <Link
-                  href={item.href}
-                  className="flex min-h-11 items-center justify-between gap-3 py-3.5 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-foreground">
-                      {item.label}
+            {items.map((item) => {
+              const Icon = item.icon
+              return (
+                <li key={item.label}>
+                  <Link
+                    href={item.href}
+                    className="flex min-h-11 items-center justify-between gap-3 py-3.5 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      {Icon && (
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                          <Icon className="size-4" aria-hidden="true" />
+                        </span>
+                      )}
+                      <span className="min-w-0">
+                        <span className="block text-[15px] font-medium text-foreground">
+                          {item.label}
+                        </span>
+                        {item.note && (
+                          <span className="block text-xs text-muted-foreground">{item.note}</span>
+                        )}
+                      </span>
                     </span>
-                    {item.note && (
-                      <span className="block text-xs text-muted-foreground">{item.note}</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-2xl font-semibold text-foreground">
-                    <GlanceValue value={item.value} />
-                  </span>
-                </Link>
-              </li>
-            ))}
+                    <span className="shrink-0 text-2xl font-semibold text-foreground">
+                      <GlanceValue value={item.value} />
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         )}
       </div>

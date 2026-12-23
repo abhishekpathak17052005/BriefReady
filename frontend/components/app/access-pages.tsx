@@ -99,7 +99,7 @@ function ProjectCard({
               {menuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-8 z-20 w-44 rounded-xl border bg-white p-1.5 shadow-lg"
+                  className="absolute right-0 top-8 z-20 w-44 rounded-xl border bg-card p-1.5 shadow-lg"
                 >
                   {onOpen && (
                     <button
@@ -109,7 +109,7 @@ function ProjectCard({
                         setMenuOpen(false)
                         onOpen()
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-800 hover:bg-neutral-100"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-muted"
                     >
                       Open Project
                     </button>
@@ -121,7 +121,7 @@ function ProjectCard({
                       setMenuOpen(false)
                       onRequestDelete()
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-destructive hover:bg-destructive-soft"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Delete Project
@@ -337,21 +337,21 @@ function ProjectList({ role }: { role: AuthRole }) {
 
       <div id="project-review" className="scroll-mt-24 flex flex-col gap-4">
         {openProjectError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{openProjectError}</p>}
-        {deleteSuccess && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{deleteSuccess}</p>}
+        {deleteSuccess && <p role="status" className="rounded-xl border border-success bg-success-soft p-3 text-sm text-success">{deleteSuccess}</p>}
         <div className="glass-panel flex flex-wrap items-end gap-3 rounded-2xl border p-3">
           <label className="flex flex-col gap-1 text-xs font-medium">Project status
-            <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-white/80 px-2.5 text-sm">
+            <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-card/80 px-2.5 text-sm">
               <option value="">All statuses</option><option value="in_progress">In progress</option><option value="complete">Complete</option>
             </select>
           </label>
           {admin && <label className="flex flex-col gap-1 text-xs font-medium">Project scope
-            <select value={scope} onChange={(event) => { setScope(event.target.value as typeof scope); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-white/80 px-2.5 text-sm">
+            <select value={scope} onChange={(event) => { setScope(event.target.value as typeof scope); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-card/80 px-2.5 text-sm">
               <option value="all">All projects</option><option value="owned">Owned projects</option><option value="legacy">Legacy without owner</option>
             </select>
           </label>}
           {currentResult && <p className="ml-auto text-xs text-muted-foreground">{currentResult.total} project{currentResult.total === 1 ? '' : 's'}</p>}
         </div>
-        {pageLoading ? <p role="status" className="rounded-xl border bg-white/70 p-5 text-sm text-muted-foreground">Loading projects…</p>
+        {pageLoading ? <p role="status" className="rounded-xl border bg-card/70 p-5 text-sm text-muted-foreground">Loading projects…</p>
           : error ? <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><p>{error}</p><Button type="button" variant="link" size="sm" className="mt-1 px-0 text-destructive" onClick={() => setReloadTick((tick) => tick + 1)}>Try again</Button></div>
             : currentResult?.items.length ? (
               <motion.div
@@ -397,30 +397,30 @@ function ProjectList({ role }: { role: AuthRole }) {
           aria-labelledby="delete-project-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-xl">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-700">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-destructive-soft text-destructive">
                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
-                <h2 id="delete-project-title" className="text-base font-bold text-neutral-900">
+                <h2 id="delete-project-title" className="text-base font-bold text-foreground">
                   Delete Project?
                 </h2>
-                <p className="mt-1 line-clamp-2 text-sm font-medium text-neutral-800">
+                <p className="mt-1 line-clamp-2 text-sm font-medium text-foreground">
                   {deleteTarget.original_request}
                 </p>
-                <p className="mt-1 text-xs text-neutral-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Project ID: <code>{deleteTarget.session_id}</code>
                 </p>
               </div>
             </div>
 
-            <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs leading-relaxed text-rose-900">
+            <p className="mt-4 rounded-xl border border-destructive bg-destructive-soft/70 p-3 text-xs leading-relaxed text-destructive">
               Deleting this project will remove its project workspace, clarification history, draft information, associated requests and related uploaded files. This action cannot be undone.
             </p>
 
             {deleteError && (
-              <div role="alert" className="mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-800">
+              <div role="alert" className="mt-3 rounded-xl border border-destructive bg-destructive-soft p-3 text-xs text-destructive">
                 {deleteError}
               </div>
             )}
@@ -667,26 +667,26 @@ function AdminOverview({ role }: { role: AuthRole }) {
                     key={item.request_id}
                     className={`rounded-xl border p-4 transition ${
                       item.needs_client_action
-                        ? 'border-emerald-300 bg-emerald-50/40'
-                        : 'border-border bg-white'
+                        ? 'border-border bg-accent/40'
+                        : 'border-border bg-card'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           badge.tone === 'emerald'
-                            ? 'bg-emerald-100 text-emerald-900'
+                            ? 'bg-success-soft text-success'
                             : badge.tone === 'amber'
-                              ? 'bg-amber-100 text-amber-900'
+                              ? 'bg-warning-soft text-warning-foreground'
                               : badge.tone === 'rose'
-                                ? 'bg-rose-100 text-rose-900'
+                                ? 'bg-destructive-soft text-destructive'
                                 : 'bg-secondary text-secondary-foreground'
                         }`}
                       >
                         {badge.label}
                       </span>
                       {item.unread_messages_count > 0 && (
-                        <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-neutral-950">
+                        <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-foreground">
                           {item.unread_messages_count} unread
                         </span>
                       )}
@@ -732,12 +732,12 @@ function AdminOverview({ role }: { role: AuthRole }) {
           <div><h2 className="text-lg font-semibold">Recent Projects</h2><p className="mt-1 text-sm text-muted-foreground">{isPartial ? `Showing the latest ${projects.length} projects available to your account.` : 'Projects loaded from your authenticated workspace.'}</p></div>
           <div className="flex flex-wrap gap-2">
             {role === 'CLIENT' && <Link href="/dashboard/new" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create Project</Link>}
-            {role === 'CLIENT' && <Link href="/dashboard/profile" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">My Profile</Link>}
+            {role === 'CLIENT' && <Link href="/dashboard/profile" className="rounded-lg border bg-card/80 px-4 py-2 text-sm font-semibold">My Profile</Link>}
             {role === 'ADMIN' && <Link href="/dashboard/admin#project-review" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Review Projects</Link>}
-            {role === 'FREELANCER' && <Link href="/dashboard/availability" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">Availability</Link>}
-            {role === 'FREELANCER' && <Link href="/dashboard/profile" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">My Profile</Link>}
-            {role === 'FREELANCER' && <Link href="/dashboard/assigned" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">View All</Link>}
-            {role === 'CLIENT' && <Link href="/dashboard/projects" className="rounded-lg border bg-white/80 px-4 py-2 text-sm font-semibold">View All</Link>}
+            {role === 'FREELANCER' && <Link href="/dashboard/availability" className="rounded-lg border bg-card/80 px-4 py-2 text-sm font-semibold">Availability</Link>}
+            {role === 'FREELANCER' && <Link href="/dashboard/profile" className="rounded-lg border bg-card/80 px-4 py-2 text-sm font-semibold">My Profile</Link>}
+            {role === 'FREELANCER' && <Link href="/dashboard/assigned" className="rounded-lg border bg-card/80 px-4 py-2 text-sm font-semibold">View All</Link>}
+            {role === 'CLIENT' && <Link href="/dashboard/projects" className="rounded-lg border bg-card/80 px-4 py-2 text-sm font-semibold">View All</Link>}
           </div>
         </div>
         {loading && !page ? <div role="status" aria-label="Loading projects" className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 3 }, (_, index) => <SkeletonGlassCard key={`project-skeleton-${index}`} className="min-h-[150px]" />)}</div>
@@ -749,7 +749,7 @@ function AdminOverview({ role }: { role: AuthRole }) {
               <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`} className="mt-3 inline-flex text-sm font-semibold text-primary underline">Open project</Link>
             </article>
           ))}</motion.div>
-            : <div className="mt-4 rounded-xl border border-dashed bg-white/50 p-8 text-center"><h3 className="font-semibold">{role === 'CLIENT' ? 'No projects yet' : role === 'FREELANCER' ? 'No projects assigned yet' : 'No projects to review yet'}</h3><p className="mt-2 text-sm text-muted-foreground">{role === 'CLIENT' ? 'Create a project to start building your evidence-backed brief.' : role === 'FREELANCER' ? 'Projects will appear here after a client or administrator assigns them to you.' : 'Projects will appear here as users create them.'}</p>{role === 'CLIENT' && <Link href="/dashboard/new" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create Project</Link>}</div>}
+            : <div className="mt-4 rounded-xl border border-dashed bg-card/50 p-8 text-center"><h3 className="font-semibold">{role === 'CLIENT' ? 'No projects yet' : role === 'FREELANCER' ? 'No projects assigned yet' : 'No projects to review yet'}</h3><p className="mt-2 text-sm text-muted-foreground">{role === 'CLIENT' ? 'Create a project to start building your evidence-backed brief.' : role === 'FREELANCER' ? 'Projects will appear here after a client or administrator assigns them to you.' : 'Projects will appear here as users create them.'}</p>{role === 'CLIENT' && <Link href="/dashboard/new" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create Project</Link>}</div>}
       </motion.section>
     </div>
   )

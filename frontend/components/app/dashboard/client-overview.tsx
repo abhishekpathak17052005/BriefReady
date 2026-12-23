@@ -3,14 +3,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
+  Activity,
   AlertCircle,
   CheckCircle2,
   Clock,
+  FileCheck2,
   FileSignature,
+  FolderKanban,
   RefreshCw,
 } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { useAuth } from '@/components/auth/auth-provider'
 import { EASE_OUT } from '@/components/motion/primitives'
 import {
@@ -38,6 +42,13 @@ import {
   formatRelativeDate,
   isWithinPeriod,
 } from './priority'
+import {
+  FiveStepIndicator,
+  mapStatusToStageIndex,
+  ProjectsByStageChart,
+  WORKFLOW_STAGES,
+  type StageDatum,
+} from './stage-indicator'
 
 function ProposalStageIcon({ tone }: { tone: string }) {
   if (tone === 'emerald') return <CheckCircle2 className="size-3.5 text-brand" aria-hidden="true" />
@@ -147,6 +158,19 @@ export function ClientOverview() {
     0,
   )
 
+  const stageData = useMemo<StageDatum[]>(() => {
+    const counts = [0, 0, 0, 0, 0]
+    for (const p of allProjects) {
+      const idx = mapStatusToStageIndex(p.has_brief ? 'BRIEF_READY' : p.status)
+      if (idx !== null) counts[idx] += 1
+    }
+    for (const prop of proposals) {
+      const idx = mapStatusToStageIndex(prop.workflow_status || prop.status)
+      if (idx !== null) counts[idx] += 1
+    }
+    return WORKFLOW_STAGES.map((stage, idx) => ({ stage, count: counts[idx] }))
+  }, [allProjects, proposals])
+
   const firstName = user?.full_name?.trim().split(/\s+/)[0] || 'there'
   const summaryLine =
     needsYou.length > 0
@@ -234,23 +258,31 @@ export function ClientOverview() {
                 value: projectsResult ? activeCount : '—',
                 note: isPartial ? `In latest ${allProjects.length} projects` : 'In progress',
                 href: '/dashboard/projects',
+                icon: Activity,
               },
               {
                 label: 'Briefs ready',
                 value: projectsResult ? briefsCount : '—',
                 note: isPartial ? `In latest ${allProjects.length} projects` : 'Structured scope ready',
                 href: '/dashboard/briefs',
+                icon: FileCheck2,
               },
               {
                 label: 'Projects',
                 value: projectsResult ? projectsResult.total : '—',
                 note: isPartial && projectsResult ? `Showing latest ${allProjects.length} of ${projectsResult.total}` : 'Total accessible',
                 href: '/dashboard/projects',
+                icon: FolderKanban,
               },
             ]}
           />
         </div>
       </motion.div>
+
+      {/* Projects by stage chart (hidden when empty) */}
+      {!projectsLoading && !proposalsLoading && (
+        <ProjectsByStageChart data={stageData} title="Projects by stage" />
+      )}
 
       {/* Proposals and Agreements */}
       <motion.section
@@ -285,14 +317,32 @@ export function ClientOverview() {
         {proposalsLoading && !proposalsLoaded ? (
           <RowsSkeleton count={2} />
         ) : filteredProposals.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">
-            No proposals or agreements {periodLabel === 'all time' ? 'yet' : `updated ${periodLabel}`}.
-          </p>
+          <Empty className="border-0 py-8">
+            <img
+              src="/images/illustrations/stage-propose.svg"
+              alt=""
+              width={140}
+              height={88}
+              className="mx-auto h-auto w-36"
+            />
+            <EmptyHeader>
+              <EmptyTitle>No proposals yet</EmptyTitle>
+              <EmptyDescription>
+                {periodLabel === 'all time'
+                  ? 'Select a freelancer on a scoped project to send your first proposal.'
+                  : `No proposals or agreements were updated ${periodLabel}.`}
+              </EmptyDescription>
+            </EmptyHeader>
+            <Link href="/dashboard/find-freelancers" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              Find freelancers
+            </Link>
+          </Empty>
         ) : (
           <ul className="divide-y divide-border">
             {filteredProposals.map((item) => {
               const badge = formatWorkflowStatusBadge(item.workflow_status)
               const resume = getClientProposalResumeTarget(item)
+              const stageIdx = mapStatusToStageIndex(item.workflow_status || item.status)
               return (
                 <li
                   key={item.request_id}
@@ -313,6 +363,11 @@ export function ClientOverview() {
                         {formatRelativeDate(item.latest_completion_date || item.last_activity_at, now, item.latest_completion_date ? 'Due' : 'Updated')}
                       </span>
                     </p>
+                    {stageIdx !== null && (
+                      <div className="mt-2">
+                        <FiveStepIndicator stageIndex={stageIdx} />
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
@@ -374,15 +429,33 @@ export function ClientOverview() {
         {projectsLoading && !projectsResult ? (
           <RowsSkeleton count={3} />
         ) : filteredProjects.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">
-            No projects {periodLabel === 'all time' ? 'created yet' : `updated ${periodLabel}`}.
-          </p>
+          <Empty className="border-0 py-8">
+            <img
+              src="/images/illustrations/stage-scope.svg"
+              alt=""
+              width={140}
+              height={88}
+              className="mx-auto h-auto w-36"
+            />
+            <EmptyHeader>
+              <EmptyTitle>No projects yet</EmptyTitle>
+              <EmptyDescription>
+                {periodLabel === 'all time'
+                  ? 'Start a new project to turn a client request into a structured brief.'
+                  : `No projects were updated ${periodLabel}.`}
+              </EmptyDescription>
+            </EmptyHeader>
+            <Link href="/dashboard/new" className={buttonVariants({ variant: 'default', size: 'sm' })}>
+              Create project
+            </Link>
+          </Empty>
         ) : (
           <ul className="divide-y divide-border">
             {filteredProjects.slice(0, 6).map((project) => {
               const total = project.progress.total_questions
               const answered = project.progress.answered_questions
               const pct = total > 0 ? Math.round((answered / total) * 100) : 0
+              const stageIdx = mapStatusToStageIndex(project.has_brief ? 'BRIEF_READY' : project.status)
               return (
                 <li
                   key={project.session_id}
@@ -405,6 +478,11 @@ export function ClientOverview() {
                         {formatRelativeDate(project.updated_at, now, 'Updated')}
                       </span>
                     </div>
+                    {stageIdx !== null && (
+                      <div className="mt-2">
+                        <FiveStepIndicator stageIndex={stageIdx} />
+                      </div>
+                    )}
                   </div>
 
                   <Link

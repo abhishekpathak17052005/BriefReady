@@ -72,7 +72,7 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
-          <div className="relative flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200/90 bg-emerald-50/80 shadow-2xs">
+          <div className="relative flex size-11 shrink-0 items-center justify-center rounded-xl border border-border/90 bg-accent/80 shadow-2xs">
             {!reducedMotion && (
               <motion.span
                 aria-hidden="true"
@@ -130,7 +130,7 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
         >
           <span
             aria-hidden="true"
-            className="absolute right-0.5 top-1/2 size-1 -translate-y-1/2 rounded-full bg-white/90 shadow-[0_0_6px_rgba(255,255,255,0.9)]"
+            className="absolute right-0.5 top-1/2 size-1 -translate-y-1/2 rounded-full bg-card/90 shadow-[0_0_6px_rgba(255,255,255,0.9)]"
           />
         </motion.div>
       </div>
@@ -189,7 +189,7 @@ export function ProjectAnalysisStepper({ activeStep = 0 }: { activeStep?: number
               </div>
               <p className={cn(
                 'mt-2.5 text-xs font-semibold leading-snug',
-                isActive ? 'text-foreground' : isDone ? 'text-emerald-950' : 'text-muted-foreground',
+                isActive ? 'text-foreground' : isDone ? 'text-success' : 'text-muted-foreground',
               )}>
                 {step.title}
               </p>
@@ -406,7 +406,7 @@ export function NewBriefForm() {
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <label htmlFor="description" className="text-xs font-semibold">Project description</label>
-                  <span className="rounded bg-white/80 px-2 py-0.5 text-[11px] tabular-nums text-foreground/80" aria-live="polite">
+                  <span className="rounded bg-card/80 px-2 py-0.5 text-[11px] tabular-nums text-foreground/80" aria-live="polite">
                     {text.length} characters
                   </span>
                 </div>
@@ -417,7 +417,7 @@ export function NewBriefForm() {
                   rows={5}
                   maxLength={20000}
                   placeholder="For example: I need an ecommerce website for my clothing business..."
-                  className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm leading-relaxed outline-none backdrop-blur-xs transition-shadow placeholder:text-muted-foreground focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full resize-y rounded-xl border bg-card/80 p-3 text-sm leading-relaxed outline-none backdrop-blur-xs transition-shadow placeholder:text-muted-foreground focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
 
@@ -427,7 +427,7 @@ export function NewBriefForm() {
               </p>
 
               {/* Multi-Modal Project Input Bar */}
-              <div className="rounded-xl border border-border/80 bg-white/75 p-3">
+              <div className="rounded-xl border border-border/80 bg-card/75 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-foreground">Optional Multi-Modal Context</span>
                   <div className="flex flex-wrap gap-1.5">
@@ -447,7 +447,7 @@ export function NewBriefForm() {
                           onClick={() => setInputTab(active ? 'none' : (tab.id as typeof inputTab))}
                           className={cn(
                             'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition',
-                            active ? 'border-brand bg-brand text-brand-foreground' : 'bg-white text-foreground hover:bg-secondary',
+                            active ? 'border-brand bg-brand text-brand-foreground' : 'bg-card text-foreground hover:bg-secondary',
                           )}
                         >
                           <TabIcon className="size-3" aria-hidden="true" />
@@ -469,28 +469,28 @@ export function NewBriefForm() {
                       value={structured.objectives ?? ''}
                       onChange={(e) => setStructured((p) => ({ ...p, objectives: e.target.value }))}
                       placeholder="Project objectives..."
-                      className="rounded-lg border bg-white p-2 text-xs"
+                      className="rounded-lg border bg-card p-2 text-xs"
                     />
                     <textarea
                       rows={2}
                       value={structured.expected_functionalities ?? ''}
                       onChange={(e) => setStructured((p) => ({ ...p, expected_functionalities: e.target.value }))}
                       placeholder="Expected functionalities..."
-                      className="rounded-lg border bg-white p-2 text-xs"
+                      className="rounded-lg border bg-card p-2 text-xs"
                     />
                     <input
                       type="text"
                       value={structured.target_audience ?? ''}
                       onChange={(e) => setStructured((p) => ({ ...p, target_audience: e.target.value }))}
                       placeholder="Target audience..."
-                      className="h-9 rounded-lg border bg-white px-2.5 text-xs"
+                      className="h-9 rounded-lg border bg-card px-2.5 text-xs"
                     />
                     <input
                       type="text"
                       value={structured.business_requirements ?? ''}
                       onChange={(e) => setStructured((p) => ({ ...p, business_requirements: e.target.value }))}
                       placeholder="Business requirements or constraints..."
-                      className="h-9 rounded-lg border bg-white px-2.5 text-xs"
+                      className="h-9 rounded-lg border bg-card px-2.5 text-xs"
                     />
                   </div>
                 )}
@@ -507,7 +507,7 @@ export function NewBriefForm() {
                         {recording ? <Square className="size-3" aria-hidden="true" /> : <Mic className="size-3.5" aria-hidden="true" />}
                         {recording ? 'Stop Recording' : 'Record Voice Note'}
                       </Button>
-                      <label className="cursor-pointer rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
+                      <label className="cursor-pointer rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
                         Upload Audio (.mp3/.wav/.webm)
                         <input
                           type="file"
@@ -523,7 +523,7 @@ export function NewBriefForm() {
                       value={voiceTranscript}
                       onChange={(e) => setVoiceTranscript(e.target.value)}
                       placeholder="Editable voice transcript appears here (or paste/edit spoken notes)..."
-                      className="w-full rounded-lg border bg-white p-2.5 text-xs"
+                      className="w-full rounded-lg border bg-card p-2.5 text-xs"
                     />
                   </div>
                 )}
@@ -536,7 +536,7 @@ export function NewBriefForm() {
                         value={refUrlInput}
                         onChange={(e) => setRefUrlInput(e.target.value)}
                         placeholder="https://example.com"
-                        className="h-9 flex-1 rounded-lg border bg-white px-3 text-xs"
+                        className="h-9 flex-1 rounded-lg border bg-card px-3 text-xs"
                       />
                       <StatefulButton
                         type="button"
@@ -550,7 +550,7 @@ export function NewBriefForm() {
                       </StatefulButton>
                     </div>
                     {websiteRefs.map((ref, idx) => (
-                      <div key={`${ref.url}-${idx}`} className="flex items-start justify-between gap-2 rounded-lg border bg-white p-2.5 text-[11px]">
+                      <div key={`${ref.url}-${idx}`} className="flex items-start justify-between gap-2 rounded-lg border bg-card p-2.5 text-[11px]">
                         <div>
                           <p className="font-semibold text-foreground">{ref.title || ref.url}</p>
                           <p className="text-muted-foreground">{ref.visual_direction}</p>
@@ -582,7 +582,7 @@ export function NewBriefForm() {
 
                 {inputTab === 'images' && (
                   <div className="mt-3 space-y-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
                       <ImagePlus className="size-3.5 text-brand" aria-hidden="true" />
                       Upload Wireframes / Screenshots (PNG, JPG, WEBP · max 5 MB)
                       <input
@@ -598,7 +598,7 @@ export function NewBriefForm() {
 
                 {inputTab === 'documents' && (
                   <div className="mt-3 space-y-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold hover:bg-secondary">
                       <FileUp className="size-3.5 text-brand" aria-hidden="true" />
                       Upload Specification Documents (PDF, DOCX, TXT, CSV · max 5 MB)
                       <input
@@ -618,7 +618,7 @@ export function NewBriefForm() {
                       Attached files ({uploadedFiles.length})
                     </p>
                     {uploadedFiles.map((f) => (
-                      <div key={f.file_id} className="flex items-center justify-between gap-2 rounded-lg border bg-white px-2.5 py-1.5 text-[11px]">
+                      <div key={f.file_id} className="flex items-center justify-between gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-[11px]">
                         <span className="truncate font-medium text-foreground">
                           [{f.category}] {f.filename} · {f.extraction_status}
                         </span>

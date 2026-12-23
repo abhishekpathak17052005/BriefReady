@@ -204,7 +204,7 @@ export function AgreementWorkspacePage({
         <Link
           href={backHref}
           onClick={clearMyProjectsReturn}
-          className="inline-flex items-center gap-1.5 rounded-lg border bg-white/85 px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary"
+          className="inline-flex items-center gap-1.5 rounded-lg border bg-card/85 px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           Back
@@ -249,7 +249,7 @@ export function AgreementWorkspacePage({
                 type="button"
                 disabled={busy}
                 onClick={() => void runAction(() => markAgreementReviewed(agreement.agreement_id).then(() => undefined), 'Review recorded.')}
-                className="inline-flex items-center gap-1.5 rounded-lg border bg-white px-3 py-2 text-xs font-semibold hover:bg-secondary"
+                className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs font-semibold hover:bg-secondary"
               >
                 <CheckCircle2 className="size-3.5 text-brand" aria-hidden="true" />
                 Mark Reviewed
@@ -260,7 +260,7 @@ export function AgreementWorkspacePage({
                     type="button"
                     disabled={busy}
                     onClick={() => setShowRevForm((p) => !p)}
-                    className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"
+                    className="rounded-lg border border-warning bg-warning-soft px-3 py-2 text-xs font-semibold text-warning-foreground"
                   >
                     Request Changes
                   </button>
@@ -280,9 +280,9 @@ export function AgreementWorkspacePage({
         </div>
 
         {isExecuted && (
-          <div role="status" className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50/90 p-4 text-xs text-emerald-950">
+          <div role="status" className="mt-4 rounded-xl border border-success bg-success-soft/90 p-4 text-xs text-success">
             <p className="flex items-center gap-1.5 font-bold">
-              <ShieldCheck className="size-4 text-emerald-700" aria-hidden="true" />
+              <ShieldCheck className="size-4 text-success" aria-hidden="true" />
               Project Agreement Executed
             </p>
             <p className="mt-1">
@@ -291,8 +291,8 @@ export function AgreementWorkspacePage({
           </div>
         )}
 
-        {error && <p role="alert" className="mt-3 text-xs font-medium text-rose-700">{error}</p>}
-        {statusMsg && <p role="status" className="mt-3 text-xs font-medium text-emerald-800">{statusMsg}</p>}
+        {error && <p role="alert" className="mt-3 text-xs font-medium text-destructive">{error}</p>}
+        {statusMsg && <p role="status" className="mt-3 text-xs font-medium text-success">{statusMsg}</p>}
       </section>
 
       {showRevForm && (
@@ -303,7 +303,7 @@ export function AgreementWorkspacePage({
               type="text"
               value={revSection}
               onChange={(e) => setRevSection(e.target.value)}
-              className="h-9 rounded-lg border bg-white px-3"
+              className="h-9 rounded-lg border bg-card px-3"
               placeholder="Section"
             />
             <input
@@ -311,7 +311,7 @@ export function AgreementWorkspacePage({
               required
               value={revDesc}
               onChange={(e) => setRevDesc(e.target.value)}
-              className="h-9 rounded-lg border bg-white px-3"
+              className="h-9 rounded-lg border bg-card px-3"
               placeholder="What needs correction?"
             />
             <input
@@ -319,7 +319,7 @@ export function AgreementWorkspacePage({
               required
               value={revFix}
               onChange={(e) => setRevFix(e.target.value)}
-              className="h-9 rounded-lg border bg-white px-3"
+              className="h-9 rounded-lg border bg-card px-3"
               placeholder="Requested change"
             />
           </div>
@@ -348,7 +348,7 @@ export function AgreementWorkspacePage({
           <p><strong>Estimated Duration:</strong> {agreement.quotation.estimated_duration || 'Not specified'}</p>
           <div className="mt-2 space-y-1.5">
             {agreement.milestones.map((m) => (
-              <div key={m.code} className="flex flex-col gap-1 rounded-lg border bg-white/80 px-3 py-2 sm:flex-row sm:justify-between sm:gap-3">
+              <div key={m.code} className="flex flex-col gap-1 rounded-lg border bg-card/80 px-3 py-2 sm:flex-row sm:justify-between sm:gap-3">
                 <span><strong>{m.code}:</strong> {m.trigger}</span>
                 <span className="font-semibold">{m.fee} ({m.due_date})</span>
               </div>
@@ -365,7 +365,7 @@ export function AgreementWorkspacePage({
         </h2>
 
         <div className="grid gap-3 md:grid-cols-2 text-xs">
-          <div className="rounded-xl border bg-white/80 p-4">
+          <div className="rounded-xl border bg-card/80 p-4">
             <p className="font-semibold text-foreground">Client Signature</p>
             <p className="mt-1 text-muted-foreground">
               {agreement.client_acceptance
@@ -373,7 +373,7 @@ export function AgreementWorkspacePage({
                 : 'Awaiting client signature'}
             </p>
           </div>
-          <div className="rounded-xl border bg-white/80 p-4">
+          <div className="rounded-xl border bg-card/80 p-4">
             <p className="font-semibold text-foreground">Freelancer Signature</p>
             <p className="mt-1 text-muted-foreground">
               {agreement.freelancer_acceptance
@@ -403,7 +403,7 @@ export function AgreementWorkspacePage({
                 onChange={(e) => setSignatureName(e.target.value)}
                 placeholder="Type your full legal name"
                 aria-label="Full legal name"
-                className="min-h-11 min-w-0 flex-1 rounded-lg border bg-white px-3 text-xs sm:min-h-9"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border bg-card px-3 text-xs sm:min-h-9"
               />
               <StatefulButton
                 type="submit"
@@ -423,7 +423,7 @@ export function AgreementWorkspacePage({
           <div className="space-y-1.5 text-[11px]">
             <p className="font-semibold text-muted-foreground">Recorded Signature Transactions</p>
             {signatures.map((sig) => (
-              <div key={sig.signature_id} className="rounded-lg border bg-white/75 px-3 py-2 font-mono">
+              <div key={sig.signature_id} className="rounded-lg border bg-card/75 px-3 py-2 font-mono">
                 {sig.signer_role} ({sig.signer_name}) · {sig.provider_transaction_id} · {sig.verification_status === 'authenticated_session_only' ? 'Authenticated session acceptance' : sig.verification_status === 'external_provider_unverified' ? 'Not externally verified' : sig.verification_status}
               </div>
             ))}
@@ -451,7 +451,7 @@ export function AgreementWorkspacePage({
           </div>
 
           {showAmdForm && (
-            <form onSubmit={handleCreateAmendment} className="space-y-2.5 rounded-xl border bg-white/85 p-4 text-xs">
+            <form onSubmit={handleCreateAmendment} className="space-y-2.5 rounded-xl border bg-card/85 p-4 text-xs">
               <textarea
                 rows={3}
                 required
@@ -483,7 +483,7 @@ export function AgreementWorkspacePage({
           )}
 
           {amendments.map((amd) => (
-            <div key={amd.amendment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white/80 p-3.5 text-xs">
+            <div key={amd.amendment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/80 p-3.5 text-xs">
               <div>
                 <p className="font-semibold text-foreground">
                   Amendment v{amd.amendment_version} ({amd.amendment_id}) · {amd.status}
@@ -512,7 +512,7 @@ export function AgreementWorkspacePage({
           <h2 className="font-semibold text-foreground">Agreement Version History</h2>
           <div className="mt-2 space-y-1.5">
             {versions.map((v) => (
-              <div key={v.version} className="flex flex-wrap justify-between gap-2 rounded-lg border bg-white/75 px-3 py-2">
+              <div key={v.version} className="flex flex-wrap justify-between gap-2 rounded-lg border bg-card/75 px-3 py-2">
                 <span><strong>v{v.version}</strong> · {v.workflow_state}</span>
                 <span className="font-mono text-[11px] text-muted-foreground">{v.document_hash.slice(0, 20)}…</span>
               </div>

@@ -477,20 +477,20 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
       <header className="workflow-step-header px-5 py-4 md:px-7 md:py-5">
         <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="max-w-3xl">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-100">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-sidebar-foreground">
               <Sparkles className="size-3.5" aria-hidden="true" /> Project team
             </p>
             <h1 className="mt-1.5 text-2xl font-bold tracking-tight md:text-3xl">Find a freelancer or development team</h1>
-              <p className="mt-1.5 max-w-2xl text-sm leading-snug text-emerald-50/90">
+              <p className="mt-1.5 max-w-2xl text-sm leading-snug text-sidebar-foreground/90">
                 Compare real profile expertise and portfolio work. Sending a project request invites the freelancer to review scope, feasibility, and commercial terms before assignment.
             </p>
-            {projectSummary && <p className="mt-2 line-clamp-1 max-w-2xl rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/90">{projectSummary}</p>}
+            {projectSummary && <p className="mt-2 line-clamp-1 max-w-2xl rounded-lg border border-white/15 bg-card/10 px-3 py-1.5 text-xs text-white/90">{projectSummary}</p>}
           </div>
           <Link
             href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/cost-estimate`}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-[15px] font-semibold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-card/10 px-4 py-2.5 text-[15px] font-semibold text-white transition hover:bg-card/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
           >
-            <CircleDollarSign className="size-4 shrink-0 text-emerald-200" aria-hidden="true" />
+            <CircleDollarSign className="size-4 shrink-0 text-sidebar-foreground" aria-hidden="true" />
             Check cost estimate
           </Link>
         </div>
@@ -535,7 +535,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             {aiRecommendations.length > 0 && (
               <div className="mt-3 grid gap-2.5 md:grid-cols-3">
                 {aiRecommendations.map((rec) => (
-                  <div key={rec.freelancer.id} className="rounded-xl border border-brand/25 bg-white/85 p-3.5 text-xs">
+                  <div key={rec.freelancer.id} className="rounded-xl border border-brand/25 bg-card/85 p-3.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <Link href={`/dashboard/freelancers/${encodeURIComponent(rec.freelancer.id)}`} className="font-bold text-foreground hover:underline">{rec.freelancer.team?.name ?? rec.freelancer.full_name}</Link>
                     </div>
@@ -566,7 +566,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">Explore active professionals</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Narrow the list by expertise, skills, tools, or experience. Open a profile for the full portfolio.</p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/75 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-accent/75 px-3 py-1.5 text-xs font-semibold text-accent-foreground">
                 <ShieldCheck className="size-3.5" aria-hidden="true" /> Active profiles only
               </span>
             </div>
@@ -574,22 +574,22 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               <label className="relative md:col-span-2 xl:col-span-3">
                 <span className="sr-only">Search by freelancer or team name</span>
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <input value={draftFilters.search} onChange={(event) => setDraftFilters((old) => ({ ...old, search: event.target.value }))} maxLength={120} placeholder="Search by freelancer or team name" className="h-10 w-full rounded-xl border border-white/80 bg-white/75 pl-10 pr-3 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+                <input value={draftFilters.search} onChange={(event) => setDraftFilters((old) => ({ ...old, search: event.target.value }))} maxLength={120} placeholder="Search by freelancer or team name" className="h-10 w-full rounded-xl border border-white/80 bg-card/75 pl-10 pr-3 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
               <label className="text-xs font-semibold text-foreground">Area of expertise
-                <input value={draftFilters.domain} onChange={(event) => setDraftFilters((old) => ({ ...old, domain: event.target.value }))} maxLength={100} placeholder="e.g. Healthcare" className="mt-1.5 h-10 w-full rounded-xl border bg-white/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+                <input value={draftFilters.domain} onChange={(event) => setDraftFilters((old) => ({ ...old, domain: event.target.value }))} maxLength={100} placeholder="e.g. Healthcare" className="mt-1.5 h-10 w-full rounded-xl border bg-card/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
               <label className="text-xs font-semibold text-foreground">Skills
-                <input value={draftFilters.skills} onChange={(event) => setDraftFilters((old) => ({ ...old, skills: event.target.value }))} maxLength={500} placeholder="React, API design" className="mt-1.5 h-10 w-full rounded-xl border bg-white/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+                <input value={draftFilters.skills} onChange={(event) => setDraftFilters((old) => ({ ...old, skills: event.target.value }))} maxLength={500} placeholder="React, API design" className="mt-1.5 h-10 w-full rounded-xl border bg-card/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
               <label className="text-xs font-semibold text-foreground">Technologies
-                <input value={draftFilters.technologies} onChange={(event) => setDraftFilters((old) => ({ ...old, technologies: event.target.value }))} maxLength={500} placeholder="Python, PostgreSQL" className="mt-1.5 h-10 w-full rounded-xl border bg-white/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+                <input value={draftFilters.technologies} onChange={(event) => setDraftFilters((old) => ({ ...old, technologies: event.target.value }))} maxLength={500} placeholder="Python, PostgreSQL" className="mt-1.5 h-10 w-full rounded-xl border bg-card/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
               <label className="text-xs font-semibold text-foreground">Minimum experience
-                <input type="number" min="0" max="60" value={draftFilters.minExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, minExperience: event.target.value }))} placeholder="Any" className="mt-1.5 h-10 w-full rounded-xl border bg-white/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+                <input type="number" min="0" max="60" value={draftFilters.minExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, minExperience: event.target.value }))} placeholder="Any" className="mt-1.5 h-10 w-full rounded-xl border bg-card/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
               <label className="text-xs font-semibold text-foreground">Maximum experience
-                <input type="number" min="0" max="60" value={draftFilters.maxExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, maxExperience: event.target.value }))} placeholder="Any" className="mt-1.5 h-10 w-full rounded-xl border bg-white/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
+                <input type="number" min="0" max="60" value={draftFilters.maxExperience} onChange={(event) => setDraftFilters((old) => ({ ...old, maxExperience: event.target.value }))} placeholder="Any" className="mt-1.5 h-10 w-full rounded-xl border bg-card/75 px-3 text-sm font-normal text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring" />
               </label>
               <MarketplaceFilterFields filters={draftFilters} onChange={(changes) => setDraftFilters((current) => ({ ...current, ...changes }))} />
               <button type="submit" className="inline-flex h-10 items-center justify-center gap-2 self-end rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
@@ -610,10 +610,10 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                 {assignments.assigned_freelancers.map((freelancer) => {
                   const selected = selectedIds.includes(freelancer.id)
                   return (
-                    <li key={freelancer.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${selected ? 'border-emerald-200 bg-emerald-50/75 text-emerald-950' : 'border-slate-200 bg-white/70 text-slate-500'}`}>
+                    <li key={freelancer.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${selected ? 'border-border bg-accent/75 text-accent-foreground' : 'border-border bg-card/70 text-muted-foreground'}`}>
                       <UserRound className="size-4" aria-hidden="true" />
                       <span className="font-medium">{freelancer.full_name}</span>
-                      {!freelancer.active && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold">Inactive</span>}
+                      {!freelancer.active && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">Inactive</span>}
                       <button type="button" onClick={() => toggleFreelancer(freelancer.id)} disabled={saving} className="ml-1 text-xs font-semibold underline underline-offset-2 disabled:opacity-50">
                         {selected ? 'Remove' : 'Restore'}
                       </button>
@@ -627,11 +627,11 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
           {directoryError ? (
             <section className="glass-panel rounded-2xl border p-6" role="alert">
               <p className="text-sm text-destructive">{directoryError}</p>
-              <button type="button" onClick={() => setReloadDirectory((value) => value + 1)} className="mt-3 rounded-lg border bg-white/80 px-3 py-2 text-sm font-semibold">Try again</button>
+              <button type="button" onClick={() => setReloadDirectory((value) => value + 1)} className="mt-3 rounded-lg border bg-card/80 px-3 py-2 text-sm font-semibold">Try again</button>
             </section>
           ) : directoryLoading ? (
             <section className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 19rem), 1fr))' }} aria-label="Loading freelancer cards" aria-busy="true">
-              {Array.from({ length: 6 }, (_, index) => <div key={index} className="glass-panel h-80 animate-pulse rounded-3xl border bg-white/50" />)}
+              {Array.from({ length: 6 }, (_, index) => <div key={index} className="glass-panel h-80 animate-pulse rounded-3xl border bg-card/50" />)}
             </section>
           ) : directory?.items.length ? (
             <>
@@ -667,7 +667,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             checked={selected}
                             disabled={saving || (!canAdd && !selected)}
                             onChange={() => toggleFreelancer(freelancer.id)}
-                            className="size-4 shrink-0 rounded accent-emerald-700"
+                            className="size-4 shrink-0 rounded accent-primary"
                           />
                           <button
                             type="button"
@@ -682,14 +682,14 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                               <span className="mt-0.5 block text-xs text-muted-foreground">{freelancer.team ? `Team of ${freelancer.team.size} · Led by ${freelancer.full_name}` : freelancer.headline || 'BriefReady freelancer'}</span>
                             </span>
                           </button>
-                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${selected ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}>
+                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${selected ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'}`}>
                             {selected ? isAssigned ? 'Assigned · locked' : 'Selected' : assignedIds.length ? 'Locked to current freelancer' : selectedIds.length ? 'Select one freelancer' : 'Available'}
                           </span>
                         </div>
 
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 text-xs">
-                            <Star className="size-4 text-amber-500" aria-hidden="true" />
+                            <Star className="size-4 text-warning-foreground" aria-hidden="true" />
                             <span className="text-muted-foreground">{freelancerRatingLabel(freelancer)}{freelancer.team && !!freelancer.rating_count ? ' for the team lead' : ''}</span>
                           </div>
                           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -700,8 +700,8 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                         <div className="mt-3">
                           <p className="text-xs font-semibold text-muted-foreground">Areas of expertise</p>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {domains.slice(0, 3).map((domain) => <span key={domain} className="rounded-full border border-teal-100 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-900">{domain}</span>)}
-                            {domains.length > 3 && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">+{domains.length - 3}</span>}
+                            {domains.slice(0, 3).map((domain) => <span key={domain} className="rounded-full border border-border bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">{domain}</span>)}
+                            {domains.length > 3 && <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground">+{domains.length - 3}</span>}
                             {!domains.length && <span className="text-xs text-muted-foreground">Not listed</span>}
                           </div>
                         </div>
@@ -711,7 +711,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                           aria-expanded={expanded}
                           aria-controls={`freelancer-details-${freelancer.id}`}
                           onClick={() => setExpandedFreelancerId(expanded ? null : freelancer.id)}
-                          className="mt-3 flex w-full items-center justify-between border-t border-slate-200/70 pt-3 text-xs font-semibold text-emerald-900 hover:text-emerald-700"
+                          className="mt-3 flex w-full items-center justify-between border-t border-border/70 pt-3 text-xs font-semibold text-accent-foreground hover:text-primary"
                         >
                           {expanded ? 'Hide profile details' : 'View profile details'}
                           <ChevronDown className={`size-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -726,48 +726,48 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             transition={{ duration: 0.24, ease: EASE_OUT }}
                             className="overflow-hidden"
                           >
-                            <div className="space-y-3 border-t border-slate-200/70 pt-3">
+                            <div className="space-y-3 border-t border-border/70 pt-3">
                               <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 9rem), 1fr))' }}>
-                                <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
-                                  <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-950"><CalendarDays className="size-3.5" aria-hidden="true" /> Platform tenure</p>
-                                  <p className="mt-1 text-sm font-bold text-emerald-950">{membership.tenure}</p>
-                                  <p className="mt-0.5 text-[11px] text-emerald-900/70">Member since {membership.date}</p>
+                                <div className="rounded-xl border border-border bg-accent/70 p-3">
+                                  <p className="flex items-center gap-1.5 text-xs font-semibold text-accent-foreground"><CalendarDays className="size-3.5" aria-hidden="true" /> Platform tenure</p>
+                                  <p className="mt-1 text-sm font-bold text-accent-foreground">{membership.tenure}</p>
+                                  <p className="mt-0.5 text-[11px] text-accent-foreground/70">Member since {membership.date}</p>
                                 </div>
-                                <div className="rounded-xl border border-amber-100 bg-amber-50/65 p-3">
-                                  <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-950"><Star className="size-3.5 fill-amber-400 text-amber-500" aria-hidden="true" /> Project rating</p>
-                                  <p className="mt-1 text-sm font-bold text-amber-950">{freelancerRatingLabel(freelancer)}</p>
+                                <div className="rounded-xl border border-warning bg-warning-soft/65 p-3">
+                                  <p className="flex items-center gap-1.5 text-xs font-semibold text-warning-foreground"><Star className="size-3.5 fill-amber-400 text-warning-foreground" aria-hidden="true" /> Project rating</p>
+                                  <p className="mt-1 text-sm font-bold text-warning-foreground">{freelancerRatingLabel(freelancer)}</p>
                                 </div>
                               </div>
 
-                              <section className="rounded-xl border border-white bg-white/65 p-3">
-                                <h4 className="text-xs font-semibold text-slate-600">Areas of expertise</h4>
+                              <section className="rounded-xl border border-white bg-card/65 p-3">
+                                <h4 className="text-xs font-semibold text-muted-foreground">Areas of expertise</h4>
                                 <div className="mt-2 flex flex-wrap gap-1.5">
-                                  {domains.map((domain) => <span key={domain} className="rounded-full border border-teal-100 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-900">{domain}</span>)}
+                                  {domains.map((domain) => <span key={domain} className="rounded-full border border-border bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">{domain}</span>)}
                                   {!domains.length && <span className="text-xs text-muted-foreground">Expertise not listed on this profile</span>}
                                 </div>
                               </section>
 
-                              <section className="rounded-xl border border-white bg-white/65 p-3">
-                                <h4 className="text-xs font-semibold text-slate-600">Skills &amp; tools</h4>
+                              <section className="rounded-xl border border-white bg-card/65 p-3">
+                                <h4 className="text-xs font-semibold text-muted-foreground">Skills &amp; tools</h4>
                                 <div className="mt-2 flex flex-wrap gap-1.5">
-                                  {[...skills, ...technologies].map((item) => <span key={item} className="rounded-lg border border-slate-200/80 bg-white px-2 py-1 text-[11px] font-medium text-slate-700">{item}</span>)}
+                                  {[...skills, ...technologies].map((item) => <span key={item} className="rounded-lg border border-border/80 bg-card px-2 py-1 text-[11px] font-medium text-foreground">{item}</span>)}
                                   {!skills.length && !technologies.length && <span className="text-xs text-muted-foreground">Not listed on this profile</span>}
                                 </div>
                                 <p className="mt-2 text-xs text-muted-foreground">{freelancer.years_of_experience == null ? 'Years of experience not provided' : `${freelancer.years_of_experience} years of professional experience`}</p>
                               </section>
 
-                              {freelancer.preferred_project_types?.length ? <section className="rounded-xl border border-white bg-white/65 p-3">
-                                <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Project interests</h4>
-                                <div className="mt-2 flex flex-wrap gap-1.5">{freelancer.preferred_project_types.map((type) => <span key={type} className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-700">{type}</span>)}</div>
+                              {freelancer.preferred_project_types?.length ? <section className="rounded-xl border border-white bg-card/65 p-3">
+                                <h4 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Project interests</h4>
+                                <div className="mt-2 flex flex-wrap gap-1.5">{freelancer.preferred_project_types.map((type) => <span key={type} className="rounded-full bg-muted px-2.5 py-1 text-[11px] text-foreground">{type}</span>)}</div>
                               </section> : null}
 
-                              {!!portfolio.length && <section className="rounded-xl border border-white bg-white/65 p-3">
-                                <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600"><BriefcaseBusiness className="size-3.5" aria-hidden="true" /> Portfolio</h4>
+                              {!!portfolio.length && <section className="rounded-xl border border-white bg-card/65 p-3">
+                                <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground"><BriefcaseBusiness className="size-3.5" aria-hidden="true" /> Portfolio</h4>
                                 <div className="mt-2 space-y-2">
-                                  {portfolio.slice(0, 3).map((project) => <article key={`${project.title}-${project.domain}`} className="rounded-lg border border-slate-200/70 bg-white/80 p-2.5">
-                                    <p className="text-xs font-semibold text-slate-800">{project.title}</p>
+                                  {portfolio.slice(0, 3).map((project) => <article key={`${project.title}-${project.domain}`} className="rounded-lg border border-border/70 bg-card/80 p-2.5">
+                                    <p className="text-xs font-semibold text-foreground">{project.title}</p>
                                     <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">{project.description}</p>
-                                    <p className="mt-1 text-[10px] text-teal-900">{[project.domain, ...project.technologies.slice(0, 3)].filter(Boolean).join(' · ')}</p>
+                                    <p className="mt-1 text-[10px] text-accent-foreground">{[project.domain, ...project.technologies.slice(0, 3)].filter(Boolean).join(' · ')}</p>
                                   </article>)}
                                 </div>
                               </section>}
@@ -781,22 +781,22 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
               </section>
 
               {directory.total > PAGE_SIZE && <nav aria-label="Freelancer directory pages" className="glass-panel flex items-center justify-between rounded-xl border px-4 py-3">
-                <button type="button" disabled={offset === 0 || directoryLoading} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} className="inline-flex items-center gap-1 rounded-lg border bg-white/80 px-3 py-2 text-sm font-semibold disabled:opacity-40"><ChevronLeft className="size-4" aria-hidden="true" /> Previous</button>
+                <button type="button" disabled={offset === 0 || directoryLoading} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} className="inline-flex items-center gap-1 rounded-lg border bg-card/80 px-3 py-2 text-sm font-semibold disabled:opacity-40"><ChevronLeft className="size-4" aria-hidden="true" /> Previous</button>
                 <span className="text-xs text-muted-foreground">{offset + 1}–{Math.min(offset + PAGE_SIZE, directory.total)} of {directory.total}</span>
-                <button type="button" disabled={offset + PAGE_SIZE >= directory.total || directoryLoading} onClick={() => setOffset(offset + PAGE_SIZE)} className="inline-flex items-center gap-1 rounded-lg border bg-white/80 px-3 py-2 text-sm font-semibold disabled:opacity-40">Next <ChevronRight className="size-4" aria-hidden="true" /></button>
+                <button type="button" disabled={offset + PAGE_SIZE >= directory.total || directoryLoading} onClick={() => setOffset(offset + PAGE_SIZE)} className="inline-flex items-center gap-1 rounded-lg border bg-card/80 px-3 py-2 text-sm font-semibold disabled:opacity-40">Next <ChevronRight className="size-4" aria-hidden="true" /></button>
               </nav>}
             </>
           ) : (
             <section className="glass-panel rounded-2xl border border-dashed p-10 text-center">
-              <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-900"><Users className="size-6" aria-hidden="true" /></span>
+              <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><Users className="size-6" aria-hidden="true" /></span>
               <h2 className="mt-4 text-lg font-semibold">No freelancers match these filters</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Try a broader domain, remove a skill filter, or clear your search to see more active profiles.</p>
-              <button type="button" onClick={() => { setDraftFilters(defaultDirectoryFilters); setFilters(defaultDirectoryFilters); setOffset(0); setFilterError('') }} className="mt-4 rounded-lg border bg-white/80 px-3.5 py-2 text-sm font-semibold">Clear filters</button>
+              <button type="button" onClick={() => { setDraftFilters(defaultDirectoryFilters); setFilters(defaultDirectoryFilters); setOffset(0); setFilterError('') }} className="mt-4 rounded-lg border bg-card/80 px-3.5 py-2 text-sm font-semibold">Clear filters</button>
             </section>
           )}
 
           {saveError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
-          {saveSuccess && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{saveSuccess}</p>}
+          {saveSuccess && <p role="status" className="rounded-xl border border-success bg-success-soft p-3 text-sm text-success">{saveSuccess}</p>}
 
           {sentRequests.length > 0 && (
             <section className="glass-panel rounded-2xl border p-5 space-y-3" aria-label="Sent project requests">
@@ -812,11 +812,11 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                 const canConfirmEngagement =
                   isActive && latestOffer && latestOffer.decision_status === 'ACCEPTED'
                 return (
-                  <div key={req.request_id} className="rounded-xl border border-border/70 bg-white/80 p-4 text-xs space-y-2.5">
+                  <div key={req.request_id} className="rounded-xl border border-border/70 bg-card/80 p-4 text-xs space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-bold text-foreground">{req.freelancer_name || 'Freelancer'}</span>
-                        <span className="ml-2 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">
+                        <span className="ml-2 rounded-full border border-success bg-success-soft px-2 py-0.5 text-[10px] font-semibold text-success">
                           {req.status === 'PENDING' ? 'Awaiting response' : req.status}
                         </span>
                       </div>
@@ -828,7 +828,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             status: req.status,
                             offers: req.latest_offer ? [req.latest_offer] : [],
                           } as Parameters<typeof getClientProposalResumeTarget>[0]).path}
-                          className="rounded-lg bg-emerald-800 px-3 py-1 font-semibold text-white hover:bg-emerald-900"
+                          className="rounded-lg bg-primary px-3 py-1 font-semibold text-primary-foreground hover:bg-primary"
                         >
                           Open Proposal Workspace →
                         </Link>
@@ -849,7 +849,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                         {req.status === 'READY_FOR_AGREEMENT' && (
                           <Link
                             href={`/dashboard/project-requests/${encodeURIComponent(req.request_id)}/agreement`}
-                            className="rounded-lg bg-emerald-700 px-3 py-1 font-semibold text-white hover:bg-emerald-800"
+                            className="rounded-lg bg-primary px-3 py-1 font-semibold text-primary-foreground hover:bg-primary"
                           >
                             Generate Project Agreement →
                           </Link>
@@ -858,7 +858,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                           <button
                             type="button"
                             onClick={() => setCounterRequestId(counterRequestId === req.request_id ? null : req.request_id)}
-                            className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-semibold text-sky-900 hover:bg-sky-100"
+                            className="rounded-lg border border-info bg-info-soft px-2.5 py-1 font-semibold text-info hover:bg-info-soft"
                           >
                             Counter-Offer
                           </button>
@@ -868,7 +868,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             type="button"
                             disabled={requestBusyId === req.request_id}
                             onClick={() => void handleWithdraw(req.request_id)}
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-semibold text-rose-900 hover:bg-rose-100"
+                            className="rounded-lg border border-destructive bg-destructive-soft px-2.5 py-1 font-semibold text-destructive hover:bg-destructive-soft"
                           >
                             Withdraw Request
                           </button>
@@ -877,7 +877,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     </div>
 
                     {latestOffer && (
-                      <div className="rounded-lg border border-sky-200/70 bg-sky-50/50 p-3 space-y-1.5">
+                      <div className="rounded-lg border border-info/70 bg-info-soft/50 p-3 space-y-1.5">
                         <p className="font-semibold text-foreground">
                           Latest Offer v{latestOffer.version} ({latestOffer.decision_status}) · {latestOffer.currency} {latestOffer.proposed_budget.toLocaleString()} · {latestOffer.proposed_duration} {latestOffer.proposed_duration_unit}
                         </p>
@@ -888,7 +888,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                               type="button"
                               disabled={requestBusyId === req.request_id}
                               onClick={() => void handleClientOfferDecision(req.request_id, latestOffer.offer_id, 'REJECTED')}
-                              className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 font-semibold text-rose-900"
+                              className="rounded-lg border border-destructive bg-card px-2.5 py-1 font-semibold text-destructive"
                             >
                               Reject Offer
                             </button>
@@ -907,7 +907,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             type="button"
                             disabled={requestBusyId === req.request_id}
                             onClick={() => void handleConfirmEngagement(req.request_id)}
-                            className="mt-1 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                            className="mt-1 rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:bg-primary"
                           >
                             Confirm Engagement &amp; Grant Project Access
                           </button>
@@ -916,7 +916,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     )}
 
                     {counterRequestId === req.request_id && (
-                      <div className="grid gap-2 rounded-lg border bg-white p-3 md:grid-cols-4">
+                      <div className="grid gap-2 rounded-lg border bg-card p-3 md:grid-cols-4">
                         <input
                           type="number"
                           min={1}
@@ -951,7 +951,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     )}
 
                     {activeChatRequestId === req.request_id && (
-                      <div className="space-y-2 rounded-lg border bg-slate-50/70 p-3">
+                      <div className="space-y-2 rounded-lg border bg-muted/70 p-3">
                         <div className="max-h-40 space-y-1.5 overflow-y-auto">
                           {chatMessages.length === 0 ? (
                             <p className="text-[11px] text-muted-foreground">No request messages yet.</p>
@@ -969,7 +969,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             value={chatDraft}
                             onChange={(e) => setChatDraft(e.target.value)}
                             placeholder="Reply to freelancer..."
-                            className="h-8 flex-1 rounded-lg border bg-white px-2.5 text-xs"
+                            className="h-8 flex-1 rounded-lg border bg-card px-2.5 text-xs"
                           />
                           <button
                             type="button"
@@ -993,12 +993,12 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
             </section>
           )}
 
-          {confirming && <section role="region" aria-label="Confirm project request" className="glass-panel space-y-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4">
+          {confirming && <section role="region" aria-label="Confirm project request" className="glass-panel space-y-3 rounded-2xl border border-warning bg-warning-soft/90 p-4">
               <div>
-                <p className="font-semibold text-amber-950">
+                <p className="font-semibold text-warning-foreground">
                   {assignedIds.length > 0 && selectedIds.length === 0 ? 'Confirm project access removal' : 'Send Project Request'}
                 </p>
-                <p className="mt-1 text-sm text-amber-950/80">
+                <p className="mt-1 text-sm text-warning-foreground/80">
                   {assignedIds.length > 0 && selectedIds.length === 0
                     ? 'The removed freelancer will lose assigned project access immediately.'
                     : 'This sends a project request to the selected freelancer. They will only receive Assigned Projects access after accepting.'}
@@ -1012,7 +1012,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     value={reqBudget}
                     onChange={(e) => setReqBudget(e.target.value)}
                     placeholder="Stated budget (optional)"
-                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                    className="h-9 rounded-lg border bg-card px-3 text-xs"
                   />
                   <input
                     type="text"
@@ -1020,7 +1020,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     value={reqCurrency}
                     onChange={(e) => setReqCurrency(e.target.value)}
                     placeholder="Currency (INR)"
-                    className="h-9 rounded-lg border bg-white px-3 text-xs uppercase"
+                    className="h-9 rounded-lg border bg-card px-3 text-xs uppercase"
                   />
                   <input
                     type="number"
@@ -1028,12 +1028,12 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     value={reqDuration}
                     onChange={(e) => setReqDuration(e.target.value)}
                     placeholder="Target duration (optional)"
-                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                    className="h-9 rounded-lg border bg-card px-3 text-xs"
                   />
                   <select
                     value={reqDurationUnit}
                     onChange={(e) => setReqDurationUnit(e.target.value as 'days' | 'weeks' | 'months')}
-                    className="h-9 rounded-lg border bg-white px-2.5 text-xs"
+                    className="h-9 rounded-lg border bg-card px-2.5 text-xs"
                   >
                     <option value="days">days</option>
                     <option value="weeks">weeks</option>
@@ -1044,19 +1044,19 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     value={reqCategory}
                     onChange={(e) => setReqCategory(e.target.value)}
                     placeholder="Category (e.g., E-Commerce)"
-                    className="h-9 rounded-lg border bg-white px-3 text-xs md:col-span-2"
+                    className="h-9 rounded-lg border bg-card px-3 text-xs md:col-span-2"
                   />
                   <input
                     type="text"
                     value={reqMessage}
                     onChange={(e) => setReqMessage(e.target.value)}
                     placeholder="Message to freelancer..."
-                    className="h-9 rounded-lg border bg-white px-3 text-xs md:col-span-2"
+                    className="h-9 rounded-lg border bg-card px-3 text-xs md:col-span-2"
                   />
                   <select
                     value={reqPaymentType}
                     onChange={(e) => setReqPaymentType(e.target.value as 'FIXED' | 'MILESTONE' | 'HOURLY' | 'RETAINER')}
-                    className="h-9 rounded-lg border bg-white px-2.5 text-xs"
+                    className="h-9 rounded-lg border bg-card px-2.5 text-xs"
                   >
                     <option value="MILESTONE">Milestone payment</option>
                     <option value="FIXED">Fixed price</option>
@@ -1068,7 +1068,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     value={reqAdvanceTerms}
                     onChange={(e) => setReqAdvanceTerms(e.target.value)}
                     placeholder="Advance terms (e.g., 40% upfront)"
-                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                    className="h-9 rounded-lg border bg-card px-3 text-xs"
                   />
                   <input
                     type="number"
@@ -1077,24 +1077,24 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     value={reqRevisionRounds}
                     onChange={(e) => setReqRevisionRounds(e.target.value)}
                     placeholder="Revision rounds"
-                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                    className="h-9 rounded-lg border bg-card px-3 text-xs"
                   />
                   <input
                     type="text"
                     value={reqConditionsNote}
                     onChange={(e) => setReqConditionsNote(e.target.value)}
                     placeholder="Communication, IP, or working conditions..."
-                    className="h-9 rounded-lg border bg-white px-3 text-xs"
+                    className="h-9 rounded-lg border bg-card px-3 text-xs"
                   />
                 </div>
               )}
             <div className="flex items-center justify-end gap-2">
-              <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-950 disabled:opacity-50">Cancel</button>
-              <button type="button" disabled={saving} onClick={() => void saveAssignments()} className="inline-flex items-center gap-2 rounded-lg bg-amber-900 px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{saving ? 'Sending…' : assignedIds.length > 0 && selectedIds.length === 0 ? 'Confirm removal' : 'Submit Project Proposal'}</button>
+              <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="rounded-lg border border-warning bg-card px-3 py-2 text-sm font-semibold text-warning-foreground disabled:opacity-50">Cancel</button>
+              <button type="button" disabled={saving} onClick={() => void saveAssignments()} className="inline-flex items-center gap-2 rounded-lg bg-warning-soft px-3.5 py-2 text-sm font-semibold text-warning-foreground disabled:opacity-50">{saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{saving ? 'Sending…' : assignedIds.length > 0 && selectedIds.length === 0 ? 'Confirm removal' : 'Submit Project Proposal'}</button>
             </div>
           </section>}
 
-          <footer className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/95 p-3 shadow-xl backdrop-blur-xl sm:bottom-3 sm:gap-3 sm:p-4">
+          <footer className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/80 bg-card/95 p-3 shadow-xl backdrop-blur-xl sm:bottom-3 sm:gap-3 sm:p-4">
             <div><p className="text-sm font-semibold">{selectedIds.length > 1 ? `${selectedIds.length} existing freelancers selected` : `${selectedIds.length} of 1 freelancer selected`}</p><p className="mt-0.5 text-xs text-muted-foreground">{assignedIds.length > 0 && selectedIds.length === 0 ? 'Confirm to revoke current freelancer access.' : 'Sending a work proposal invites the freelancer without granting immediate project access.'}</p></div>
             <button
               type="button"

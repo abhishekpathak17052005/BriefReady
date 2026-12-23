@@ -45,7 +45,7 @@ function FreelancerCard({ freelancer, reasons, onChoose }: {
         {freelancer.photo_url ? (
           <img src={freelancer.photo_url} alt="" className="size-12 rounded-full object-cover" />
         ) : (
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-semibold text-emerald-900" aria-hidden="true">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-accent-foreground" aria-hidden="true">
             {freelancer.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')}
           </span>
         )}
@@ -55,7 +55,7 @@ function FreelancerCard({ freelancer, reasons, onChoose }: {
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{freelancer.headline || 'BriefReady freelancer'}</p>
         </div>
         {typeof freelancer.years_of_experience === 'number' && (
-          <span className="shrink-0 rounded-full border bg-white/60 px-2 py-1 text-xs text-muted-foreground">
+          <span className="shrink-0 rounded-full border bg-card/60 px-2 py-1 text-xs text-muted-foreground">
             {freelancer.years_of_experience} yrs{freelancer.team ? ' (lead)' : ''}
           </span>
         )}
@@ -63,27 +63,27 @@ function FreelancerCard({ freelancer, reasons, onChoose }: {
 
       {freelancer.team?.summary && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{freelancer.team.summary}</p>}
       <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Star className="size-4 text-amber-600" aria-hidden="true" />
+        <Star className="size-4 text-warning-foreground" aria-hidden="true" />
         {freelancerRatingLabel(freelancer)}{freelancer.team && !!freelancer.rating_count ? ' for the team lead' : ''}
       </div>
 
       {!!domains.length && <div className="mt-4 flex flex-wrap gap-1.5">
-        {domains.slice(0, 4).map((domain) => <span key={domain} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-900">{domain}</span>)}
+        {domains.slice(0, 4).map((domain) => <span key={domain} className="rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">{domain}</span>)}
       </div>}
       {!!tags.length && <div className="mt-3 flex flex-wrap gap-1.5">
-        {tags.slice(0, 7).map((tag) => <span key={tag} className="rounded-md border bg-white/60 px-2 py-1 text-[11px] text-muted-foreground">{tag}</span>)}
+        {tags.slice(0, 7).map((tag) => <span key={tag} className="rounded-md border bg-card/60 px-2 py-1 text-[11px] text-muted-foreground">{tag}</span>)}
         {tags.length > 7 && <span className="px-1 py-1 text-[11px] text-muted-foreground">+{tags.length - 7}</span>}
       </div>}
 
-      {!!reasons?.length && <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
-        <p className="mb-1.5 text-xs font-semibold text-emerald-950">Why this freelancer</p>
-        <ul className="space-y-1 text-xs leading-relaxed text-emerald-950/80">{reasons.map((reason) => <li key={reason}>• {reason}</li>)}</ul>
+      {!!reasons?.length && <div className="mt-4 rounded-xl border border-border bg-accent/60 p-3">
+        <p className="mb-1.5 text-xs font-semibold text-accent-foreground">Why this freelancer</p>
+        <ul className="space-y-1 text-xs leading-relaxed text-accent-foreground/80">{reasons.map((reason) => <li key={reason}>• {reason}</li>)}</ul>
       </div>}
 
       {!!freelancer.portfolio_preview?.length && <div className="mt-4 space-y-2">
         {freelancer.portfolio_preview.slice(0, 2).map((project) => (
-          <div key={`${project.title}-${project.domain}`} className="rounded-xl border border-white/70 bg-white/45 p-3">
-            <div className="flex items-center gap-1.5 text-xs font-semibold"><BriefcaseBusiness className="size-3.5 text-emerald-800" />{project.title}</div>
+          <div key={`${project.title}-${project.domain}`} className="rounded-xl border border-white/70 bg-card/45 p-3">
+            <div className="flex items-center gap-1.5 text-xs font-semibold"><BriefcaseBusiness className="size-3.5 text-primary" />{project.title}</div>
             <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{project.description}</p>
             {!!project.technologies.length && <p className="mt-1.5 text-[11px] text-muted-foreground">{project.technologies.slice(0, 4).join(' · ')}</p>}
           </div>
@@ -91,10 +91,10 @@ function FreelancerCard({ freelancer, reasons, onChoose }: {
       </div>}
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
-        <Link href={`/dashboard/freelancers/${encodeURIComponent(freelancer.id)}`} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-900 hover:underline">
+        <Link href={`/dashboard/freelancers/${encodeURIComponent(freelancer.id)}`} className="inline-flex items-center gap-1 text-sm font-semibold text-accent-foreground hover:underline">
           View profile <ArrowUpRight className="size-4" aria-hidden="true" />
         </Link>
-        <button type="button" onClick={() => onChoose(freelancer)} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950">
+        <button type="button" onClick={() => onChoose(freelancer)} className="rounded-lg border border-border bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground">
           Choose project
         </button>
       </div>
@@ -227,22 +227,22 @@ export function FreelancerDiscoveryPage() {
           <label className="relative col-span-full block min-w-0">
             <span className="sr-only">Search by freelancer or team name</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by freelancer or team name" maxLength={120} className="h-11 w-full rounded-xl border border-white/80 bg-white/75 pl-10 pr-3 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by freelancer or team name" maxLength={120} className="h-11 w-full rounded-xl border border-white/80 bg-card/75 pl-10 pr-3 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Domain
-            <input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="e.g. Healthcare" maxLength={100} className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm text-foreground" />
+            <input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="e.g. Healthcare" maxLength={100} className="mt-1.5 h-10 w-full rounded-lg border bg-card/75 px-3 text-sm text-foreground" />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Skills (comma separated)
-            <input value={skills} onChange={(event) => setSkills(event.target.value)} placeholder="e.g. React, API design" maxLength={500} className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm text-foreground" />
+            <input value={skills} onChange={(event) => setSkills(event.target.value)} placeholder="e.g. React, API design" maxLength={500} className="mt-1.5 h-10 w-full rounded-lg border bg-card/75 px-3 text-sm text-foreground" />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Technologies (comma separated)
-            <input value={technologies} onChange={(event) => setTechnologies(event.target.value)} placeholder="e.g. Python, PostgreSQL" maxLength={500} className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm text-foreground" />
+            <input value={technologies} onChange={(event) => setTechnologies(event.target.value)} placeholder="e.g. Python, PostgreSQL" maxLength={500} className="mt-1.5 h-10 w-full rounded-lg border bg-card/75 px-3 text-sm text-foreground" />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Minimum experience
-            <input type="number" min="0" max="60" value={minExperience} onChange={(event) => setMinExperience(event.target.value)} placeholder="Any" className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm text-foreground" />
+            <input type="number" min="0" max="60" value={minExperience} onChange={(event) => setMinExperience(event.target.value)} placeholder="Any" className="mt-1.5 h-10 w-full rounded-lg border bg-card/75 px-3 text-sm text-foreground" />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Maximum experience
-            <input type="number" min="0" max="60" value={maxExperience} onChange={(event) => setMaxExperience(event.target.value)} placeholder="Any" className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm text-foreground" />
+            <input type="number" min="0" max="60" value={maxExperience} onChange={(event) => setMaxExperience(event.target.value)} placeholder="Any" className="mt-1.5 h-10 w-full rounded-lg border bg-card/75 px-3 text-sm text-foreground" />
           </label>
           <MarketplaceFilterFields filters={marketplaceFilters} onChange={(changes) => setMarketplaceFilters((current) => ({ ...current, ...changes }))} />
           <div className="flex items-end"><Button type="submit">Apply filters</Button></div>
@@ -270,7 +270,7 @@ export function FreelancerDiscoveryPage() {
               <div className="flex flex-wrap items-end gap-3">
                 <label className="min-w-0 flex-1 basis-60 text-xs font-semibold">
                   Your project
-                  <select required className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm font-normal" value={projectId} disabled={startingProposal} onChange={(event) => { setProjectId(event.target.value); setProjectError('') }}>
+                  <select required className="mt-1.5 h-10 w-full rounded-lg border bg-card/75 px-3 text-sm font-normal" value={projectId} disabled={startingProposal} onChange={(event) => { setProjectId(event.target.value); setProjectError('') }}>
                     <option value="">Select a project</option>
                     {projects.items.map((project) => <option key={project.session_id} value={project.session_id}>{project.original_request.trim().split(/\r?\n/)[0].slice(0, 110) || 'Untitled project'}</option>)}
                   </select>
@@ -291,7 +291,7 @@ export function FreelancerDiscoveryPage() {
 
       <section className="glass-panel rounded-2xl border p-5 md:p-6">
         <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-900"><Sparkles className="size-5" aria-hidden="true" /></span>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Sparkles className="size-5" aria-hidden="true" /></span>
           <div className="min-w-0"><h2 className="font-semibold">Match freelancers to a project</h2><p className="mt-1 text-sm text-muted-foreground">Describe your project to see providers with relevant skills and experience.</p></div>
         </div>
         <form onSubmit={findMatches} className="mt-4 space-y-3">
@@ -308,8 +308,8 @@ export function FreelancerDiscoveryPage() {
         {recommendations && <div className="mt-5 space-y-4 border-t pt-4">
           <p className="text-sm text-muted-foreground">Requirement extraction: {recommendations.extraction_method === 'gemini' ? 'Gemini' : 'deterministic profile-term fallback'}.</p>
           {hints && <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border bg-white/45 p-3"><p className="text-xs font-semibold">Stated by you</p><p className="mt-1 text-xs text-muted-foreground">{[...hints.explicit_skills, ...hints.explicit_technologies].join(' · ') || 'No specific skills or technologies detected.'}</p>{hints.project_domain && <p className="mt-1 text-xs text-muted-foreground">Domain: {hints.project_domain}</p>}</div>
-            <div className="rounded-xl border bg-amber-50/50 p-3"><p className="text-xs font-semibold">AI suggestions (optional)</p><p className="mt-1 text-xs text-muted-foreground">{[...hints.suggested_skills, ...hints.suggested_technologies].join(' · ') || 'No additional suggestions.'}</p></div>
+            <div className="rounded-xl border bg-card/45 p-3"><p className="text-xs font-semibold">Stated by you</p><p className="mt-1 text-xs text-muted-foreground">{[...hints.explicit_skills, ...hints.explicit_technologies].join(' · ') || 'No specific skills or technologies detected.'}</p>{hints.project_domain && <p className="mt-1 text-xs text-muted-foreground">Domain: {hints.project_domain}</p>}</div>
+            <div className="rounded-xl border bg-warning-soft/50 p-3"><p className="text-xs font-semibold">AI suggestions (optional)</p><p className="mt-1 text-xs text-muted-foreground">{[...hints.suggested_skills, ...hints.suggested_technologies].join(' · ') || 'No additional suggestions.'}</p></div>
           </div>}
           {recommendations.recommendations.length ? <div className="grid gap-4 @min-[40rem]:grid-cols-2">{recommendations.recommendations.map(({ freelancer, reasons }) => <FreelancerCard key={freelancer.id} freelancer={freelancer} reasons={reasons} onChoose={chooseProject} />)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No active profiles matched the extracted expertise. Try broadening the project description or browse the directory below.</p>}
         </div>}
