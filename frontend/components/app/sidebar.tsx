@@ -85,7 +85,11 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const [signingOut, setSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const accountRef = useRef<HTMLDivElement>(null)
+  const accountTriggerRef = useRef<HTMLButtonElement>(null)
+  const accountMenuRef = useRef<HTMLUListElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
+
+  const shortEmail = user?.email && user.email.length <= 28 && !/[a-f0-9]{10,}/i.test(user.email) ? user.email : null
 
   useEffect(() => {
     if (mobileOpen) closeButton.current?.focus()
@@ -94,6 +98,10 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
 
   useEffect(() => {
     if (!accountMenuOpen) return
+    const focusTimer = window.setTimeout(() => {
+      const items = accountMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])')
+      items?.[0]?.focus()
+    }, 0)
     const onDown = (e: MouseEvent) => {
       if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
         setAccountMenuOpen(false)
@@ -103,11 +111,27 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       if (e.key === 'Escape') {
         e.preventDefault()
         setAccountMenuOpen(false)
+        accountTriggerRef.current?.focus()
+        return
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const items = Array.from(
+          accountMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [],
+        )
+        if (!items.length) return
+        e.preventDefault()
+        const currentIdx = items.indexOf(document.activeElement as HTMLElement)
+        const nextIdx =
+          e.key === 'ArrowDown'
+            ? currentIdx < items.length - 1 ? currentIdx + 1 : 0
+            : currentIdx > 0 ? currentIdx - 1 : items.length - 1
+        items[nextIdx]?.focus()
       }
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     return () => {
+      window.clearTimeout(focusTimer)
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
     }
@@ -141,7 +165,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           aria-current={active ? 'page' : undefined}
           title={collapsed ? label : undefined}
           className={cn(
-            'relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors lg:min-h-0 lg:text-[13px]',
+            'relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:min-h-0 lg:text-[13px]',
             active ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent',
             collapsed && 'lg:justify-center lg:px-0',
           )}
@@ -266,11 +290,11 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-semibold leading-tight text-foreground">{displayName}</p>
-                    {user?.email && <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{user.email}</p>}
+                    {shortEmail && <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{shortEmail}</p>}
                     <p className="mt-0.5 truncate text-[11px] font-semibold text-primary">{shortRole}</p>
                   </div>
                 </div>
-                <ul className="mt-2 flex flex-col gap-1.5" role="menu" aria-label="Account actions">
+                <ul ref={accountMenuRef} className="mt-2 flex flex-col gap-1" role="menu" aria-label="Account actions">
                   <li role="none">
                     <Link
                       href={profileHref}
@@ -279,10 +303,10 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                         setAccountMenuOpen(false)
                         onCloseMobile()
                       }}
-                      className="br-account-menu-item group"
+                      className="br-account-menu-item group min-h-11 lg:min-h-0"
                     >
-                      <User className="size-4 shrink-0 text-primary transition-colors group-hover:text-[var(--br-emerald)]" aria-hidden="true" />
-                      <span>My Profile</span>
+                      <User className="size-4 shrink-0 text-primary transition-colors group-hover:text-primary-hover" aria-hidden="true" />
+                      <span>My profile</span>
                     </Link>
                   </li>
                   <li role="none">
@@ -293,10 +317,10 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                         setAccountMenuOpen(false)
                         onCloseMobile()
                       }}
-                      className="br-account-menu-item group"
+                      className="br-account-menu-item group min-h-11 lg:min-h-0"
                     >
-                      <Settings className="size-4 shrink-0 text-primary transition-colors group-hover:text-[var(--br-emerald)]" aria-hidden="true" />
-                      <span>Account Settings</span>
+                      <Settings className="size-4 shrink-0 text-primary transition-colors group-hover:text-primary-hover" aria-hidden="true" />
+                      <span>Account settings</span>
                     </Link>
                   </li>
                   <li role="none">
@@ -307,13 +331,13 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                         setAccountMenuOpen(false)
                         onCloseMobile()
                       }}
-                      className="br-account-menu-item group"
+                      className="br-account-menu-item group min-h-11 lg:min-h-0"
                     >
-                      <HelpCircle className="size-4 shrink-0 text-primary transition-colors group-hover:text-[var(--br-emerald)]" aria-hidden="true" />
-                      <span>Help &amp; Support</span>
+                      <HelpCircle className="size-4 shrink-0 text-primary transition-colors group-hover:text-primary-hover" aria-hidden="true" />
+                      <span>Help and support</span>
                     </Link>
                   </li>
-                  <li role="none" className="mt-1 border-t border-primary/10 pt-2">
+                  <li role="none" className="mt-1 border-t border-border pt-2">
                     {logoutError && (
                       <p role="alert" className="px-3 py-1 text-[11px] text-destructive">
                         {logoutError}
@@ -324,7 +348,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                       role="menuitem"
                       disabled={signingOut}
                       onClick={() => void handleLogout()}
-                      className="br-account-menu-item br-account-menu-item--destructive w-full text-left disabled:opacity-60"
+                      className="br-account-menu-item br-account-menu-item--destructive min-h-11 w-full text-left text-destructive disabled:opacity-60 lg:min-h-0"
                     >
                       <LogOut className="size-4 shrink-0" aria-hidden="true" />
                       <span>{signingOut ? 'Logging out...' : 'Log out'}</span>
@@ -336,6 +360,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           </AnimatePresence>
 
           <button
+            ref={accountTriggerRef}
             type="button"
             onClick={() => setAccountMenuOpen((o) => !o)}
             aria-expanded={accountMenuOpen}
@@ -343,7 +368,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
             aria-label={`${displayName}, ${displayRole} — Account menu`}
             title={collapsed ? `${displayName} — Account menu` : undefined}
             className={cn(
-              'flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'flex min-h-11 w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
               accountMenuOpen && 'bg-sidebar-accent',
               collapsed && 'lg:justify-center lg:px-0',
             )}

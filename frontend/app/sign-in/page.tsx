@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button'
 import { StatefulButton } from '@/components/ui/button-stateful'
 import * as authApi from '@/lib/auth-api'
 import { authenticatedDashboardPath } from '@/lib/auth-navigation'
-import { Briefcase, KeyRound, ShieldCheck, User } from 'lucide-react'
+import { Briefcase, Eye, EyeOff, KeyRound, ShieldCheck, User } from 'lucide-react'
 
 export default function SignInPage() {
   const auth = useAuth(); const navigate = useNavigate(); const location = useLocation()
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState(''); const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null)
@@ -175,35 +176,96 @@ export default function SignInPage() {
   }
 
   return <AuthShell mode="sign-in" title="Welcome back" subtitle="Sign in to your BriefReady workspace to manage project briefs and clarifications.">
-    {(localDemo || publicDemoEnabled || (publicClientLink && publicFreelancerLink)) && <div className="mb-4 rounded-xl border border-brand/20 bg-secondary/50 p-3">
-      <p className="mb-2 text-xs font-semibold text-primary">Quick demo access</p>
-      <div className="grid gap-2 min-[380px]:grid-cols-2">
-        {([
-          { role: 'client', label: 'Demo client', icon: User, href: publicClientLink },
-          { role: 'freelancer', label: 'Demo freelancer', icon: Briefcase, href: publicFreelancerLink },
-        ] as const).map(({ role, label, icon: Icon, href }) => (
-          <Button
-            key={role}
-            type="button"
-            variant="outline"
-            onClick={() => void handleDemoSignIn(role, href)}
-            disabled={busy || demoPending || (publicDemoEnabled && auth.status === 'loading')}
-            className="w-full"
-          >
-            <Icon className="size-3.5 shrink-0" aria-hidden="true" /> {label}
-          </Button>
-        ))}
+    {(localDemo || publicDemoEnabled || (publicClientLink && publicFreelancerLink)) && (
+      <div className="mb-5 rounded-xl border border-border bg-muted/40 p-3.5">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-foreground">Quick demo access</p>
+          <span className="text-[11px] text-muted-foreground">No setup</span>
+        </div>
+        <div className="grid gap-2.5 min-[400px]:grid-cols-2">
+          {([
+            {
+              role: 'client',
+              label: 'Demo client',
+              hint: 'Scope & review',
+              icon: User,
+              href: publicClientLink,
+              cardClass: 'hover:border-primary/50 hover:bg-success-soft/45 focus-visible:ring-ring',
+              iconClass: 'bg-success-soft text-success',
+            },
+            {
+              role: 'freelancer',
+              label: 'Demo freelancer',
+              hint: 'Quote & deliver',
+              icon: Briefcase,
+              href: publicFreelancerLink,
+              cardClass: 'hover:border-info/50 hover:bg-info-soft/50 focus-visible:ring-info',
+              iconClass: 'bg-info-soft text-info',
+            },
+          ] as const).map(({ role, label, hint, icon: Icon, href, cardClass, iconClass }) => (
+            <button
+              key={role}
+              type="button"
+              onClick={() => void handleDemoSignIn(role, href)}
+              disabled={busy || demoPending || (publicDemoEnabled && auth.status === 'loading')}
+              className={`group flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-left transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 disabled:opacity-60 ${cardClass}`}
+            >
+              <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform duration-150 group-hover:scale-105 ${iconClass}`}>
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-foreground">{label}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-2.5 text-xs text-muted-foreground">
+          {localDemo ? 'Uses the demo accounts on your local backend.' : 'Try either role with a sample project.'}
+        </p>
+        {demoPending && <p role="status" className="mt-2 text-xs font-medium text-primary">Opening your demo workspace…</p>}
+        {demoError && <p role="alert" className="mt-2 text-xs font-medium text-destructive">{demoError}</p>}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{localDemo ? 'Uses the demo accounts on your local backend.' : 'Try either role with a sample project. No account setup needed.'}</p>
-      {demoPending && <p role="status" className="mt-2 text-sm text-primary">Opening your demo workspace…</p>}
-      {demoError && <p role="alert" className="mt-2 text-sm text-destructive">{demoError}</p>}
-    </div>}
+    )}
     <form onSubmit={submit} className="flex flex-col gap-4">
-      {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive-soft/50 p-3 text-sm text-destructive">{error}</p>}
 
-      <label className="flex flex-col gap-1.5 text-xs font-semibold">Email address<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 rounded-xl border px-3 text-sm" /></label>
-      <label className="flex flex-col gap-1.5 text-xs font-semibold">Password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 rounded-xl border px-3 text-sm" /></label>
-      <div className="-mt-2 flex justify-end">
+      <label className="flex flex-col gap-1.5 text-xs font-semibold text-foreground">
+        Email address
+        <input
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@company.com"
+          className="h-11 rounded-xl border border-input bg-card px-3.5 text-sm font-normal text-foreground transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-xs font-semibold text-foreground">
+        Password
+        <div className="relative">
+          <input
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter your password"
+            className="h-11 w-full rounded-xl border border-input bg-card px-3.5 pr-11 text-sm font-normal text-foreground transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+          </button>
+        </div>
+      </label>
+      <div className="-mt-1.5 flex justify-end">
         <Link href="/forgot-password" className="text-xs font-semibold text-primary hover:underline">Forgot password?</Link>
       </div>
       <StatefulButton
@@ -212,7 +274,7 @@ export default function SignInPage() {
         loadingText="Signing in"
         errorText="Sign in to workspace"
         disabled={busy}
-        className="w-full"
+        className="min-h-11 w-full"
       >
         Sign in to workspace
       </StatefulButton>

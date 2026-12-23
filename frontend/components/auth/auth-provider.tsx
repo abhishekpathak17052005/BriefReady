@@ -11,7 +11,16 @@ type AuthState = { status: 'loading' | 'authenticated' | 'unauthenticated' | 'er
   signUp: (input: { full_name: string; email: string; password: string; account_type: 'CLIENT' | 'FREELANCER' }) => Promise<AuthUser>;
   signOut: () => Promise<void>; refreshSession: () => Promise<void>; syncUser: (nextUser: AuthUser | null) => void }
 const AuthContext = createContext<AuthState | null>(null)
+function syncDocumentRole(user: AuthUser | null) {
+  if (typeof document === 'undefined') return
+  if (user?.role === 'FREELANCER') {
+    document.documentElement.dataset.role = 'freelancer'
+  } else {
+    delete document.documentElement.dataset.role
+  }
+}
 function applyUser(user: AuthUser | null) {
+  syncDocumentRole(user)
   if (user) actions.saveProfile({ name: user.full_name, email: user.email, role: user.role as AuthRole })
 }
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -86,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return result.user
     },
     async signOut() {
-      try { await api.logout(); sessionCheck.current += 1; setUser(null); setError(null); setStatus('unauthenticated') }
+      try { await api.logout(); sessionCheck.current += 1; setUser(null); syncDocumentRole(null); setError(null); setStatus('unauthenticated') }
       catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to end your session.'); setStatus('error') }
     },
     refreshSession,
