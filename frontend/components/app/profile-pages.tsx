@@ -116,14 +116,33 @@ function ProfileAvatar({ name, photoUrl }: { name: string; photoUrl: string | nu
   )
 }
 
+const FREELANCER_REQUIRED_FIELDS = [
+  'full_name',
+  'headline',
+  'about_me',
+  'primary_domains',
+  'skills',
+  'technologies_and_tools',
+  'years_of_experience',
+  'preferred_project_types',
+  'portfolio',
+] as const
+
+const CLIENT_REQUIRED_FIELDS = [
+  'full_name',
+  'headline',
+  'about',
+  'preferred_project_categories',
+] as const
+
 function TagRow({
   label,
   items,
-  tone = 'emerald',
+  tone = 'accent',
 }: {
   label: string
   items: string[]
-  tone?: 'emerald' | 'slate'
+  tone?: 'accent' | 'slate'
 }) {
   return (
     <div>
@@ -135,9 +154,9 @@ function TagRow({
               key={item}
               className={cn(
                 'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                tone === 'emerald'
-                  ? 'border-brand/20 bg-secondary/75 text-primary'
-                  : 'border-border bg-card/85 text-foreground/85',
+                tone === 'accent'
+                  ? 'border-primary/20 bg-accent text-accent-foreground'
+                  : 'border-border bg-card text-foreground',
               )}
             >
               {item}
@@ -146,6 +165,31 @@ function TagRow({
         </div>
       ) : (
         <p className="mt-1.5 text-xs text-muted-foreground">Not specified yet</p>
+      )}
+    </div>
+  )
+}
+
+function EmptyProfileSection({
+  sentence,
+  actionLabel = 'Add',
+  onAdd,
+}: {
+  sentence: string
+  actionLabel?: string
+  onAdd?: () => void
+}) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3">
+      <p className="text-sm text-muted-foreground">{sentence}</p>
+      {onAdd && (
+        <button
+          type="button"
+          onClick={onAdd}
+          className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-primary/25 bg-card px-3 text-xs font-semibold text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {actionLabel}
+        </button>
       )}
     </div>
   )
@@ -266,99 +310,177 @@ export function FreelancerAvailabilityCard({
   )
 }
 
-export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfile }) {
+export function PublicFreelancerPreview({
+  profile,
+  onEdit,
+  onAddField,
+}: {
+  profile: FreelancerProfile
+  onEdit?: () => void
+  onAddField?: (field: string) => void
+}) {
+  const hasDomainsOrSkills = profile.primary_domains.length > 0 || profile.secondary_domains.length > 0 || profile.skills.length > 0
+  const hasTech = profile.technologies_and_tools.length > 0
+  const hasExperienceOrPrefs =
+    profile.years_of_experience !== null ||
+    profile.preferred_project_types.length > 0 ||
+    Boolean(profile.preferred_budget_range) ||
+    Boolean(profile.preferred_project_duration) ||
+    Boolean(profile.weekly_capacity)
+
   return (
     <article
       aria-label="Freelancer public profile preview"
-      className="glass-panel flex flex-col gap-6 rounded-2xl border p-5 md:p-7"
+      className="flex flex-col gap-5"
     >
-      <header className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-4">
-          <ProfileAvatar name={profile.full_name} photoUrl={profile.photo_url} />
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="break-words text-xl font-bold tracking-tight text-foreground">{profile.team?.name ?? profile.full_name}</h2>
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                  profile.availability_status === 'ACTIVE'
-                    ? 'border-success bg-success-soft text-success'
-                    : 'border-warning bg-warning-soft text-warning-foreground',
+      <header className="rounded-2xl border border-t-[6px] border-border border-t-primary bg-card p-5 shadow-xs md:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-4">
+            <ProfileAvatar name={profile.full_name} photoUrl={profile.photo_url} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="break-words text-xl font-bold tracking-tight text-foreground">{profile.team?.name ?? profile.full_name}</h2>
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+                    profile.availability_status === 'ACTIVE'
+                      ? 'border-success/30 bg-success-soft text-success'
+                      : 'border-warning/30 bg-warning-soft text-warning-foreground',
+                  )}
+                >
+                  {profile.availability_status === 'ACTIVE' ? (
+                    <CheckCircle2 className="size-3 text-[#22C55E]" aria-hidden="true" />
+                  ) : null}
+                  {profile.availability_status === 'ACTIVE' ? 'Available for new projects' : 'Currently unavailable'}
+                </span>
+              </div>
+              {profile.team && <p className="mt-1 text-sm text-muted-foreground">Development team of {profile.team.size} · Led by {profile.full_name}</p>}
+              <p className="mt-1 text-sm font-medium text-primary">
+                {profile.headline || 'Professional headline not added yet'}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                <span>{freelancerRatingLabel(profile)}{profile.team && !!profile.rating_count ? ' for the team lead' : ''}</span>
+                {profile.location && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="size-3.5" aria-hidden="true" />
+                    {profile.location}
+                  </span>
                 )}
-              >
-                {profile.availability_status === 'ACTIVE' ? 'Available for new projects' : 'Currently unavailable'}
-              </span>
-            </div>
-            {profile.team && <p className="mt-1 text-sm text-muted-foreground">Development team of {profile.team.size} · Led by {profile.full_name}</p>}
-            <p className="mt-1 text-sm font-medium text-primary">
-              {profile.headline || 'Professional headline not added yet'}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-              <span>{freelancerRatingLabel(profile)}{profile.team && !!profile.rating_count ? ' for the team lead' : ''}</span>
-              {profile.location && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="size-3.5" aria-hidden="true" />
-                  {profile.location}
-                </span>
-              )}
-              {profile.years_of_experience !== null && (
-                <span className="inline-flex items-center gap-1">
-                  <Briefcase className="size-3.5" aria-hidden="true" />
-                  {profile.years_of_experience} year{profile.years_of_experience === 1 ? '' : 's'} experience{profile.team ? ' (team lead)' : ''}
-                </span>
-              )}
+                {profile.years_of_experience !== null && (
+                  <span className="inline-flex items-center gap-1">
+                    <Briefcase className="size-3.5" aria-hidden="true" />
+                    {profile.years_of_experience} year{profile.years_of_experience === 1 ? '' : 's'} experience{profile.team ? ' (team lead)' : ''}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Edit3 className="size-3.5" aria-hidden="true" />
+              Edit profile
+            </button>
+          )}
         </div>
       </header>
 
-      {profile.team?.summary && <section>
-        <h3 className="text-xs font-semibold text-muted-foreground">About the team</h3>
-        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{profile.team.summary}</p>
-      </section>}
+      {profile.team?.summary && (
+        <section className="rounded-2xl border border-border bg-card p-5">
+          <h3 className="text-sm font-semibold text-foreground">About the team</h3>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90">{profile.team.summary}</p>
+        </section>
+      )}
 
-      <section>
-        <h3 className="text-xs font-semibold text-muted-foreground">About</h3>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
-          {profile.about_me || 'No professional bio provided yet.'}
-        </p>
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold text-foreground">About me</h3>
+        {profile.about_me ? (
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
+            {profile.about_me}
+          </p>
+        ) : (
+          <EmptyProfileSection
+            sentence="Share a short summary of your background and how you work with clients."
+            onAdd={onAddField ? () => onAddField('about_me') : onEdit}
+          />
+        )}
       </section>
 
-      <section className="grid gap-5 md:grid-cols-2">
-        <TagRow label="Primary domains" items={profile.primary_domains} />
-        <TagRow label="Secondary domains" items={profile.secondary_domains} tone="slate" />
-        <TagRow label="Skills" items={profile.skills} />
-        <TagRow label="Technologies & tools" items={profile.technologies_and_tools} tone="slate" />
-        <TagRow label="Preferred project types" items={profile.preferred_project_types} />
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold text-foreground">Domains and skills</h3>
+        {hasDomainsOrSkills ? (
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <TagRow label="Primary domains" items={profile.primary_domains} />
+            <TagRow label="Secondary domains" items={profile.secondary_domains} tone="slate" />
+            <TagRow label="Skills" items={profile.skills} />
+          </div>
+        ) : (
+          <EmptyProfileSection
+            sentence="List your core domains and skills so clients can match you to relevant briefs."
+            onAdd={onAddField ? () => onAddField('primary_domains') : onEdit}
+          />
+        )}
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card/70 p-4 sm:grid-cols-3">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">Budget range</p>
-          <p className="mt-1 text-sm font-medium text-foreground">{profile.preferred_budget_range || 'Flexible / not set'}</p>
-        </div>
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">Preferred duration</p>
-          <p className="mt-1 text-sm font-medium text-foreground">{profile.preferred_project_duration || 'Flexible / not set'}</p>
-        </div>
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">Weekly capacity</p>
-          <p className="mt-1 text-sm font-medium text-foreground">{profile.weekly_capacity || 'Not specified'}</p>
-        </div>
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold text-foreground">Technologies and tools</h3>
+        {hasTech ? (
+          <div className="mt-3">
+            <TagRow label="Stack & tools" items={profile.technologies_and_tools} tone="slate" />
+          </div>
+        ) : (
+          <EmptyProfileSection
+            sentence="Add the languages, frameworks, and tools you use to deliver projects."
+            onAdd={onAddField ? () => onAddField('technologies_and_tools') : onEdit}
+          />
+        )}
       </section>
 
-      <section>
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold text-foreground">Experience and preferences</h3>
+        {hasExperienceOrPrefs ? (
+          <div className="mt-3 space-y-4">
+            {profile.preferred_project_types.length > 0 && (
+              <TagRow label="Preferred project types" items={profile.preferred_project_types} />
+            )}
+            <div className="grid gap-3 rounded-xl border border-border bg-muted/40 p-4 sm:grid-cols-3">
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground">Budget range</p>
+                <p className="mt-1 text-sm font-medium text-foreground">{profile.preferred_budget_range || 'Flexible / not set'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground">Preferred duration</p>
+                <p className="mt-1 text-sm font-medium text-foreground">{profile.preferred_project_duration || 'Flexible / not set'}</p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground">Weekly capacity</p>
+                <p className="mt-1 text-sm font-medium text-foreground">{profile.weekly_capacity || 'Not specified'}</p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <EmptyProfileSection
+            sentence="Specify your years of experience and the project types you prefer."
+            onAdd={onAddField ? () => onAddField('years_of_experience') : onEdit}
+          />
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">Portfolio ({profile.portfolio.length})</h3>
         </div>
         {profile.portfolio.length > 0 ? (
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {profile.portfolio.map((item, idx) => (
-              <div key={`${item.title}-${idx}`} className="flex flex-col justify-between rounded-xl border bg-card/80 p-4">
+              <div key={`${item.title}-${idx}`} className="flex flex-col justify-between rounded-xl border border-border bg-muted/20 p-4">
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-[11px] font-semibold text-primary">
+                      <span className="inline-flex rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">
                         {item.domain}
                       </span>
                       <h4 className="mt-2 font-semibold text-foreground">{item.title}</h4>
@@ -368,7 +490,7 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
                         href={item.project_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold text-primary hover:bg-secondary/60"
+                        className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-primary hover:bg-accent"
                       >
                         Visit
                         <ExternalLink className="size-3" aria-hidden="true" />
@@ -382,7 +504,7 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
                   </p>
                 </div>
                 {item.technologies.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5 border-t pt-2.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-2.5">
                     {item.technologies.map((tech) => (
                       <span key={tech} className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/80">
                         {tech}
@@ -394,114 +516,124 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
             ))}
           </div>
         ) : (
-          <p className="mt-2 rounded-xl border border-dashed bg-card/50 p-4 text-xs text-muted-foreground">
-            No portfolio projects added yet.
-          </p>
+          <EmptyProfileSection
+            sentence="Showcase completed projects so clients can review your past work."
+            onAdd={onAddField ? () => onAddField('portfolio') : onEdit}
+          />
         )}
       </section>
     </article>
   )
 }
 
-export function PublicClientPreview({ profile, onEdit }: { profile: ClientProfile; onEdit?: () => void }) {
+export function PublicClientPreview({
+  profile,
+  onEdit,
+  onAddField,
+}: {
+  profile: ClientProfile
+  onEdit?: () => void
+  onAddField?: (field: string) => void
+}) {
   const hasCategories = profile.preferred_project_categories.length > 0
 
   return (
     <article
       aria-label="Client public profile preview"
-      className="glass-panel flex flex-col gap-5 rounded-2xl border p-5 md:p-6"
+      className="flex flex-col gap-5"
     >
-      <header className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-4">
-          <ProfileAvatar name={profile.full_name} photoUrl={profile.photo_url} />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-bold tracking-tight text-foreground">{profile.full_name}</h2>
-              <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-semibold text-primary">
-                Client
-              </span>
-            </div>
-            {profile.headline ? (
-              <p className="mt-1 text-sm font-medium text-primary">{profile.headline}</p>
-            ) : onEdit ? (
-              <button
-                type="button"
-                onClick={onEdit}
-                className="mt-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
-              >
-                Add a short profile headline
-              </button>
-            ) : (
-              <p className="mt-1 text-xs text-muted-foreground">Add a short profile headline</p>
-            )}
-            <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-              {profile.organization_name && (
-                <span className="inline-flex items-center gap-1 font-medium text-foreground/85">
-                  <Building2 className="size-3.5 text-primary" aria-hidden="true" />
-                  {profile.organization_name}
+      <header className="rounded-2xl border border-t-[6px] border-border border-t-primary bg-card p-5 shadow-xs md:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-4">
+            <ProfileAvatar name={profile.full_name} photoUrl={profile.photo_url} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl font-bold tracking-tight text-foreground">{profile.full_name}</h2>
+                <span className="rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">
+                  Client
                 </span>
-              )}
-              {profile.industry && <span>Industry: {profile.industry}</span>}
-              {profile.location && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="size-3.5" aria-hidden="true" />
-                  {profile.location}
-                </span>
-              )}
-              {profile.website && (
-                <a
-                  href={profile.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-primary underline"
+              </div>
+              {profile.headline ? (
+                <p className="mt-1 text-sm font-medium text-primary">{profile.headline}</p>
+              ) : onAddField || onEdit ? (
+                <button
+                  type="button"
+                  onClick={onAddField ? () => onAddField('headline') : onEdit}
+                  className="mt-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  <Globe className="size-3.5" aria-hidden="true" />
-                  Website
-                </a>
+                  Add a short profile headline
+                </button>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">Add a short profile headline</p>
               )}
+              <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                {profile.organization_name && (
+                  <span className="inline-flex items-center gap-1 font-medium text-foreground/85">
+                    <Building2 className="size-3.5 text-primary" aria-hidden="true" />
+                    {profile.organization_name}
+                  </span>
+                )}
+                {profile.industry && <span>Industry: {profile.industry}</span>}
+                {profile.location && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="size-3.5" aria-hidden="true" />
+                    {profile.location}
+                  </span>
+                )}
+                {profile.website && (
+                  <a
+                    href={profile.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-primary underline"
+                  >
+                    <Globe className="size-3.5" aria-hidden="true" />
+                    Website
+                  </a>
+                )}
+              </div>
             </div>
           </div>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Edit3 className="size-3.5" aria-hidden="true" />
+              Edit profile
+            </button>
+          )}
         </div>
-        {onEdit && (
-          <button
-            type="button"
-            onClick={onEdit}
-            className="inline-flex h-8 shrink-0 items-center justify-center rounded-[9px] border bg-card/80 px-3 text-xs font-semibold text-foreground hover:bg-muted"
-          >
-            Edit profile
-          </button>
-        )}
       </header>
 
-      <section>
-        <h3 className="text-xs font-semibold text-muted-foreground">About client / organization</h3>
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold text-foreground">About client / organization</h3>
         {profile.about ? (
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
             {profile.about}
           </p>
         ) : (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border/80 bg-card/45 px-3.5 py-2.5">
-            <p className="text-xs text-muted-foreground">
-              Tell freelancers a little about your organization.
-            </p>
-            {onEdit && (
-              <button
-                type="button"
-                onClick={onEdit}
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                Add overview
-              </button>
-            )}
-          </div>
+          <EmptyProfileSection
+            sentence="Tell freelancers a little about your organization and goals."
+            onAdd={onAddField ? () => onAddField('about') : onEdit}
+          />
         )}
       </section>
 
-      {hasCategories && (
-        <section>
-          <TagRow label="Preferred project categories" items={profile.preferred_project_categories} />
-        </section>
-      )}
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold text-foreground">Preferred project categories</h3>
+        {hasCategories ? (
+          <div className="mt-3">
+            <TagRow label="Categories" items={profile.preferred_project_categories} />
+          </div>
+        ) : (
+          <EmptyProfileSection
+            sentence="Select the types of projects you typically scope on BriefReady."
+            onAdd={onAddField ? () => onAddField('preferred_project_categories') : onEdit}
+          />
+        )}
+      </section>
     </article>
   )
 }
@@ -510,49 +642,93 @@ function CompletionProgressCard({
   completed,
   percentage,
   missingFields,
+  requiredFields,
   onEdit,
+  onAddField,
 }: {
   completed: boolean
   percentage: number
   missingFields: string[]
+  requiredFields: readonly string[]
   onEdit: () => void
+  onAddField?: (field: string) => void
 }) {
+  const isComplete = completed || percentage >= 100
+  const missingSet = new Set(missingFields)
+
   return (
-    <section
+    <aside
       aria-label="Profile completion progress"
-      className="glass-panel rounded-2xl border p-4 md:p-5"
+      className="rounded-2xl border border-border bg-card p-5 shadow-xs lg:sticky lg:top-20"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-primary">Profile completeness</p>
           <p className="mt-1 text-sm font-semibold text-foreground">
-            {completed ? 'Profile complete and ready for collaborators' : `${percentage}% complete`}
+            {isComplete ? 'Profile complete' : `${percentage}% complete`}
           </p>
         </div>
-        <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold tabular-nums text-primary">
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums',
+            isComplete
+              ? 'bg-success-soft text-success'
+              : 'bg-accent text-accent-foreground',
+          )}
+        >
+          {isComplete && <CheckCircle2 className="size-3.5 text-[#22C55E]" aria-hidden="true" />}
           {percentage}%
         </span>
       </div>
-      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-foreground/[0.07]">
+      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full bg-primary transition-all duration-300"
+          className={cn(
+            'h-full rounded-full transition-all duration-300',
+            isComplete ? 'bg-[#22C55E]' : 'bg-primary',
+          )}
           style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
         />
       </div>
-      {missingFields.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <p>
-            Remaining required fields:{' '}
-            <span className="font-medium text-foreground">
-              {missingFields.map(formatFieldLabel).join(', ')}
-            </span>
-          </p>
-          <button type="button" onClick={onEdit} className="font-semibold text-primary underline">
-            Complete now
-          </button>
+
+      {isComplete ? (
+        <div className="mt-4 flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-3 text-xs font-semibold text-success">
+          <CheckCircle2 className="size-4 shrink-0 text-[#22C55E]" aria-hidden="true" />
+          <span>All required fields are filled and ready for collaborators.</span>
         </div>
+      ) : (
+        <ul className="mt-4 space-y-2" aria-label="Required profile checklist">
+          {requiredFields.map((field) => {
+            const isMissing = missingSet.has(field)
+            return (
+              <li
+                key={field}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  {isMissing ? (
+                    <span className="size-2 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="size-3.5 shrink-0 text-[#22C55E]" aria-hidden="true" />
+                  )}
+                  <span className={cn('truncate', isMissing ? 'font-medium text-foreground' : 'text-muted-foreground line-through')}>
+                    {formatFieldLabel(field)}
+                  </span>
+                </span>
+                {isMissing && (
+                  <button
+                    type="button"
+                    onClick={() => (onAddField ? onAddField(field) : onEdit())}
+                    className="shrink-0 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Add
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       )}
-    </section>
+    </aside>
   )
 }
 
@@ -571,6 +747,7 @@ export function MyProfilePage() {
   const [saving, setSaving] = useState(false)
   const [availabilitySaving, setAvailabilitySaving] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [pendingFocusField, setPendingFocusField] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [availabilityError, setAvailabilityError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
@@ -676,6 +853,36 @@ export function MyProfilePage() {
   useEffect(() => {
     void loadProfile()
   }, [])
+
+  useEffect(() => {
+    if (!editing || !pendingFocusField) return
+    const timer = window.setTimeout(() => {
+      const explicit = document.querySelector<HTMLElement>(`[data-profile-field="${pendingFocusField}"]`)
+      if (explicit) {
+        explicit.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        explicit.focus()
+        setPendingFocusField(null)
+        return
+      }
+      const label = formatFieldLabel(pendingFocusField).toLowerCase()
+      const labels = Array.from(document.querySelectorAll<HTMLLabelElement>('form label'))
+      const match = labels.find((el) => el.textContent?.toLowerCase().includes(label))
+      const control = match?.querySelector<HTMLElement>('input, textarea, select')
+      if (control) {
+        control.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        control.focus()
+      }
+      setPendingFocusField(null)
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [editing, pendingFocusField])
+
+  function openEditorAtField(field: string) {
+    setError('')
+    setSuccessMessage('')
+    setPendingFocusField(field)
+    setEditing(true)
+  }
 
   async function handleAvailabilityToggle(nextStatus: AvailabilityStatus) {
     if (availabilitySaving || !data?.freelancer_profile) return
@@ -881,7 +1088,7 @@ export function MyProfilePage() {
           className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
         >
           <RefreshCw className="size-3.5" aria-hidden="true" />
-          Retry
+          Try again
         </button>
       </div>
     )
@@ -951,14 +1158,22 @@ export function MyProfilePage() {
             onToggle={handleAvailabilityToggle}
             compact
           />
-          <CompletionProgressCard
-            completed={freelancer.profile_completed}
-            percentage={freelancer.completion_percentage}
-            missingFields={freelancer.missing_required_fields}
-            onEdit={() => setEditing(true)}
-          />
           {!editing ? (
-            <PublicFreelancerPreview profile={freelancer} />
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+              <PublicFreelancerPreview
+                profile={freelancer}
+                onEdit={() => setEditing(true)}
+                onAddField={openEditorAtField}
+              />
+              <CompletionProgressCard
+                completed={freelancer.profile_completed}
+                percentage={freelancer.completion_percentage}
+                missingFields={freelancer.missing_required_fields}
+                requiredFields={FREELANCER_REQUIRED_FIELDS}
+                onEdit={() => setEditing(true)}
+                onAddField={openEditorAtField}
+              />
+            </div>
           ) : (
             <form onSubmit={handleSaveFreelancer} className="glass-panel flex flex-col gap-6 rounded-2xl border p-5 md:p-6">
               <div className="grid gap-4 md:grid-cols-2">
@@ -1331,14 +1546,22 @@ export function MyProfilePage() {
 
       {client && (
         <>
-          <CompletionProgressCard
-            completed={client.profile_completed}
-            percentage={client.completion_percentage}
-            missingFields={client.missing_required_fields}
-            onEdit={() => setEditing(true)}
-          />
           {!editing ? (
-            <PublicClientPreview profile={client} />
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+              <PublicClientPreview
+                profile={client}
+                onEdit={() => setEditing(true)}
+                onAddField={openEditorAtField}
+              />
+              <CompletionProgressCard
+                completed={client.profile_completed}
+                percentage={client.completion_percentage}
+                missingFields={client.missing_required_fields}
+                requiredFields={CLIENT_REQUIRED_FIELDS}
+                onEdit={() => setEditing(true)}
+                onAddField={openEditorAtField}
+              />
+            </div>
           ) : (
             <form onSubmit={handleSaveClient} className="glass-panel flex flex-col gap-5 rounded-2xl border p-5 md:p-6">
               <div className="grid gap-4 md:grid-cols-2">
@@ -1530,7 +1753,7 @@ export function FreelancerAvailabilityPage() {
           className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
         >
           <RefreshCw className="size-3.5" aria-hidden="true" />
-          Retry
+          Try again
         </button>
       </div>
     )

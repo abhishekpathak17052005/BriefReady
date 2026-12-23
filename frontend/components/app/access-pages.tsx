@@ -21,6 +21,7 @@ import { EASE_OUT, SkeletonGlassCard, staggerContainer, staggerItem } from '@/co
 import { KpiCard, type KpiCardProps } from '@/components/app/kpi-card'
 import { ClientOverview } from '@/components/app/dashboard/client-overview'
 import { FreelancerOverview } from '@/components/app/dashboard/freelancer-overview'
+import { FiveStepIndicator, mapStatusToStageIndex } from '@/components/app/dashboard/stage-indicator'
 import { useAuth } from '@/components/auth/auth-provider'
 import {
   AdminUserDirectoryPanel,
@@ -75,93 +76,116 @@ function ProjectCard({
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const updated = new Date(project.updated_at).toLocaleDateString()
+  const isCompleted = project.status.toUpperCase() === 'COMPLETE' || project.status.toUpperCase() === 'COMPLETED'
+  const stageIndex = mapStatusToStageIndex(project.status)
+
   return (
     <article
-      className="relative rounded-2xl border border-border bg-card p-5"
+      className="relative flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-muted/30 sm:px-5 lg:flex-row lg:items-center lg:justify-between lg:gap-5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Updated {updated}</span>
-        <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold capitalize text-primary">{project.status.replace('_', ' ')}</span>
-          {onRequestDelete && (
-            <div className="relative">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Actions for project ${project.original_request}`}
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((v) => !v)}
-                className="text-muted-foreground"
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={
+              isCompleted
+                ? 'inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold capitalize text-success'
+                : 'inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold capitalize text-accent-foreground'
+            }
+          >
+            {isCompleted && <CheckCircle2 className="size-3.5 text-[#22C55E]" aria-hidden="true" />}
+            {project.status.replace('_', ' ')}
+          </span>
+          {stageIndex !== null && <FiveStepIndicator stageIndex={stageIndex} />}
+        </div>
+
+        <h2 className="line-clamp-2 text-base font-semibold leading-snug text-foreground">
+          {project.original_request}
+        </h2>
+
+        <p className="truncate text-xs text-muted-foreground">
+          Updated {updated} · {project.progress.answered_questions} of {project.progress.total_questions} clarifications answered
+          {project.has_brief ? ' · Brief available' : ''}
+        </p>
+
+        {showLegacyAdoption && onAdopted && (
+          <div className="pt-1">
+            <LegacyOwnerAdoptionControl
+              sessionId={project.session_id}
+              activeClients={activeClients}
+              onAdopted={onAdopted}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        {onOpen ? (
+          <StatefulButton
+            type="button"
+            state={opening ? 'loading' : 'idle'}
+            loadingText="Checking setup"
+            onClick={onOpen}
+            className="min-h-11 lg:min-h-9"
+          >
+            Open project
+          </StatefulButton>
+        ) : (
+          <Link
+            href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`}
+            className={`${buttonVariants({ variant: 'default', size: 'default' })} min-h-11 lg:min-h-9`}
+          >
+            {project.has_brief ? 'Review project brief' : 'Open project details'}
+          </Link>
+        )}
+
+        {onRequestDelete && (
+          <div className="relative">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Actions for project ${project.original_request}`}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              className="size-11 text-muted-foreground lg:size-9"
+            >
+              <MoreVertical className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-border bg-card p-1.5 shadow-lg"
               >
-                <MoreVertical className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              {menuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-8 z-20 w-44 rounded-xl border bg-card p-1.5 shadow-lg"
-                >
-                  {onOpen && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onOpen()
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-muted"
-                    >
-                      Open Project
-                    </button>
-                  )}
+                {onOpen && (
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
                       setMenuOpen(false)
-                      onRequestDelete()
+                      onOpen()
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-destructive hover:bg-destructive-soft"
+                    className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-muted"
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Delete Project
+                    Open Project
                   </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onRequestDelete()
+                  }}
+                  className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-destructive hover:bg-destructive-soft"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete Project
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
-      <h2 className="mt-3 line-clamp-3 font-semibold">{project.original_request}</h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {project.progress.answered_questions} of {project.progress.total_questions} clarifications answered
-        {project.has_brief ? ' · Brief available' : ''}
-      </p>
-      {onOpen ? (
-        <StatefulButton
-          type="button"
-          state={opening ? 'loading' : 'idle'}
-          loadingText="Checking setup"
-          onClick={onOpen}
-          className="mt-4"
-        >
-          Open project
-        </StatefulButton>
-      ) : (
-        <Link
-          href={`/dashboard/clarification-sessions/${encodeURIComponent(project.session_id)}`}
-          className={`${buttonVariants({ variant: 'default', size: 'default' })} mt-4`}
-        >
-          {project.has_brief ? 'Review project brief' : 'Open project details'}
-        </Link>
-      )}
-      {showLegacyAdoption && onAdopted && (
-        <LegacyOwnerAdoptionControl
-          sessionId={project.session_id}
-          activeClients={activeClients}
-          onAdopted={onAdopted}
-        />
-      )}
     </article>
   )
 }
@@ -268,6 +292,11 @@ function ProjectList({ role }: { role: AuthRole }) {
     }
   }
   const [result, setResult] = useState<ProjectListResponse | null>(null)
+  const [tabCounts, setTabCounts] = useState<{ all: number | null; in_progress: number | null; complete: number | null }>({
+    all: null,
+    in_progress: null,
+    complete: null,
+  })
   const [activeClients, setActiveClients] = useState<AdminUserItem[]>([])
   const [offset, setOffset] = useState(0)
   const [status, setStatus] = useState<'' | 'in_progress' | 'complete'>('')
@@ -281,6 +310,26 @@ function ProjectList({ role }: { role: AuthRole }) {
   useEffect(() => {
     clearMyProjectsReturn()
   }, [])
+
+  useEffect(() => {
+    let active = true
+    const scopeParam = admin ? scope : undefined
+    Promise.all([
+      listClarificationSessions({ offset: 0, limit: 1, scope: scopeParam }),
+      listClarificationSessions({ offset: 0, limit: 1, status: 'in_progress', scope: scopeParam }),
+      listClarificationSessions({ offset: 0, limit: 1, status: 'complete', scope: scopeParam }),
+    ]).then(([allRes, inProgRes, doneRes]) => {
+      if (!active) return
+      setTabCounts({
+        all: allRes.total,
+        in_progress: inProgRes.total,
+        complete: doneRes.total,
+      })
+    }).catch(() => {
+      // Keep counts null if background count check fails; main list shows error state
+    })
+    return () => { active = false }
+  }, [admin, scope, reloadTick, role, user?.id])
 
   useEffect(() => {
     let active = true
@@ -338,56 +387,142 @@ function ProjectList({ role }: { role: AuthRole }) {
       <div id="project-review" className="scroll-mt-24 flex flex-col gap-4">
         {openProjectError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{openProjectError}</p>}
         {deleteSuccess && <p role="status" className="rounded-xl border border-success bg-success-soft p-3 text-sm text-success">{deleteSuccess}</p>}
-        <div className="glass-panel flex flex-wrap items-end gap-3 rounded-2xl border p-3">
-          <label className="flex flex-col gap-1 text-xs font-medium">Project status
-            <select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-card/80 px-2.5 text-sm">
-              <option value="">All statuses</option><option value="in_progress">In progress</option><option value="complete">Complete</option>
-            </select>
-          </label>
-          {admin && <label className="flex flex-col gap-1 text-xs font-medium">Project scope
-            <select value={scope} onChange={(event) => { setScope(event.target.value as typeof scope); setOffset(0) }} className="h-9 min-w-40 rounded-lg border bg-card/80 px-2.5 text-sm">
-              <option value="all">All projects</option><option value="owned">Owned projects</option><option value="legacy">Legacy without owner</option>
-            </select>
-          </label>}
-          {currentResult && <p className="ml-auto text-xs text-muted-foreground">{currentResult.total} project{currentResult.total === 1 ? '' : 's'}</p>}
-        </div>
-        {pageLoading ? <p role="status" className="rounded-xl border bg-card/70 p-5 text-sm text-muted-foreground">Loading projects…</p>
-          : error ? <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"><p>{error}</p><Button type="button" variant="link" size="sm" className="mt-1 px-0 text-destructive" onClick={() => setReloadTick((tick) => tick + 1)}>Try again</Button></div>
-            : currentResult?.items.length ? (
-              <motion.div
-                variants={staggerContainer}
-                initial="hidden"
-                animate="visible"
-                className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          <div role="tablist" aria-label="Filter projects by status" className="flex flex-wrap items-center gap-1.5">
+            {([
+              { key: '', label: 'All', count: tabCounts.all },
+              { key: 'in_progress', label: 'In progress', count: tabCounts.in_progress },
+              { key: 'complete', label: 'Complete', count: tabCounts.complete },
+            ] as const).map((tab) => {
+              const selected = status === tab.key
+              return (
+                <button
+                  key={tab.key || 'all'}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => { setStatus(tab.key); setOffset(0) }}
+                  className={
+                    selected
+                      ? 'inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                      : 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                  }
+                >
+                  <span>{tab.label}</span>
+                  {tab.count !== null && (
+                    <span
+                      className={
+                        selected
+                          ? 'rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground'
+                          : 'rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground'
+                      }
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {admin && (
+            <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              Scope
+              <select
+                value={scope}
+                onChange={(event) => { setScope(event.target.value as typeof scope); setOffset(0) }}
+                className="h-9 min-w-40 rounded-lg border border-border bg-card px-2.5 text-xs text-foreground"
               >
-                {currentResult.items.map((project) => (
-                  <ProjectCard
-                    key={project.session_id}
-                    project={project}
-                    onOpen={role === 'CLIENT' ? () => void openClientProject(project.session_id) : undefined}
-                    onRequestDelete={
-                      role === 'CLIENT' || admin
-                        ? () => {
-                            setDeleteError('')
-                            setDeleteSuccess('')
-                            setDeleteTarget(project)
-                          }
-                        : undefined
-                    }
-                    opening={openingProjectId === project.session_id}
-                    showLegacyAdoption={admin && scope === 'legacy'}
-                    activeClients={activeClients}
-                    onAdopted={() => setReloadTick((tick) => tick + 1)}
-                  />
-                ))}
-              </motion.div>
-            )
-              : <div className="glass-panel rounded-2xl border p-8 text-center"><h2 className="font-semibold">{emptyState.title}</h2><p className="mt-2 text-sm text-muted-foreground">{emptyState.message}</p>{emptyState.action && <Link href="/dashboard/new" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{emptyState.action}</Link>}</div>}
-        <nav aria-label="Project pages" className="flex items-center justify-between">
-          <Button type="button" variant="outline" size="sm" disabled={pageLoading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous</Button>
-          <span className="tabular-nums text-xs text-muted-foreground">{currentResult && currentResult.total > 0 ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, currentResult.total)} of ${currentResult.total}` : '0 projects'}</span>
-          <Button type="button" variant="outline" size="sm" disabled={pageLoading || !currentResult || offset + PAGE_SIZE >= currentResult.total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next</Button>
-        </nav>
+                <option value="all">All projects</option>
+                <option value="owned">Owned projects</option>
+                <option value="legacy">Legacy without owner</option>
+              </select>
+            </label>
+          )}
+        </div>
+
+        {pageLoading ? (
+          <div role="status" aria-label="Loading projects" className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex-1 space-y-2.5">
+                  <div className="flex gap-2">
+                    <div className="h-5 w-20 animate-pulse rounded-full bg-muted" />
+                    <div className="h-5 w-36 animate-pulse rounded-full bg-muted" />
+                  </div>
+                  <div className="h-5 w-3/4 animate-pulse rounded bg-muted" />
+                  <div className="h-3.5 w-1/2 animate-pulse rounded bg-muted" />
+                </div>
+                <div className="h-9 w-32 animate-pulse rounded-lg bg-muted" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive-soft/40 p-5 text-sm text-destructive">
+            <p className="font-medium">{error}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3 border-destructive/40 text-destructive hover:bg-destructive-soft"
+              onClick={() => setReloadTick((tick) => tick + 1)}
+            >
+              <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
+              Try again
+            </Button>
+          </div>
+        ) : currentResult?.items.length ? (
+          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+            {currentResult.items.map((project) => (
+              <ProjectCard
+                key={project.session_id}
+                project={project}
+                onOpen={role === 'CLIENT' ? () => void openClientProject(project.session_id) : undefined}
+                onRequestDelete={
+                  role === 'CLIENT' || admin
+                    ? () => {
+                        setDeleteError('')
+                        setDeleteSuccess('')
+                        setDeleteTarget(project)
+                      }
+                    : undefined
+                }
+                opening={openingProjectId === project.session_id}
+                showLegacyAdoption={admin && scope === 'legacy'}
+                activeClients={activeClients}
+                onAdopted={() => setReloadTick((tick) => tick + 1)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center rounded-2xl border border-border bg-card px-6 py-10 text-center">
+            <img
+              src="/images/illustrations/stage-scope.svg"
+              alt=""
+              width={200}
+              height={125}
+              className="mb-4 h-auto w-44 opacity-90"
+            />
+            <h2 className="text-base font-semibold text-foreground">{emptyState.title}</h2>
+            <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{emptyState.message}</p>
+            {emptyState.action && (
+              <Link
+                href="/dashboard/new"
+                className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {emptyState.action}
+              </Link>
+            )}
+          </div>
+        )}
+
+        {currentResult && currentResult.total > PAGE_SIZE && (
+          <nav aria-label="Project pages" className="flex items-center justify-between pt-1">
+            <Button type="button" variant="outline" size="sm" disabled={pageLoading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous</Button>
+            <span className="tabular-nums text-xs text-muted-foreground">{`${offset + 1}–${Math.min(offset + PAGE_SIZE, currentResult.total)} of ${currentResult.total}`}</span>
+            <Button type="button" variant="outline" size="sm" disabled={pageLoading || offset + PAGE_SIZE >= currentResult.total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next</Button>
+          </nav>
+        )}
       </div>
 
       {deleteTarget && (
