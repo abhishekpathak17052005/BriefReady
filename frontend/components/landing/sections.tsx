@@ -275,9 +275,9 @@ export function CtaFooter() {
   const currentYear = new Date().getFullYear()
 
   return (
-    <footer className="bg-primary text-primary-foreground">
+    <footer className="bg-[linear-gradient(135deg,#15803D_0%,#0A0A0A_100%)] text-white">
       <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-16">
-        <div className="flex flex-col gap-6 rounded-2xl border border-white/15 bg-white/10 p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-6 rounded-2xl border border-white/15 bg-card/10 p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl">
             <h2 className="text-2xl font-semibold text-balance text-white sm:text-3xl">
               Ready to scope your next project?
@@ -300,7 +300,7 @@ export function CtaFooter() {
                   className="flex items-center gap-2"
                 >
                   {idx < 3 ? (
-                    <CheckCircle2 className="size-4 text-chart-4" aria-hidden="true" />
+                    <CheckCircle2 className="size-4 text-sidebar-ring" aria-hidden="true" />
                   ) : (
                     <CircleDashed className="size-4 text-white/60" aria-hidden="true" />
                   )}
@@ -324,7 +324,7 @@ export function CtaFooter() {
               href="/dashboard/new"
               className={cn(
                 buttonVariants({ variant: 'secondary', size: 'lg' }),
-                'w-full shrink-0 rounded-full bg-white px-6 text-primary hover:bg-secondary sm:w-auto',
+                'w-full shrink-0 rounded-full bg-card px-6 text-primary hover:bg-secondary sm:w-auto',
               )}
             >
               Generate a brief
@@ -338,7 +338,7 @@ export function CtaFooter() {
             <Link
               href="/"
               aria-label="BriefReady home"
-              className="inline-flex w-fit items-center gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+              className="inline-flex w-fit items-center gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
             >
               <LogoMark tone="dark" className="h-9 w-11" />
               <span className="text-lg font-semibold text-white">BriefReady</span>
@@ -356,7 +356,7 @@ export function CtaFooter() {
                   <li key={item.label}>
                     <Link
                       href={item.href}
-                      className="inline-block rounded-sm py-0.5 text-sm text-white/75 transition-colors duration-150 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+                      className="inline-block rounded-sm py-0.5 text-sm text-white/75 transition-colors duration-150 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
                     >
                       {item.label}
                     </Link>

@@ -30,7 +30,7 @@ export function HelpCategoryGrid({
           <button
             type="button"
             onClick={() => onSelectCategory('all')}
-            className="rounded-lg border border-border/80 bg-white/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="rounded-lg border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             Show all categories
           </button>
@@ -51,7 +51,7 @@ export function HelpCategoryGrid({
                 'glass-panel flex flex-col justify-between rounded-xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
                 isSelected
                   ? 'border-brand bg-brand/[0.06] shadow-xs'
-                  : 'hover:border-brand/40 hover:bg-white/95',
+                  : 'hover:border-brand/40 hover:bg-card/95',
               )}
             >
               <div>

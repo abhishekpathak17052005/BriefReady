@@ -515,7 +515,7 @@ export default function HelpCenterPage() {
               ))}
             </div>
 
-            <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-warning-soft/60 px-3 py-2 text-[11px] text-warning-foreground">
+            <div className="mt-4 flex items-start gap-2 rounded-lg border border-warning bg-warning-soft/60 px-3 py-2 text-[11px] text-warning-foreground">
               <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>
                 Never share passwords, API keys, session tokens, or private client project data in

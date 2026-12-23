@@ -57,7 +57,7 @@ export function HelpArticleSection({
             <button
               type="button"
               onClick={() => onSelectArticle(null)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-white/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               Back to {activeCategory ? activeCategory.title : 'all guides'}
@@ -67,7 +67,7 @@ export function HelpArticleSection({
             <button
               type="button"
               onClick={() => onSelectCategory('all')}
-              className="rounded-lg border border-border/80 bg-white/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="rounded-lg border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               All categories
             </button>
@@ -117,12 +117,12 @@ export function HelpArticleSection({
           ) : null}
 
           {selectedArticle.warnings?.length ? (
-            <div className="rounded-xl border border-amber-300/60 bg-amber-50/70 p-4">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+            <div className="rounded-xl border border-warning/60 bg-warning-soft/70 p-4">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-warning-foreground">
                 <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
                 Important notes &amp; prerequisites
               </p>
-              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-amber-900/90">
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-warning-foreground/90">
                 {selectedArticle.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
@@ -156,7 +156,7 @@ export function HelpArticleSection({
                       key={related.id}
                       type="button"
                       onClick={() => onSelectArticle(related.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-white/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-brand/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                      className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-brand/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     >
                       {related.title}
                       <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
@@ -168,7 +168,7 @@ export function HelpArticleSection({
           ) : null}
         </article>
       ) : articles.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-dashed border-border bg-white/60 p-6 text-center">
+        <div className="mt-6 rounded-xl border border-dashed border-border bg-card/60 p-6 text-center">
           <p className="text-sm font-semibold text-foreground">
             No guides matched &ldquo;{query.trim()}&rdquo;
           </p>
@@ -181,7 +181,7 @@ export function HelpArticleSection({
                 key={term}
                 type="button"
                 onClick={() => onSelectSuggestedQuery(term)}
-                className="rounded-full border border-border/80 bg-white px-3 py-1 text-xs font-medium text-foreground transition hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-foreground transition hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {term}
               </button>
@@ -204,7 +204,7 @@ export function HelpArticleSection({
                 key={article.id}
                 type="button"
                 onClick={() => onSelectArticle(article.id)}
-                className="group flex items-start justify-between gap-3 rounded-xl border border-border/70 bg-white/75 p-4 text-left transition hover:border-brand/40 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="group flex items-start justify-between gap-3 rounded-xl border border-border/70 bg-card/75 p-4 text-left transition hover:border-brand/40 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <div>
                   <span className="text-[11px] font-medium text-brand">

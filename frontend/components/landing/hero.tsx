@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link } from '@/components/navigation/link'
 import { Menu, Pause, Play, RotateCcw } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
+import TextReveal from '@/components/annnimate/text-reveal/text-reveal'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Sheet,
@@ -228,9 +229,11 @@ export function Hero() {
       <div className="relative mx-auto max-w-7xl px-4 pt-10 pb-10 sm:px-5 sm:pt-14 sm:pb-14 md:px-8 lg:pt-16">
         {/* Quiet, high-legibility headline & actions */}
         <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]">
-            Turn messy client requests into clear project briefs
-          </h1>
+          <TextReveal type="words" duration={0.6} stagger={0.04} start="top 95%">
+            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]">
+              Turn messy client requests into clear project briefs
+            </h1>
+          </TextReveal>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             Paste a rough message or call note. BriefReady surfaces gaps, guides clarification, and builds an evidence-backed scope both sides agree on.
           </p>

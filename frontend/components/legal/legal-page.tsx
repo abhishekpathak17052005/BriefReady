@@ -249,7 +249,7 @@ export function LegalSection({
       {children}
 
       {callout && (
-        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-warning-soft/60 px-4 py-3 text-sm text-warning-foreground">
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-warning bg-warning-soft/60 px-4 py-3 text-sm text-warning-foreground">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p className="leading-relaxed">{callout}</p>
         </div>

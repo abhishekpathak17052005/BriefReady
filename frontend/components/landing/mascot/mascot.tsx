@@ -86,7 +86,7 @@ export function Mascot({ variant, rigRefs, isSpeaking, onSpeak }: MascotProps) {
         >
           {isClient ? (
             <>
-              {/* Mint collared shirt */}
+              {/* Slate collared shirt */}
               <path
                 d="M114 680 C118 525, 178 446, 300 446 C422 446, 482 525, 486 680 Z"
                 fill="var(--secondary)"
@@ -445,7 +445,7 @@ export function Mascot({ variant, rigRefs, isSpeaking, onSpeak }: MascotProps) {
               opacity="0.16"
             />
             {/* BriefReady mark on laptop lid */}
-            <circle cx="290" cy="622" r="14" fill="var(--brand)" opacity="0.9" />
+            <circle cx="290" cy="622" r="14" fill="var(--sidebar-ring)" opacity="0.9" />
             <path
               d="M284 622 L288 626 L296 618"
               fill="none"
