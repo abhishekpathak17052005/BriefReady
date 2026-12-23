@@ -16,8 +16,8 @@ interface ScopeCardProps {
 function StatusBadge({ status }: { status: RequirementStatus }) {
   if (status === 'confirmed') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-primary">
-        <Check className="size-3.5 text-brand" strokeWidth={2.4} />
+      <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
+        <Check className="size-3.5 text-success" strokeWidth={2.4} />
         Confirmed
       </span>
     )
@@ -33,7 +33,7 @@ function StatusBadge({ status }: { status: RequirementStatus }) {
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
+    <span className="inline-flex items-center gap-1 rounded-full bg-destructive-soft px-2.5 py-0.5 text-xs font-semibold text-destructive">
       <AlertCircle className="size-3.5" strokeWidth={2.2} />
       Missing
     </span>

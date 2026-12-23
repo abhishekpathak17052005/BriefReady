@@ -148,13 +148,13 @@ export function AdminUserDirectoryPanel({
             </p>
           </div>
           {directory && (
-            <span className="rounded-full border bg-white/80 px-3 py-1 text-xs font-medium text-muted-foreground">
+            <span className="rounded-full border bg-card/80 px-3 py-1 text-xs font-medium text-muted-foreground">
               {directory.total} user{directory.total === 1 ? '' : 's'}
             </span>
           )}
         </header>
 
-        <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white/70 p-3">
+        <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card/70 p-3">
           <div className="min-w-48 flex-1">
             <label htmlFor="admin-user-search" className="block text-xs font-medium text-muted-foreground">
               Search name or email
@@ -167,7 +167,7 @@ export function AdminUserDirectoryPanel({
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Search users…"
-                className="h-9 w-full rounded-lg border bg-white pl-8 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-9 w-full rounded-lg border bg-card pl-8 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
           </div>
@@ -176,7 +176,7 @@ export function AdminUserDirectoryPanel({
             <select
               value={roleFilter}
               onChange={(event) => { setRoleFilter(event.target.value as '' | AdminUserRole); setOffset(0) }}
-              className="h-9 rounded-lg border bg-white px-2.5 text-sm"
+              className="h-9 rounded-lg border bg-card px-2.5 text-sm"
             >
               <option value="">All roles</option>
               <option value="CLIENT">Client</option>
@@ -189,7 +189,7 @@ export function AdminUserDirectoryPanel({
             <select
               value={statusFilter}
               onChange={(event) => { setStatusFilter(event.target.value as '' | AdminUserStatus); setOffset(0) }}
-              className="h-9 rounded-lg border bg-white px-2.5 text-sm"
+              className="h-9 rounded-lg border bg-card px-2.5 text-sm"
             >
               <option value="">All statuses</option>
               <option value="ACTIVE">Active</option>
@@ -199,7 +199,7 @@ export function AdminUserDirectoryPanel({
         </div>
 
         {statusMessage && (
-          <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+          <p role="status" className="rounded-lg border border-success bg-success-soft p-3 text-sm text-success">
             {statusMessage}
           </p>
         )}
@@ -213,7 +213,7 @@ export function AdminUserDirectoryPanel({
           <div
             role="region"
             aria-label="Confirm account status change"
-            className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+            className="flex flex-col gap-3 rounded-xl border border-warning bg-warning-soft p-4 text-sm text-warning-foreground"
           >
             <p className="font-semibold">
               Confirm changing {pendingStatusUser.user.full_name} ({pendingStatusUser.user.email}) to{' '}
@@ -227,7 +227,7 @@ export function AdminUserDirectoryPanel({
                 value={statusReason}
                 onChange={(event) => setStatusReason(event.target.value)}
                 placeholder="Reason for status change…"
-                className="mt-1 h-9 w-full rounded-lg border border-amber-300 bg-white px-3 text-sm"
+                className="mt-1 h-9 w-full rounded-lg border border-warning bg-card px-3 text-sm"
               />
             </label>
             <div className="flex items-center gap-2">
@@ -235,7 +235,7 @@ export function AdminUserDirectoryPanel({
                 type="button"
                 disabled={Boolean(updatingUserId)}
                 onClick={() => void confirmStatusChange()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-950 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning-foreground hover:bg-warning-soft disabled:opacity-50"
               >
                 {updatingUserId ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
                 Confirm
@@ -244,7 +244,7 @@ export function AdminUserDirectoryPanel({
                 type="button"
                 disabled={Boolean(updatingUserId)}
                 onClick={() => { setPendingStatusUser(null); setStatusReason('') }}
-                className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                className="rounded-lg border border-warning bg-card px-3 py-1.5 text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -258,7 +258,7 @@ export function AdminUserDirectoryPanel({
             Loading user directory…
           </p>
         ) : directory?.items.length ? (
-          <div className="responsive-table rounded-xl border bg-white/80">
+          <div className="responsive-table rounded-xl border bg-card/80">
             <table role="table" className="w-full border-collapse text-left text-sm">
               <thead role="rowgroup" className="bg-muted/60 text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr role="row">
@@ -289,8 +289,8 @@ export function AdminUserDirectoryPanel({
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             account.status === 'ACTIVE'
-                              ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                              : 'border border-slate-200 bg-slate-100 text-slate-600'
+                              ? 'border border-success bg-success-soft text-success'
+                              : 'border border-border bg-muted text-muted-foreground'
                           }`}
                         >
                           {account.status}
@@ -317,7 +317,7 @@ export function AdminUserDirectoryPanel({
                             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
                               account.status === 'ACTIVE'
                                 ? 'border-destructive/30 text-destructive hover:bg-destructive/5'
-                                : 'border-emerald-300 text-emerald-800 hover:bg-emerald-50'
+                                : 'border-border text-primary hover:bg-accent'
                             }`}
                           >
                             {account.status === 'ACTIVE' ? (
@@ -341,7 +341,7 @@ export function AdminUserDirectoryPanel({
             </table>
           </div>
         ) : (
-          <p className="rounded-xl border border-dashed bg-white/60 p-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed bg-card/60 p-6 text-center text-sm text-muted-foreground">
             No user accounts match the current search or filters.
           </p>
         )}
@@ -352,7 +352,7 @@ export function AdminUserDirectoryPanel({
               type="button"
               disabled={loading || offset === 0}
               onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-              className="rounded-lg border bg-white/80 px-3 py-1.5 text-xs disabled:opacity-40"
+              className="rounded-lg border bg-card/80 px-3 py-1.5 text-xs disabled:opacity-40"
             >
               Previous
             </button>
@@ -363,7 +363,7 @@ export function AdminUserDirectoryPanel({
               type="button"
               disabled={loading || offset + PAGE_SIZE >= directory.total}
               onClick={() => setOffset(offset + PAGE_SIZE)}
-              className="rounded-lg border bg-white/80 px-3 py-1.5 text-xs disabled:opacity-40"
+              className="rounded-lg border bg-card/80 px-3 py-1.5 text-xs disabled:opacity-40"
             >
               Next
             </button>
@@ -379,7 +379,7 @@ export function AdminUserDirectoryPanel({
             type="button"
             disabled={auditLoading}
             onClick={() => void loadAudits()}
-            className="rounded-lg border bg-white/80 px-2.5 py-1 text-xs font-medium hover:bg-white disabled:opacity-50"
+            className="rounded-lg border bg-card/80 px-2.5 py-1 text-xs font-medium hover:bg-card disabled:opacity-50"
           >
             Refresh
           </button>
@@ -387,7 +387,7 @@ export function AdminUserDirectoryPanel({
         {auditLoading ? (
           <p role="status" className="text-sm text-muted-foreground">Loading audit events…</p>
         ) : audits?.items.length ? (
-          <ul className="divide-y rounded-xl border bg-white/75">
+          <ul className="divide-y rounded-xl border bg-card/75">
             {audits.items.map((item) => (
               <li key={item.audit_id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
                 <div>
@@ -445,14 +445,14 @@ export function LegacyOwnerAdoptionControl({
   }
 
   return (
-    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs space-y-2">
-      <p className="font-semibold text-amber-950">Adopt ownerless legacy project</p>
-      <label className="block font-medium text-amber-900">
+    <div className="mt-3 rounded-xl border border-warning bg-warning-soft/60 p-3 text-xs space-y-2">
+      <p className="font-semibold text-warning-foreground">Adopt ownerless legacy project</p>
+      <label className="block font-medium text-warning-foreground">
         Target active client
         <select
           value={ownerId}
           onChange={(event) => setOwnerId(event.target.value)}
-          className="mt-1 h-8 w-full rounded border bg-white px-2 text-xs"
+          className="mt-1 h-8 w-full rounded border bg-card px-2 text-xs"
         >
           <option value="">Select verified client account…</option>
           {activeClients.map((client) => (
@@ -462,14 +462,14 @@ export function LegacyOwnerAdoptionControl({
           ))}
         </select>
       </label>
-      <label className="block font-medium text-amber-900">
+      <label className="block font-medium text-warning-foreground">
         Audit reason (min 5 characters)
         <input
           type="text"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           placeholder="Verified historical owner via ticket…"
-          className="mt-1 h-8 w-full rounded border bg-white px-2 text-xs"
+          className="mt-1 h-8 w-full rounded border bg-card px-2 text-xs"
         />
       </label>
       {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -477,7 +477,7 @@ export function LegacyOwnerAdoptionControl({
         type="button"
         disabled={saving || !ownerId || reason.trim().length < 5}
         onClick={() => void handleAdopt()}
-        className="rounded bg-amber-900 px-2.5 py-1.5 font-semibold text-white hover:bg-amber-950 disabled:opacity-50"
+        className="rounded bg-warning-soft px-2.5 py-1.5 font-semibold text-warning-foreground hover:bg-warning-soft disabled:opacity-50"
       >
         {saving ? 'Adopting…' : 'Assign verified owner'}
       </button>

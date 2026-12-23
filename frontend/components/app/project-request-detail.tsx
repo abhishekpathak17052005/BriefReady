@@ -44,9 +44,9 @@ import {
 import { cn, parseServerDate } from '@/lib/utils'
 
 const scopeGroups = [
-  { field: 'confirmed_requirements', label: 'Confirmed', style: 'border-emerald-200/70 bg-emerald-50/40 text-emerald-950' },
-  { field: 'unclear_requirements', label: 'Unclear', style: 'border-amber-200/70 bg-amber-50/40 text-amber-950' },
-  { field: 'missing_requirements', label: 'Missing', style: 'border-rose-200/70 bg-rose-50/40 text-rose-950' },
+  { field: 'confirmed_requirements', label: 'Confirmed', style: 'border-success/70 bg-success-soft/40 text-success' },
+  { field: 'unclear_requirements', label: 'Unclear', style: 'border-warning/70 bg-warning-soft/40 text-warning-foreground' },
+  { field: 'missing_requirements', label: 'Missing', style: 'border-destructive/70 bg-destructive-soft/40 text-destructive' },
 ] as const
 
 function ProjectScopeRequirements({ scope }: { scope: ProjectRequestScopeSnapshot }) {
@@ -312,7 +312,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/dashboard/project-requests"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-white/85 px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-secondary"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card/85 px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-secondary"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           Back to Project Requests
@@ -358,7 +358,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
               <button
                 type="button"
                 onClick={() => setConfirmMode('reject')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-900 transition hover:bg-rose-100"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-soft px-3.5 py-2 text-xs font-semibold text-destructive transition hover:bg-destructive-soft"
               >
                 <X className="size-3.5" aria-hidden="true" />
                 Reject Request
@@ -366,7 +366,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
               <button
                 type="button"
                 onClick={() => setShowNegotiateForm((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-900 transition hover:bg-sky-100"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-info bg-info-soft px-3.5 py-2 text-xs font-semibold text-info transition hover:bg-info-soft"
               >
                 Negotiate Proposal
               </button>
@@ -382,10 +382,10 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
           ) : null}
         </div>
         {decisionError ? (
-          <p role="alert" className="mt-3 text-xs font-medium text-rose-700">{decisionError}</p>
+          <p role="alert" className="mt-3 text-xs font-medium text-destructive">{decisionError}</p>
         ) : null}
         {detail.status === 'READY_FOR_AGREEMENT' ? (
-          <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50/90 p-3.5 text-xs text-emerald-950">
+          <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success bg-success-soft/90 p-3.5 text-xs text-success">
             <div>
               <p className="font-bold">Commercial Terms Agreed (READY_FOR_AGREEMENT)</p>
               <p className="mt-0.5">
@@ -412,7 +412,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
             Budget Information
           </h2>
           <dl className="mt-3 space-y-2.5 text-xs">
-            <div className="rounded-xl border border-border/60 bg-white/75 p-3">
+            <div className="rounded-xl border border-border/60 bg-card/75 p-3">
               <dt className="text-[11px] font-medium text-muted-foreground">Client&apos;s stated budget</dt>
               <dd className="mt-0.5 font-semibold text-foreground">
                 {detail.client_budget
@@ -420,13 +420,13 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
                   : 'Not specified'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border/60 bg-white/75 p-3">
+            <div className="rounded-xl border border-border/60 bg-card/75 p-3">
               <dt className="text-[11px] font-medium text-muted-foreground">AI feasibility estimate (non-binding)</dt>
               <dd className="mt-0.5 font-semibold text-foreground">
                 {feas?.budget_estimate || 'Not specified'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border/60 bg-white/75 p-3">
+            <div className="rounded-xl border border-border/60 bg-card/75 p-3">
               <dt className="text-[11px] font-medium text-muted-foreground">Latest negotiated proposal</dt>
               <dd className="mt-0.5 font-semibold text-foreground">
                 {latestOffer
@@ -444,7 +444,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
             Timeline Information
           </h2>
           <dl className="mt-3 space-y-2.5 text-xs">
-            <div className="rounded-xl border border-border/60 bg-white/75 p-3">
+            <div className="rounded-xl border border-border/60 bg-card/75 p-3">
               <dt className="text-[11px] font-medium text-muted-foreground">Client&apos;s requested deadline</dt>
               <dd className="mt-0.5 font-semibold text-foreground">
                 {detail.client_target_timeline?.target_date
@@ -454,7 +454,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
                     : 'Not specified'}
               </dd>
             </div>
-            <div className="rounded-xl border border-border/60 bg-white/75 p-3">
+            <div className="rounded-xl border border-border/60 bg-card/75 p-3">
               <dt className="text-[11px] font-medium text-muted-foreground">Feasibility-estimated duration (AI estimate)</dt>
               <dd className="mt-0.5 font-semibold text-foreground">
                 {feas?.estimated_duration || 'Not specified'}
@@ -462,7 +462,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
               </dd>
             </div>
             {feas?.timeline_milestones?.length ? (
-              <div className="rounded-xl border border-border/60 bg-white/75 p-3">
+              <div className="rounded-xl border border-border/60 bg-card/75 p-3">
                 <dt className="text-[11px] font-medium text-muted-foreground">Suggested milestones</dt>
                 <dd className="mt-1 space-y-1 text-[11px] text-foreground">
                   {feas.timeline_milestones.slice(0, 3).map((m) => (
@@ -480,7 +480,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
             <UserRound className="size-4 text-brand" aria-hidden="true" />
             Client Profile
           </h2>
-          <div className="mt-3 rounded-xl border border-border/60 bg-white/75 p-4 text-xs">
+          <div className="mt-3 rounded-xl border border-border/60 bg-card/75 p-4 text-xs">
             <p className="text-sm font-bold text-foreground">{detail.client.full_name}</p>
             {detail.client.organization_name ? (
               <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
@@ -575,7 +575,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
             <button
               type="button"
               onClick={() => setShowFullFeasibility((prev) => !prev)}
-              className="rounded-lg border border-border/80 bg-white px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary"
+              className="rounded-lg border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-secondary"
             >
               {showFullFeasibility ? 'Hide full report data' : 'View full feasibility report'}
             </button>
@@ -583,7 +583,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
         </div>
 
         {!detail.feasibility_is_current ? (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-warning bg-warning-soft p-3 text-xs text-warning-foreground">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>
               The client updated the project scope after this feasibility report was captured. Ask the client to refresh feasibility before locking commercial offers.
@@ -593,13 +593,13 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
 
         {feas ? (
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-border/60 bg-white/75 p-4 text-xs">
+            <div className="rounded-xl border border-border/60 bg-card/75 p-4 text-xs">
               <p className="font-semibold text-foreground">Risks</p>
               <ul className="mt-1.5 space-y-1 text-muted-foreground">
                 {feas.risks.length ? feas.risks.map((r) => <li key={r}>• {r}</li>) : <li>No major risks flagged.</li>}
               </ul>
             </div>
-            <div className="rounded-xl border border-border/60 bg-white/75 p-4 text-xs">
+            <div className="rounded-xl border border-border/60 bg-card/75 p-4 text-xs">
               <p className="font-semibold text-foreground">AI Recommendations</p>
               <ul className="mt-1.5 space-y-1 text-muted-foreground">
                 {feas.recommendations.length ? feas.recommendations.map((r) => <li key={r}>• {r}</li>) : <li>None listed.</li>}
@@ -609,7 +609,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
         ) : null}
 
         {showFullFeasibility && feas?.full_report ? (
-          <pre className="mt-4 max-h-80 overflow-auto rounded-xl border bg-slate-950 p-4 text-[11px] text-slate-100">
+          <pre className="mt-4 max-h-80 overflow-auto rounded-xl border bg-navy p-4 text-[11px] text-muted-foreground">
             {JSON.stringify(feas.full_report, null, 2)}
           </pre>
         ) : null}
@@ -641,17 +641,17 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
               {showNegotiateForm ? 'Close Counter-Offer Form' : 'Negotiate Proposal'}
             </button>
           ) : negotiationLimitReached ? (
-            <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+            <span className="inline-flex items-center rounded-full bg-warning-soft px-3 py-1 text-xs font-semibold text-warning-foreground">
               Counter-offer limit ({counterOfferCount}/{maxCounterOffers}) reached
             </span>
           ) : null}
         </div>
 
-        {offerError ? <p role="alert" className="mt-3 text-xs font-medium text-rose-700">{offerError}</p> : null}
-        {offerSuccess ? <p role="status" className="mt-3 text-xs font-medium text-emerald-800">{offerSuccess}</p> : null}
+        {offerError ? <p role="alert" className="mt-3 text-xs font-medium text-destructive">{offerError}</p> : null}
+        {offerSuccess ? <p role="status" className="mt-3 text-xs font-medium text-success">{offerSuccess}</p> : null}
 
         {showNegotiateForm && canCounterOffer ? (
-          <form onSubmit={handleSubmitOffer} className="mt-4 space-y-4 rounded-xl border border-border bg-white/85 p-4">
+          <form onSubmit={handleSubmitOffer} className="mt-4 space-y-4 rounded-xl border border-border bg-card/85 p-4">
             <div className="grid gap-3 md:grid-cols-4">
               <div>
                 <label className="text-[11px] font-semibold text-foreground">Proposed Budget</label>
@@ -692,7 +692,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
                 <select
                   value={durationUnit}
                   onChange={(e) => setDurationUnit(e.target.value as 'days' | 'weeks' | 'months')}
-                  className="mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-xs"
+                  className="mt-1 h-9 w-full rounded-lg border bg-card px-2.5 text-xs"
                 >
                   <option value="days">days</option>
                   <option value="weeks">weeks</option>
@@ -797,7 +797,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
                     type="button"
                     aria-label="Remove milestone"
                     onClick={() => setMilestones((prev) => prev.filter((_, i) => i !== idx))}
-                    className="rounded-lg border px-2 text-rose-600 hover:bg-rose-50"
+                    className="rounded-lg border px-2 text-destructive hover:bg-destructive-soft"
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
                   </button>
@@ -845,7 +845,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
               const isIncoming = offer.sender_id !== user?.id
               const canDecideOffer = canRespond && isIncoming && offer.decision_status === 'PENDING'
               return (
-                <div key={offer.offer_id} className="rounded-xl border border-border/70 bg-white/80 p-4 text-xs">
+                <div key={offer.offer_id} className="rounded-xl border border-border/70 bg-card/80 p-4 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-foreground">Offer v{offer.version}</span>
@@ -873,7 +873,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
                         type="button"
                         disabled={Boolean(decidingOfferId)}
                         onClick={() => void handleDecideOffer(offer.offer_id, 'REJECTED')}
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-900 hover:bg-rose-100"
+                        className="rounded-lg border border-destructive bg-destructive-soft px-3 py-1.5 text-[11px] font-semibold text-destructive hover:bg-destructive-soft"
                       >
                         Reject Offer
                       </button>
@@ -908,7 +908,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
           </div>
         </div>
 
-        <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto rounded-xl border border-border/70 bg-white/75 p-4">
+        <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto rounded-xl border border-border/70 bg-card/75 p-4">
           {chatLoading ? (
             <p className="text-xs text-muted-foreground">Loading messages…</p>
           ) : messages.length === 0 ? (
@@ -923,7 +923,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
                   key={msg.id}
                   className={cn(
                     'rounded-xl border p-3 text-xs',
-                    mine ? 'ml-8 border-brand/25 bg-brand/[0.06]' : 'mr-8 border-border/70 bg-white',
+                    mine ? 'ml-8 border-brand/25 bg-brand/[0.06]' : 'mr-8 border-border/70 bg-card',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
@@ -937,7 +937,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
           )}
         </div>
 
-        {chatError ? <p role="alert" className="mt-2 text-xs text-rose-700">{chatError}</p> : null}
+        {chatError ? <p role="alert" className="mt-2 text-xs text-destructive">{chatError}</p> : null}
 
         <form onSubmit={handleSendMessage} className="mt-3 flex gap-2">
           <input
@@ -946,7 +946,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
             onChange={(e) => setChatDraft(e.target.value)}
             placeholder="Write a message to the client..."
             aria-label="Request chat message"
-            className="h-10 flex-1 rounded-xl border border-border/80 bg-white px-3.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="h-10 flex-1 rounded-xl border border-border/80 bg-card px-3.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           />
           <button
             type="submit"
@@ -968,7 +968,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
           aria-labelledby="detail-confirm-title"
           className="fixed inset-0 z-50 grid place-items-center overflow-y-auto overscroll-contain bg-foreground/40 p-3"
         >
-          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-white p-4 shadow-xl sm:p-6">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-card p-4 shadow-xl sm:p-6">
             <h2 id="detail-confirm-title" className="text-base font-bold text-foreground">
               {confirmMode === 'accept' ? 'Accept Project Request?' : 'Reject Project Request?'}
             </h2>
@@ -1000,7 +1000,7 @@ export function ProjectRequestDetailPage({ requestId }: { requestId: string }) {
                 onClick={() => void handleConfirmRequestDecision()}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white',
-                  confirmMode === 'accept' ? 'bg-brand' : 'bg-rose-600',
+                  confirmMode === 'accept' ? 'bg-brand' : 'bg-destructive-soft',
                 )}
               >
                 {decisionBusy ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}

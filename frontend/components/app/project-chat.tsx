@@ -165,16 +165,16 @@ export function ProjectChatPopover({
     <div
       role="dialog"
       aria-label="Project chat"
-      className="br-popup-surface flex size-full min-w-0 overflow-hidden border border-emerald-100 bg-white shadow-2xl"
+      className="br-popup-surface flex size-full min-w-0 overflow-hidden border border-border bg-card shadow-2xl"
     >
       {/* Left: Assigned project threads */}
       <div
         className={cn(
-          'flex w-full flex-col border-r border-border/60 bg-white md:w-80 md:shrink-0',
+          'flex w-full flex-col border-r border-border/60 bg-card md:w-80 md:shrink-0',
           mobileShowThread && selectedThread ? 'hidden md:flex' : 'flex',
         )}
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-slate-50 px-3 py-2 sm:px-4">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted px-3 py-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <MessageSquare className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <div className="min-w-0">
@@ -222,7 +222,7 @@ export function ProjectChatPopover({
                       }}
                       className={cn(
                         'flex w-full flex-col rounded-xl border px-3 py-3 text-left transition',
-                        active ? 'border-emerald-200 bg-emerald-50 text-foreground shadow-sm' : 'border-transparent bg-white hover:border-slate-200 hover:bg-slate-50',
+                        active ? 'border-border bg-accent text-foreground shadow-sm' : 'border-transparent bg-card hover:border-border hover:bg-muted',
                       )}
                       title={thread.project_title}
                     >
@@ -236,7 +236,7 @@ export function ProjectChatPopover({
                           </span>
                         )}
                       </div>
-                      <span className="mt-1 truncate text-xs font-medium text-emerald-800">
+                      <span className="mt-1 truncate text-xs font-medium text-primary">
                         {counterpartSummary(thread, currentUserRole)}
                       </span>
                       {thread.last_message ? (
@@ -261,7 +261,7 @@ export function ProjectChatPopover({
       {/* Right: Active conversation */}
       <div
         className={cn(
-          'flex min-w-0 flex-1 flex-col bg-white',
+          'flex min-w-0 flex-1 flex-col bg-card',
           !mobileShowThread || !selectedThread ? 'hidden md:flex' : 'flex',
         )}
       >
@@ -275,7 +275,7 @@ export function ProjectChatPopover({
           </div>
         ) : (
           <>
-            <div className="flex min-h-16 shrink-0 items-center justify-between gap-1.5 border-b border-border/60 bg-slate-50 px-2 py-2 sm:gap-3 sm:px-5 sm:py-3">
+            <div className="flex min-h-16 shrink-0 items-center justify-between gap-1.5 border-b border-border/60 bg-muted px-2 py-2 sm:gap-3 sm:px-5 sm:py-3">
               <div className="flex min-w-0 items-center gap-2">
                 <button
                   type="button"
@@ -289,7 +289,7 @@ export function ProjectChatPopover({
                   <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground" title={selectedThread.project_title}>
                     {selectedThread.project_title}
                   </p>
-                  <p className="mt-1 line-clamp-2 text-xs font-medium text-emerald-800">
+                  <p className="mt-1 line-clamp-2 text-xs font-medium text-primary">
                     {participants.length > 0
                       ? participants
                           .filter((p) => p.id !== currentUserId)
@@ -303,7 +303,7 @@ export function ProjectChatPopover({
                 <Link
                   href={`/dashboard/clarification-sessions/${encodeURIComponent(selectedThread.session_id)}`}
                   onClick={onClose}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold text-primary hover:bg-white/70"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold text-primary hover:bg-card/70"
                   title="Open project workspace"
                   aria-label="Open project workspace"
                 >
@@ -347,7 +347,7 @@ export function ProjectChatPopover({
                           'max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-xs leading-relaxed shadow-xs',
                           isMine
                             ? 'bg-primary text-primary-foreground'
-                            : 'border border-border/70 bg-white/90 text-foreground',
+                            : 'border border-border/70 bg-card/90 text-foreground',
                         )}
                       >
                         {msg.content}
@@ -359,12 +359,12 @@ export function ProjectChatPopover({
             </div>
 
             {error && (
-              <div role="alert" className="border-t border-red-200 bg-red-50/90 px-3.5 py-1.5 text-[11px] text-red-700">
+              <div role="alert" className="border-t border-destructive bg-destructive-soft/90 px-3.5 py-1.5 text-[11px] text-destructive">
                 {error}
               </div>
             )}
 
-            <form onSubmit={handleSend} className="flex shrink-0 items-end gap-2 border-t border-border/60 bg-white/50 p-2.5">
+            <form onSubmit={handleSend} className="flex shrink-0 items-end gap-2 border-t border-border/60 bg-card/50 p-2.5">
               <textarea
                 rows={2}
                 maxLength={2000}
@@ -378,7 +378,7 @@ export function ProjectChatPopover({
                 }}
                 placeholder="Write a message… (Enter to send)"
                 aria-label="Project chat message"
-                className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-border/70 bg-white/90 px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-border/70 bg-card/90 px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
               <button
                 type="submit"

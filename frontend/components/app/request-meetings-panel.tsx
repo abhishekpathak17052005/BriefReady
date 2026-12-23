@@ -123,15 +123,15 @@ export function RequestMeetingsPanel({ requestId }: { requestId: string }) {
         </button>
       </div>
 
-      {error ? <p role="alert" className="mt-3 text-xs text-rose-700">{error}</p> : null}
+      {error ? <p role="alert" className="mt-3 text-xs text-destructive">{error}</p> : null}
       {activeSignalInfo ? (
-        <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+        <p role="status" className="mt-3 rounded-lg border border-success bg-success-soft p-3 text-xs text-success">
           {activeSignalInfo}
         </p>
       ) : null}
 
       {showForm && (
-        <form onSubmit={handleSchedule} className="mt-4 grid gap-3 rounded-xl border bg-white/85 p-4 md:grid-cols-3">
+        <form onSubmit={handleSchedule} className="mt-4 grid gap-3 rounded-xl border bg-card/85 p-4 md:grid-cols-3">
           <input
             type="text"
             required
@@ -150,7 +150,7 @@ export function RequestMeetingsPanel({ requestId }: { requestId: string }) {
           <select
             value={durationMinutes}
             onChange={(e) => setDurationMinutes(e.target.value)}
-            className="h-9 rounded-lg border bg-white px-3 text-xs"
+            className="h-9 rounded-lg border bg-card px-3 text-xs"
           >
             <option value="15">15 minutes</option>
             <option value="30">30 minutes</option>
@@ -181,7 +181,7 @@ export function RequestMeetingsPanel({ requestId }: { requestId: string }) {
           <p className="text-xs text-muted-foreground">No meetings scheduled yet.</p>
         ) : (
           meetings.map((m) => (
-            <div key={m.meeting_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white/80 p-3.5 text-xs">
+            <div key={m.meeting_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/80 p-3.5 text-xs">
               <div>
                 <p className="font-semibold text-foreground">{m.title}</p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -197,7 +197,7 @@ export function RequestMeetingsPanel({ requestId }: { requestId: string }) {
                       <button
                         type="button"
                         onClick={() => void acceptRequestMeeting(requestId, m.meeting_id).then(loadMeetings)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white"
+                        className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-primary-foreground"
                       >
                         <Check className="size-3" aria-hidden="true" />
                         Accept
@@ -205,7 +205,7 @@ export function RequestMeetingsPanel({ requestId }: { requestId: string }) {
                       <button
                         type="button"
                         onClick={() => void declineRequestMeeting(requestId, m.meeting_id).then(loadMeetings)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-900"
+                        className="inline-flex items-center gap-1 rounded-lg border border-destructive bg-destructive-soft px-2.5 py-1.5 text-[11px] font-semibold text-destructive"
                       >
                         Decline
                       </button>
@@ -222,7 +222,7 @@ export function RequestMeetingsPanel({ requestId }: { requestId: string }) {
                   <button
                     type="button"
                     onClick={() => void handleCancel(m.meeting_id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-900"
+                    className="inline-flex items-center gap-1 rounded-lg border border-destructive bg-destructive-soft px-2.5 py-1.5 text-[11px] font-semibold text-destructive"
                   >
                     <X className="size-3" aria-hidden="true" />
                     Cancel

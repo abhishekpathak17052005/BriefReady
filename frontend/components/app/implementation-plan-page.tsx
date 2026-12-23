@@ -70,7 +70,7 @@ function PhaseCard({
               )}
             </div>
             {phase.completed_at ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-success bg-success-soft px-3 py-1.5 text-xs font-semibold text-success">
                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
                 {completedByName ? `Completed by ${completedByName}` : 'Completed'}
               </span>
@@ -305,7 +305,7 @@ export default function ImplementationPlanPage() {
       </header>
 
       {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
-      {notice && <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</div>}
+      {notice && <div role="status" className="rounded-xl border border-success bg-success-soft p-3 text-sm text-success">{notice}</div>}
 
       {loading ? (
         <section role="status" className="glass-panel flex items-center justify-center gap-3 rounded-2xl border p-10 text-sm text-muted-foreground">
@@ -323,21 +323,21 @@ export default function ImplementationPlanPage() {
               {action === 'generate' ? 'Generating timeline…' : 'Generate Project Timeline'}
             </button>
           ) : user?.role === 'CLIENT' ? (
-            <p className="rounded-lg border bg-white/70 px-4 py-3 text-sm text-muted-foreground">Waiting for the freelancer to prepare the delivery timeline. You will be able to review phases, durations, deliverables, and add comments once submitted.</p>
+            <p className="rounded-lg border bg-card/70 px-4 py-3 text-sm text-muted-foreground">Waiting for the freelancer to prepare the delivery timeline. You will be able to review phases, durations, deliverables, and add comments once submitted.</p>
           ) : (
-            <p className="rounded-lg border bg-white/70 px-4 py-3 text-sm text-muted-foreground">No implementation plan has been created for this project.</p>
+            <p className="rounded-lg border bg-card/70 px-4 py-3 text-sm text-muted-foreground">No implementation plan has been created for this project.</p>
           )}
         </section>
       ) : (
         <>
           {plan.is_stale && (
-            <div role="status" className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+            <div role="status" className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-warning bg-warning-soft p-4 text-sm text-warning-foreground">
               <div className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><div><p className="font-semibold">This plan is out of date</p><p className="mt-1 text-xs">{plan.stale_reason}</p></div></div>
-              {canGenerate && <button type="button" disabled={action !== null} onClick={() => void perform('generate')} className="inline-flex items-center gap-2 rounded-lg bg-amber-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><RefreshCw className="size-3.5" />Generate a new version</button>}
+              {canGenerate && <button type="button" disabled={action !== null} onClick={() => void perform('generate')} className="inline-flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs font-semibold text-warning-foreground disabled:opacity-50"><RefreshCw className="size-3.5" />Generate a new version</button>}
             </div>
           )}
 
-          {plan.provisional && <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950"><p className="font-semibold">Provisional plan</p><ul className="mt-1 list-inside list-disc text-xs">{plan.provisional_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}
+          {plan.provisional && <div className="rounded-xl border border-info bg-info-soft p-4 text-sm text-info"><p className="font-semibold">Provisional plan</p><ul className="mt-1 list-inside list-disc text-xs">{plan.provisional_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></div>}
 
           {!plan.visible_to_client ? (
             <section className="glass-panel flex items-start gap-3 rounded-2xl border p-5 md:p-7">
@@ -353,14 +353,14 @@ export default function ImplementationPlanPage() {
               </section>
 
               {plan.scope_change_requests.length > 0 && (
-                <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
+                <section className="rounded-2xl border border-warning bg-warning-soft p-5 text-warning-foreground">
                   <h2 className="text-sm font-semibold">Scope questions · not approved requirements</h2>
                   <p className="mt-1 text-xs">These AI-identified requests are kept separate from the implementation phases. Confirm them through clarification before adding them to project scope.</p>
                   <ul className="mt-3 list-inside list-disc space-y-1 text-sm">{plan.scope_change_requests.map((item) => <li key={item}>{item}</li>)}</ul>
                 </section>
               )}
 
-              {plan.revision_feedback && <section className="rounded-xl border bg-white/60 p-4 text-sm"><p className="text-xs font-semibold text-muted-foreground">Feedback used for this revision</p><p className="mt-2">{plan.revision_feedback}</p></section>}
+              {plan.revision_feedback && <section className="rounded-xl border bg-card/60 p-4 text-sm"><p className="text-xs font-semibold text-muted-foreground">Feedback used for this revision</p><p className="mt-2">{plan.revision_feedback}</p></section>}
 
               <div className="space-y-3">
                 {plan.phases.map((phase) => (
@@ -377,9 +377,9 @@ export default function ImplementationPlanPage() {
               </div>
 
               {plan.status === 'approved' && allPhasesComplete && (
-                <section className="glass-panel rounded-2xl border border-emerald-200 p-5 md:p-7">
+                <section className="glass-panel rounded-2xl border border-border p-5 md:p-7">
                   <div className="flex items-start gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800"><Star className="size-5" aria-hidden="true" /></span>
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary"><Star className="size-5" aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold text-primary">Project complete</p>
                       <h2 className="mt-1 text-lg font-semibold">{projectReview ? `Your rating for ${projectReview.freelancer_name}` : `Rate ${reviewTargetName}`}</h2>
@@ -388,9 +388,9 @@ export default function ImplementationPlanPage() {
                   </div>
 
                   {projectReview ? (
-                    <div className="mt-4 rounded-xl border border-emerald-100 bg-white/80 p-4">
+                    <div className="mt-4 rounded-xl border border-border bg-card/80 p-4">
                       <div className="flex items-center gap-1" aria-label={`${projectReview.rating} out of 5 stars`}>
-                        {Array.from({ length: 5 }, (_, index) => <Star key={index} className={`size-5 ${index < projectReview.rating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'}`} aria-hidden="true" />)}
+                        {Array.from({ length: 5 }, (_, index) => <Star key={index} className={`size-5 ${index < projectReview.rating ? 'fill-amber-400 text-warning-foreground' : 'text-muted-foreground'}`} aria-hidden="true" />)}
                         <span className="ml-2 text-sm font-semibold text-foreground">{projectReview.rating}/5</span>
                       </div>
                       {projectReview.comment && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{projectReview.comment}</p>}
@@ -401,19 +401,19 @@ export default function ImplementationPlanPage() {
                       <div className="flex items-center gap-1" role="radiogroup" aria-label="Rate the freelancer from 1 to 5 stars">
                         {Array.from({ length: 5 }, (_, index) => {
                           const value = index + 1
-                          return <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`${value} star${value === 1 ? '' : 's'}`} onClick={() => setRating(value)} className="rounded-md p-1.5 transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"><Star className={`size-7 ${value <= rating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'}`} aria-hidden="true" /></button>
+                          return <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`${value} star${value === 1 ? '' : 's'}`} onClick={() => setRating(value)} className="rounded-md p-1.5 transition hover:bg-warning-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning"><Star className={`size-7 ${value <= rating ? 'fill-amber-400 text-warning-foreground' : 'text-muted-foreground'}`} aria-hidden="true" /></button>
                         })}
                         <span className="ml-2 text-sm text-muted-foreground">{rating ? `${rating} out of 5` : 'Choose a rating'}</span>
                       </div>
                       <label htmlFor="implementation-project-review" className="block text-sm font-medium">Comment (optional)</label>
-                      <textarea id="implementation-project-review" value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} maxLength={2000} rows={3} disabled={submittingRating} placeholder="Share feedback about the completed project" className="w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                      <textarea id="implementation-project-review" value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} maxLength={2000} rows={3} disabled={submittingRating} placeholder="Share feedback about the completed project" className="w-full resize-y rounded-xl border bg-card/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
                       <button type="button" disabled={!rating || submittingRating} onClick={() => void submitRating()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
                         {submittingRating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Star className="size-4" aria-hidden="true" />}
                         Submit rating
                       </button>
                     </div>
                   ) : (
-                    <p className="mt-4 rounded-xl border bg-white/70 p-4 text-sm text-muted-foreground">The client can now rate the completed project. The rating will appear here after submission.</p>
+                    <p className="mt-4 rounded-xl border bg-card/70 p-4 text-sm text-muted-foreground">The client can now rate the completed project. The rating will appear here after submission.</p>
                   )}
                 </section>
               )}
@@ -425,7 +425,7 @@ export default function ImplementationPlanPage() {
               <h2 className="font-semibold">Your review</h2>
               <p className="mt-1 text-sm text-muted-foreground">Approve this exact version to share it with the client, or explain what the AI should revise. Feedback does not change confirmed requirements.</p>
               <label htmlFor="phase-plan-feedback" className="mt-4 block text-sm font-medium">Revision feedback</label>
-              <textarea id="phase-plan-feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)} maxLength={2000} rows={4} placeholder="Describe what is missing, out of order, too broad, or not supported by the project scope…" className="mt-1.5 w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+              <textarea id="phase-plan-feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)} maxLength={2000} rows={4} placeholder="Describe what is missing, out of order, too broad, or not supported by the project scope…" className="mt-1.5 w-full resize-y rounded-xl border bg-card/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" disabled={action !== null || feedback.trim().length < 10} onClick={() => void perform('adjust')} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold disabled:opacity-50"><Sparkles className="size-4" />Ask AI to revise</button>
                 <button type="button" disabled={action !== null} onClick={() => void perform('approve')} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{action === 'approve' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Approve and send to client</button>
@@ -438,7 +438,7 @@ export default function ImplementationPlanPage() {
               <h2 className="font-semibold">Client approval</h2>
               <p className="mt-1 text-sm text-muted-foreground">This is the same version the assigned freelancer approved. Approve it for the project, or ask the AI for changes; revised phases return to freelancer review.</p>
               <label htmlFor="client-phase-feedback" className="mt-4 block text-sm font-medium">Request changes (optional)</label>
-              <textarea id="client-phase-feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)} maxLength={2000} rows={3} placeholder="Describe requested corrections. New product scope still needs clarification and confirmation." className="mt-1.5 w-full resize-y rounded-xl border bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+              <textarea id="client-phase-feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)} maxLength={2000} rows={3} placeholder="Describe requested corrections. New product scope still needs clarification and confirmation." className="mt-1.5 w-full resize-y rounded-xl border bg-card/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" disabled={action !== null || feedback.trim().length < 10} onClick={() => void perform('adjust')} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold disabled:opacity-50"><RefreshCw className="size-4" />Request AI changes</button>
                 <button type="button" disabled={action !== null} onClick={() => void perform('approve')} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{action === 'approve' ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Approve implementation phases</button>
@@ -446,8 +446,8 @@ export default function ImplementationPlanPage() {
             </section>
           )}
 
-          {plan.status === 'client_review' && user?.role === 'FREELANCER' && <p className="rounded-xl border bg-white/60 p-4 text-sm text-muted-foreground">You approved this version. It is waiting for the client to approve or request changes.</p>}
-          {plan.status === 'approved' && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-medium text-emerald-900"><CheckCircle2 className="mr-2 inline size-4" />This phase plan has been approved by the freelancer and client.</p>}
+          {plan.status === 'client_review' && user?.role === 'FREELANCER' && <p className="rounded-xl border bg-card/60 p-4 text-sm text-muted-foreground">You approved this version. It is waiting for the client to approve or request changes.</p>}
+          {plan.status === 'approved' && <p role="status" className="rounded-xl border border-success bg-success-soft p-4 text-sm font-medium text-success"><CheckCircle2 className="mr-2 inline size-4" />This phase plan has been approved by the freelancer and client.</p>}
         </>
       )}
     </div>

@@ -234,15 +234,15 @@ export function FreelancerCostEstimate({
 
   function renderItems(quoteItems: ProjectCostProposal['items'], quoteCurrency: ProjectCostCurrency) {
     return (
-      <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200">
+      <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-border">
         {quoteItems.map((item, index) => (
           <div key={`${item.category ?? item.area}-${index}`} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5 text-sm">
             <div>
-              <p className="font-semibold text-slate-800">{item.area}{item.is_recurring ? ' · monthly' : ''}</p>
-              {item.effort_hours_min !== null && item.effort_hours_max !== null && <p className="mt-0.5 text-[11px] text-slate-500">{item.effort_hours_min}–{item.effort_hours_max} estimated hours</p>}
-              {item.description && <p className="mt-0.5 text-xs text-slate-600">{item.description}</p>}
+              <p className="font-semibold text-foreground">{item.area}{item.is_recurring ? ' · monthly' : ''}</p>
+              {item.effort_hours_min !== null && item.effort_hours_max !== null && <p className="mt-0.5 text-[11px] text-muted-foreground">{item.effort_hours_min}–{item.effort_hours_max} estimated hours</p>}
+              {item.description && <p className="mt-0.5 text-xs text-muted-foreground">{item.description}</p>}
             </div>
-            <span className="font-semibold tabular-nums text-slate-900">{formatAmount(item.amount, quoteCurrency)}{item.is_recurring ? '/mo' : ''}</span>
+            <span className="font-semibold tabular-nums text-foreground">{formatAmount(item.amount, quoteCurrency)}{item.is_recurring ? '/mo' : ''}</span>
           </div>
         ))}
       </div>
@@ -260,13 +260,13 @@ export function FreelancerCostEstimate({
           </p>
           {report && (
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <p className="text-[11px] font-medium text-slate-500">Pricing source: feasibility report v{report.report_version} · {report.report_id}</p>
+              <p className="text-[11px] font-medium text-muted-foreground">Pricing source: feasibility report v{report.report_version} · {report.report_id}</p>
               {onRefreshReport && (
                 <button
                   type="button"
                   disabled={refreshingReport}
                   onClick={() => void refreshReportStatus()}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted disabled:opacity-60"
                 >
                   <RefreshCw className={`size-3 ${refreshingReport ? 'animate-spin' : ''}`} aria-hidden="true" />
                   {refreshingReport ? 'Loading…' : 'Load latest report'}
@@ -278,10 +278,10 @@ export function FreelancerCostEstimate({
         {proposal && (
           <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize ${
             proposal.status === 'approved'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              ? 'border-success bg-success-soft text-success'
               : proposal.status === 'rejected'
-                ? 'border-rose-200 bg-rose-50 text-rose-800'
-                : 'border-amber-200 bg-amber-50 text-amber-900'
+                ? 'border-destructive bg-destructive-soft text-destructive'
+                : 'border-warning bg-warning-soft text-warning-foreground'
           }`}>
             {proposal.is_stale ? 'Outdated estimate' : proposal.status === 'pending' ? 'With client for review' : proposal.status}
           </span>
@@ -289,54 +289,54 @@ export function FreelancerCostEstimate({
       </div>
 
       {loading && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />Loading estimate status…</p>}
-      {error && <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
-      {message && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{message}</p>}
+      {error && <p role="alert" className="mt-3 rounded-lg border border-destructive bg-destructive-soft px-3 py-2 text-sm text-destructive">{error}</p>}
+      {message && <p role="status" className="mt-3 rounded-lg border border-success bg-success-soft px-3 py-2 text-sm text-success">{message}</p>}
 
       {!report && !loading && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-          <p className="text-sm text-amber-950">A current feasibility report is required before you can prepare a cost proposal.</p>
-          <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-950">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning bg-warning-soft/70 p-3">
+          <p className="text-sm text-warning-foreground">A current feasibility report is required before you can prepare a cost proposal.</p>
+          <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`} className="inline-flex items-center gap-1.5 rounded-lg border border-warning bg-card px-3 py-2 text-xs font-semibold text-warning-foreground">
             View feasibility report <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>
         </div>
       )}
       {report?.is_stale && (
-        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-950">
+        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning-soft/70 p-3 text-sm text-warning-foreground">
           <p>Feasibility report v{report.report_version} is outdated. Ask the client to reassess the project, then load the latest report above.</p>
         </div>
       )}
 
       {proposal?.is_stale && report && !report.is_stale && (
-        <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+        <p role="status" className="mt-4 rounded-lg border border-success bg-success-soft px-3 py-2 text-sm text-success">
           A current feasibility report v{report.report_version} is ready. Your next estimate will use this version; the previous estimate remains in history.
         </p>
       )}
 
       {editingPendingProposal && !draft && (
-        <p role="status" className="mt-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+        <p role="status" className="mt-4 rounded-lg border border-info bg-info-soft px-3 py-2 text-sm text-info">
           Edit the prices below. Sending creates a new proposal version; the version already sent to the client remains in the history.
         </p>
       )}
 
       {proposal && !proposal.is_stale && !editingPendingProposal && (
-        <article className="mt-4 rounded-xl border border-slate-200 bg-white/85 p-4">
+        <article className="mt-4 rounded-xl border border-border bg-card/85 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="font-semibold text-slate-900">{proposal.title} · v{proposal.version}</h3>
-              <p className="mt-1 text-xs text-slate-600">{proposal.summary}</p>
+              <h3 className="font-semibold text-foreground">{proposal.title} · v{proposal.version}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{proposal.summary}</p>
             </div>
-            <div className="text-right text-lg font-bold tabular-nums text-[#075B46]">
+            <div className="text-right text-lg font-bold tabular-nums text-primary">
               <p>{formatAmount(proposal.total_amount, proposal.currency)} one-time</p>
               {proposal.monthly_recurring_amount > 0 && <p className="mt-0.5 text-sm">+ {formatAmount(proposal.monthly_recurring_amount, proposal.currency)}/month</p>}
             </div>
           </div>
           {renderItems(proposal.items, proposal.currency)}
-          <div className="flex flex-wrap justify-between gap-2 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-900">
+          <div className="flex flex-wrap justify-between gap-2 bg-muted px-3 py-2.5 text-sm font-bold text-foreground">
             <span>One-time total</span><span>{formatAmount(proposal.total_amount, proposal.currency)}</span>
-            {proposal.monthly_recurring_amount > 0 && <><span className="basis-full border-t border-slate-200 pt-2">Monthly recurring</span><span>{formatAmount(proposal.monthly_recurring_amount, proposal.currency)}/month</span></>}
+            {proposal.monthly_recurring_amount > 0 && <><span className="basis-full border-t border-border pt-2">Monthly recurring</span><span>{formatAmount(proposal.monthly_recurring_amount, proposal.currency)}/month</span></>}
           </div>
           {(proposal.status === 'pending' || proposal.status === 'approved') && (
-            <p className="mt-3 text-xs text-slate-600">{proposal.status === 'pending' ? 'The client has been notified and can approve or reject this estimate.' : 'The client approved this estimate.'}</p>
+            <p className="mt-3 text-xs text-muted-foreground">{proposal.status === 'pending' ? 'The client has been notified and can approve or reject this estimate.' : 'The client approved this estimate.'}</p>
           )}
           {proposal.status === 'pending' && (
             <div className="mt-3 flex justify-end">
@@ -349,65 +349,65 @@ export function FreelancerCostEstimate({
                   setDraft(null)
                   setError('')
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-accent-foreground hover:bg-accent disabled:opacity-50"
               >
                 <Pencil className="size-3.5" aria-hidden="true" />Edit prices
               </button>
             </div>
           )}
-          {proposal.status === 'rejected' && proposal.decision_note && <p className="mt-3 text-xs text-slate-600"><strong>Client feedback:</strong> {proposal.decision_note}</p>}
+          {proposal.status === 'rejected' && proposal.decision_note && <p className="mt-3 text-xs text-muted-foreground"><strong>Client feedback:</strong> {proposal.decision_note}</p>}
         </article>
       )}
 
       {canPrepare && !draft && (
-        <div className="mt-4 rounded-xl border border-emerald-200 bg-white/80 p-4">
+        <div className="mt-4 rounded-xl border border-border bg-card/80 p-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Feasibility workstreams</h3>
-              <p className="mt-1 text-xs text-slate-600">Required scope is priced from the report. Optional work can be included by selecting it; excluded work is not added to the quote.</p>
+              <h3 className="text-sm font-semibold text-foreground">Feasibility workstreams</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Required scope is priced from the report. Optional work can be included by selecting it; excluded work is not added to the quote.</p>
             </div>
             {editingPendingProposal && (
-              <button type="button" disabled={generating || sending} onClick={() => { setEditingProposalId(null); setDraft(null); setItems(rowsFromReport(report, proposal)) }} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700">
+              <button type="button" disabled={generating || sending} onClick={() => { setEditingProposalId(null); setDraft(null); setItems(rowsFromReport(report, proposal)) }} className="inline-flex items-center gap-1 rounded-md border border-input bg-card px-2.5 py-2 text-xs font-semibold text-foreground">
                 <X className="size-3.5" aria-hidden="true" />Cancel edit
               </button>
             )}
-            <label className="text-xs font-semibold text-slate-700">Currency
-              <select value={currency} disabled={generating || sending} onChange={(event) => setCurrency(event.target.value as ProjectCostCurrency)} className="ml-2 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs">
+            <label className="text-xs font-semibold text-foreground">Currency
+              <select value={currency} disabled={generating || sending} onChange={(event) => setCurrency(event.target.value as ProjectCostCurrency)} className="ml-2 rounded-md border border-input bg-card px-2.5 py-2 text-xs">
                 {CURRENCIES.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
           </div>
-          {!items.length && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This feasibility report has no workstream estimates to price. Ask the project owner to reassess the report.</p>}
+          {!items.length && <p className="mt-3 rounded-lg border border-warning bg-warning-soft p-3 text-sm text-warning-foreground">This feasibility report has no workstream estimates to price. Ask the project owner to reassess the report.</p>}
           <div className="mt-3 space-y-2">
             {items.map((item) => {
               const isOptional = item.necessity !== 'required'
               const included = !isOptional || item.includeInQuote
               return (
-                <div key={item.category} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                <div key={item.category} className="rounded-lg border border-border bg-muted/60 p-3">
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,0.42fr)]">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-sm font-semibold text-slate-900">{item.area}</h4>
-                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${item.necessity === 'required' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-600'}`}>
+                        <h4 className="text-sm font-semibold text-foreground">{item.area}</h4>
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${item.necessity === 'required' ? 'border-border bg-accent text-primary' : 'border-border bg-card text-muted-foreground'}`}>
                           {item.necessity === 'required' ? 'Required' : item.isRecurring ? 'Optional · monthly' : 'Optional'}
                         </span>
-                        {item.necessity === 'required' && <span className="text-[11px] text-slate-500">{item.effortHoursMin}–{item.effortHoursMax} hours</span>}
+                        {item.necessity === 'required' && <span className="text-[11px] text-muted-foreground">{item.effortHoursMin}–{item.effortHoursMax} hours</span>}
                       </div>
-                      <p className="mt-1 text-xs text-slate-600">{item.description}</p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{item.calculationBasis}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{item.calculationBasis}</p>
                       {isOptional && (
-                        <label className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                        <label className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-foreground">
                           <input type="checkbox" checked={item.includeInQuote} disabled={generating || sending} onChange={(event) => updateItem(item.category, { includeInQuote: event.target.checked })} />
                           Include this optional work
                         </label>
                       )}
                       {isOptional && item.effortHoursMax <= 0 && (
-                        <p className="mt-2 text-[11px] text-slate-500">The feasibility report did not estimate hours for this optional add-on. Enter your price and select it only if you want to propose it.</p>
+                        <p className="mt-2 text-[11px] text-muted-foreground">The feasibility report did not estimate hours for this optional add-on. Enter your price and select it only if you want to propose it.</p>
                       )}
                     </div>
                     {(included || isOptional) && (
-                      <label className="text-[11px] font-semibold text-slate-600">{item.isRecurring ? `Monthly price (${currency})` : isOptional ? `Optional price (${currency})` : `Your price (${currency})`}
-                        <input type="number" inputMode="decimal" min="0.01" max="1000000000" step="0.01" value={item.amount} disabled={generating || sending} onChange={(event) => updateItem(item.category, { amount: event.target.value })} placeholder="Enter price" className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2.5 text-sm font-normal text-slate-900" />
+                      <label className="text-[11px] font-semibold text-muted-foreground">{item.isRecurring ? `Monthly price (${currency})` : isOptional ? `Optional price (${currency})` : `Your price (${currency})`}
+                        <input type="number" inputMode="decimal" min="0.01" max="1000000000" step="0.01" value={item.amount} disabled={generating || sending} onChange={(event) => updateItem(item.category, { amount: event.target.value })} placeholder="Enter price" className="mt-1 min-h-11 w-full rounded-md border border-input bg-card px-2.5 py-2.5 text-sm font-normal text-foreground" />
                       </label>
                     )}
                   </div>
@@ -415,12 +415,12 @@ export function FreelancerCostEstimate({
               )
             })}
           </div>
-          <div className="mt-3 flex flex-wrap justify-end gap-x-5 gap-y-1 text-sm font-bold text-slate-900">
+          <div className="mt-3 flex flex-wrap justify-end gap-x-5 gap-y-1 text-sm font-bold text-foreground">
             <p>One-time total: {formatAmount(oneTimeTotal, currency)}</p>
             {monthlyTotal > 0 && <p>Monthly recurring: {formatAmount(monthlyTotal, currency)}/month</p>}
           </div>
           <div className="mt-4 flex justify-end">
-            <button type="button" disabled={!canPrepare || loading || generating || sending || !items.length} onClick={() => void generateDraft()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#075B46] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#094e3a] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-4">
+            <button type="button" disabled={!canPrepare || loading || generating || sending || !items.length} onClick={() => void generateDraft()} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-4">
               {generating ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
               {generating ? 'Preparing estimate…' : 'Generate estimate document with AI'}
             </button>
@@ -429,40 +429,40 @@ export function FreelancerCostEstimate({
       )}
 
       {draft && (
-        <article className="mt-4 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
+        <article className="mt-4 rounded-xl border border-border bg-card p-4 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-800"><Sparkles className="mr-1 inline size-3.5" aria-hidden="true" />AI-generated draft · review before sending</p>
-              <h3 className="mt-1 text-lg font-bold text-slate-900">{draft.title}</h3>
-              <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-600">{draft.summary}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary"><Sparkles className="mr-1 inline size-3.5" aria-hidden="true" />AI-generated draft · review before sending</p>
+              <h3 className="mt-1 text-lg font-bold text-foreground">{draft.title}</h3>
+              <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">{draft.summary}</p>
             </div>
-            <div className="text-right text-xl font-bold tabular-nums text-[#075B46]">
+            <div className="text-right text-xl font-bold tabular-nums text-primary">
               <p>{formatAmount(draft.total_amount, draft.currency)} one-time</p>
               {draft.monthly_recurring_amount > 0 && <p className="mt-0.5 text-sm">+ {formatAmount(draft.monthly_recurring_amount, draft.currency)}/month</p>}
             </div>
           </div>
           {renderItems(draft.items, draft.currency)}
-          <div className="flex flex-wrap justify-between gap-2 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-900">
+          <div className="flex flex-wrap justify-between gap-2 bg-muted px-3 py-2.5 text-sm font-bold text-foreground">
             <span>One-time total</span><span>{formatAmount(draft.total_amount, draft.currency)}</span>
-            {draft.monthly_recurring_amount > 0 && <><span className="basis-full border-t border-slate-200 pt-2">Monthly recurring</span><span>{formatAmount(draft.monthly_recurring_amount, draft.currency)}/month</span></>}
+            {draft.monthly_recurring_amount > 0 && <><span className="basis-full border-t border-border pt-2">Monthly recurring</span><span>{formatAmount(draft.monthly_recurring_amount, draft.currency)}/month</span></>}
           </div>
           {(draft.assumptions.length > 0 || draft.exclusions.length > 0) && (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {draft.assumptions.length > 0 && <div className="rounded-lg bg-slate-50 p-3"><h4 className="text-xs font-semibold text-slate-800">Assumptions</h4><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-slate-600">{draft.assumptions.map((entry, index) => <li key={index}>{entry}</li>)}</ul></div>}
-              {draft.exclusions.length > 0 && <div className="rounded-lg bg-slate-50 p-3"><h4 className="text-xs font-semibold text-slate-800">Not included</h4><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-slate-600">{draft.exclusions.map((entry, index) => <li key={index}>{entry}</li>)}</ul></div>}
+              {draft.assumptions.length > 0 && <div className="rounded-lg bg-muted p-3"><h4 className="text-xs font-semibold text-foreground">Assumptions</h4><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-muted-foreground">{draft.assumptions.map((entry, index) => <li key={index}>{entry}</li>)}</ul></div>}
+              {draft.exclusions.length > 0 && <div className="rounded-lg bg-muted p-3"><h4 className="text-xs font-semibold text-foreground">Not included</h4><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-muted-foreground">{draft.exclusions.map((entry, index) => <li key={index}>{entry}</li>)}</ul></div>}
             </div>
           )}
-          <p className="mt-3 text-[11px] text-slate-500">Prices are your entries; AI does not set or change them. This proposal does not collect payment.</p>
+          <p className="mt-3 text-[11px] text-muted-foreground">Prices are your entries; AI does not set or change them. This proposal does not collect payment.</p>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <button type="button" disabled={sending} onClick={() => setDraft(null)} className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700">Edit estimate</button>
-            <button type="button" disabled={sending} onClick={() => void approveAndSend()} className="inline-flex items-center gap-1.5 rounded-lg bg-[#075B46] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+            <button type="button" disabled={sending} onClick={() => setDraft(null)} className="rounded-lg border border-input bg-card px-3.5 py-2 text-xs font-semibold text-foreground">Edit estimate</button>
+            <button type="button" disabled={sending} onClick={() => void approveAndSend()} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">
               {sending ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
               {sending ? 'Sending to client…' : 'Approve & send to client'}
             </button>
           </div>
         </article>
       )}
-      <p className="mt-3 text-[11px] text-slate-500">The client reviews and approves or rejects the proposal. This records an estimate only; it does not collect payment.</p>
+      <p className="mt-3 text-[11px] text-muted-foreground">The client reviews and approves or rejects the proposal. This records an estimate only; it does not collect payment.</p>
     </section>
   )
 }

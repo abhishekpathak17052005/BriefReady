@@ -137,7 +137,7 @@ function TagRow({
                 'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
                 tone === 'emerald'
                   ? 'border-brand/20 bg-secondary/75 text-primary'
-                  : 'border-border bg-white/85 text-foreground/85',
+                  : 'border-border bg-card/85 text-foreground/85',
               )}
             >
               {item}
@@ -181,8 +181,8 @@ export function FreelancerAvailabilityCard({
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
                 isActive
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-amber-200 bg-amber-50 text-amber-800',
+                  ? 'border-success bg-success-soft text-success'
+                  : 'border-warning bg-warning-soft text-warning-foreground',
               )}
             >
               {isActive ? <UserCheck className="size-3.5" aria-hidden="true" /> : <UserX className="size-3.5" aria-hidden="true" />}
@@ -213,8 +213,8 @@ export function FreelancerAvailabilityCard({
           className={cn(
             'inline-flex shrink-0 items-center gap-2.5 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-xs transition disabled:opacity-60',
             isActive
-              ? 'border-amber-200 bg-white text-amber-900 hover:bg-amber-50'
-              : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
+              ? 'border-warning bg-card text-warning-foreground hover:bg-warning-soft'
+              : 'border-primary bg-primary text-primary-foreground hover:bg-primary-hover',
           )}
         >
           {saving ? (
@@ -223,12 +223,12 @@ export function FreelancerAvailabilityCard({
             <span
               className={cn(
                 'inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors',
-                isActive ? 'bg-emerald-600' : 'bg-slate-300',
+                isActive ? 'bg-primary' : 'bg-input',
               )}
             >
               <span
                 className={cn(
-                  'size-3 rounded-full bg-white shadow transition-transform',
+                  'size-3 rounded-full bg-card shadow transition-transform',
                   isActive ? 'translate-x-3' : 'translate-x-0',
                 )}
               />
@@ -240,14 +240,14 @@ export function FreelancerAvailabilityCard({
 
       {!compact && (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className={cn('rounded-xl border p-3.5 text-xs', isActive ? 'border-emerald-200 bg-emerald-50/55' : 'bg-white/60')}>
+          <div className={cn('rounded-xl border p-3.5 text-xs', isActive ? 'border-border bg-accent/55' : 'bg-card/60')}>
             <p className="font-semibold text-foreground">When Active</p>
             <ul className="mt-1.5 space-y-1 text-muted-foreground">
               <li>• Visible in client freelancer discovery</li>
               <li>• Eligible for new project assignments</li>
             </ul>
           </div>
-          <div className={cn('rounded-xl border p-3.5 text-xs', !isActive ? 'border-amber-200 bg-amber-50/60' : 'bg-white/60')}>
+          <div className={cn('rounded-xl border p-3.5 text-xs', !isActive ? 'border-warning bg-warning-soft/60' : 'bg-card/60')}>
             <p className="font-semibold text-foreground">When Inactive</p>
             <ul className="mt-1.5 space-y-1 text-muted-foreground">
               <li>• Excluded from new discovery &amp; new assignments</li>
@@ -282,8 +282,8 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
                 className={cn(
                   'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
                   profile.availability_status === 'ACTIVE'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-800',
+                    ? 'border-success bg-success-soft text-success'
+                    : 'border-warning bg-warning-soft text-warning-foreground',
                 )}
               >
                 {profile.availability_status === 'ACTIVE' ? 'Available for new projects' : 'Currently unavailable'}
@@ -332,7 +332,7 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
         <TagRow label="Preferred project types" items={profile.preferred_project_types} />
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-white/70 p-4 sm:grid-cols-3">
+      <section className="grid gap-3 rounded-xl border bg-card/70 p-4 sm:grid-cols-3">
         <div>
           <p className="text-xs font-semibold text-muted-foreground">Budget range</p>
           <p className="mt-1 text-sm font-medium text-foreground">{profile.preferred_budget_range || 'Flexible / not set'}</p>
@@ -354,7 +354,7 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
         {profile.portfolio.length > 0 ? (
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {profile.portfolio.map((item, idx) => (
-              <div key={`${item.title}-${idx}`} className="flex flex-col justify-between rounded-xl border bg-white/80 p-4">
+              <div key={`${item.title}-${idx}`} className="flex flex-col justify-between rounded-xl border bg-card/80 p-4">
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -394,7 +394,7 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
             ))}
           </div>
         ) : (
-          <p className="mt-2 rounded-xl border border-dashed bg-white/50 p-4 text-xs text-muted-foreground">
+          <p className="mt-2 rounded-xl border border-dashed bg-card/50 p-4 text-xs text-muted-foreground">
             No portfolio projects added yet.
           </p>
         )}
@@ -466,7 +466,7 @@ export function PublicClientPreview({ profile, onEdit }: { profile: ClientProfil
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex h-8 shrink-0 items-center justify-center rounded-[9px] border bg-white/80 px-3 text-xs font-semibold text-foreground hover:bg-muted"
+            className="inline-flex h-8 shrink-0 items-center justify-center rounded-[9px] border bg-card/80 px-3 text-xs font-semibold text-foreground hover:bg-muted"
           >
             Edit profile
           </button>
@@ -480,7 +480,7 @@ export function PublicClientPreview({ profile, onEdit }: { profile: ClientProfil
             {profile.about}
           </p>
         ) : (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border/80 bg-white/45 px-3.5 py-2.5">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border/80 bg-card/45 px-3.5 py-2.5">
             <p className="text-xs text-muted-foreground">
               Tell freelancers a little about your organization.
             </p>
@@ -917,7 +917,7 @@ export function MyProfilePage() {
                 if (editing && data) syncFormsFromResponse(data)
                 setEditing((current) => !current)
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover"
             >
               {editing ? <Eye className="size-3.5" aria-hidden="true" /> : <Edit3 className="size-3.5" aria-hidden="true" />}
               {editing ? 'View Public Preview' : 'Edit Profile'}
@@ -930,7 +930,7 @@ export function MyProfilePage() {
         <MutationFeedback status={profileMutationStatus} message={profileMutationMessage} />
       )}
       {successMessage && profileMutationStatus !== 'saved' && (
-        <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <p role="status" className="flex items-center gap-2 rounded-xl border border-success bg-success-soft px-4 py-3 text-sm text-success">
           <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
           {successMessage}
         </p>
@@ -978,7 +978,7 @@ export function MyProfilePage() {
                     value={flForm.photo_url ?? ''}
                     onChange={(e) => setFlForm({ ...flForm, photo_url: e.target.value })}
                     placeholder="https://example.com/avatar.jpg"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -989,7 +989,7 @@ export function MyProfilePage() {
                     value={flForm.headline}
                     onChange={(e) => setFlForm({ ...flForm, headline: e.target.value })}
                     placeholder="e.g., Full-Stack React & Python Product Engineer"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1000,7 +1000,7 @@ export function MyProfilePage() {
                     value={flForm.location ?? ''}
                     onChange={(e) => setFlForm({ ...flForm, location: e.target.value })}
                     placeholder="e.g., Bengaluru, India / Remote"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
               </div>
@@ -1013,7 +1013,7 @@ export function MyProfilePage() {
                   value={flForm.about_me}
                   onChange={(e) => setFlForm({ ...flForm, about_me: e.target.value })}
                   placeholder="Describe your product engineering experience, industries served, and how you work with clients..."
-                  className="mt-1.5 w-full rounded-lg border bg-white p-3 text-sm"
+                  className="mt-1.5 w-full rounded-lg border bg-card p-3 text-sm"
                 />
               </label>
 
@@ -1035,20 +1035,20 @@ export function MyProfilePage() {
                       <input required minLength={2} maxLength={100} value={flForm.team.name} onChange={(event) => {
                         const name = event.target.value
                         setFlForm((current) => current.team ? { ...current, team: { ...current.team, name } } : current)
-                      }} className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm" />
+                      }} className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm" />
                     </label>
                     <label className="text-xs font-semibold">Team size
                       <input required type="number" min="2" max="100" step="1" value={flForm.team.size || ''} onChange={(event) => {
                         const size = Number(event.target.value)
                         setFlForm((current) => current.team ? { ...current, team: { ...current.team, size } } : current)
-                      }} className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm" />
+                      }} className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm" />
                     </label>
                   </div>
                   <label className="block text-xs font-semibold">Team summary (optional)
                     <textarea rows={3} maxLength={500} value={flForm.team.summary} onChange={(event) => {
                       const summary = event.target.value
                       setFlForm((current) => current.team ? { ...current, team: { ...current.team, summary } } : current)
-                    }} className="mt-1.5 w-full rounded-lg border bg-white p-3 text-sm" />
+                    }} className="mt-1.5 w-full rounded-lg border bg-card p-3 text-sm" />
                   </label>
                 </>}
               </fieldset>
@@ -1061,7 +1061,7 @@ export function MyProfilePage() {
                     value={primaryDomainsText}
                     onChange={(e) => setPrimaryDomainsText(e.target.value)}
                     placeholder="SaaS, E-Commerce, FinTech"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1071,7 +1071,7 @@ export function MyProfilePage() {
                     value={secondaryDomainsText}
                     onChange={(e) => setSecondaryDomainsText(e.target.value)}
                     placeholder="Healthcare, EdTech"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1081,7 +1081,7 @@ export function MyProfilePage() {
                     value={skillsText}
                     onChange={(e) => setSkillsText(e.target.value)}
                     placeholder="System Design, API Architecture, UI Engineering"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1091,7 +1091,7 @@ export function MyProfilePage() {
                     value={toolsText}
                     onChange={(e) => setToolsText(e.target.value)}
                     placeholder="React, TypeScript, FastAPI, MongoDB"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1107,7 +1107,7 @@ export function MyProfilePage() {
                         years_of_experience: e.target.value === '' ? null : Number(e.target.value),
                       })
                     }
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1117,12 +1117,12 @@ export function MyProfilePage() {
                     value={projectTypesText}
                     onChange={(e) => setProjectTypesText(e.target.value)}
                     placeholder="MVP Build, Web Platform, Technical Audit"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
               </div>
 
-              <div className="grid gap-4 rounded-xl border bg-white/60 p-4 md:grid-cols-3">
+              <div className="grid gap-4 rounded-xl border bg-card/60 p-4 md:grid-cols-3">
                 <label className="text-xs font-semibold text-foreground">
                   Preferred budget range (optional)
                   <input
@@ -1131,7 +1131,7 @@ export function MyProfilePage() {
                     value={flForm.preferred_budget_range ?? ''}
                     onChange={(e) => setFlForm({ ...flForm, preferred_budget_range: e.target.value })}
                     placeholder="$2,000 – $15,000"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1142,7 +1142,7 @@ export function MyProfilePage() {
                     value={flForm.preferred_project_duration ?? ''}
                     onChange={(e) => setFlForm({ ...flForm, preferred_project_duration: e.target.value })}
                     placeholder="2–8 weeks"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1153,12 +1153,12 @@ export function MyProfilePage() {
                     value={flForm.weekly_capacity ?? ''}
                     onChange={(e) => setFlForm({ ...flForm, weekly_capacity: e.target.value })}
                     placeholder="25–30 hrs/week"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
               </div>
 
-              <section className="space-y-3 rounded-xl border bg-white/65 p-4">
+              <section className="space-y-3 rounded-xl border bg-card/65 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -1176,7 +1176,7 @@ export function MyProfilePage() {
                       }))
                       setPortfolioTechTexts((prev) => [...prev, ''])
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold text-primary hover:bg-secondary/50"
+                    className="inline-flex items-center gap-1 rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-secondary/50"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
                     Add project
@@ -1190,7 +1190,7 @@ export function MyProfilePage() {
                 ) : (
                   <div className="space-y-4">
                     {flForm.portfolio.map((item, idx) => (
-                      <div key={idx} className="space-y-3 rounded-xl border bg-white p-4">
+                      <div key={idx} className="space-y-3 rounded-xl border bg-card p-4">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-primary">Project #{idx + 1}</span>
                           <button
@@ -1311,14 +1311,14 @@ export function MyProfilePage() {
                     if (data) syncFormsFromResponse(data)
                     setEditing(false)
                   }}
-                  className="rounded-lg border bg-white px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted/50"
+                  className="rounded-lg border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted/50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                 >
                   {saving && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
                   {saving ? 'Saving…' : 'Save Freelancer Profile'}
@@ -1358,7 +1358,7 @@ export function MyProfilePage() {
                     value={clForm.photo_url ?? ''}
                     onChange={(e) => setClForm({ ...clForm, photo_url: e.target.value })}
                     placeholder="https://example.com/logo.png"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1369,7 +1369,7 @@ export function MyProfilePage() {
                     value={clForm.headline}
                     onChange={(e) => setClForm({ ...clForm, headline: e.target.value })}
                     placeholder="e.g., Founder & Product Lead at Acme Health"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1380,7 +1380,7 @@ export function MyProfilePage() {
                     value={clForm.organization_name ?? ''}
                     onChange={(e) => setClForm({ ...clForm, organization_name: e.target.value })}
                     placeholder="Acme Corp"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1391,7 +1391,7 @@ export function MyProfilePage() {
                     value={clForm.industry ?? ''}
                     onChange={(e) => setClForm({ ...clForm, industry: e.target.value })}
                     placeholder="Healthcare, FinTech, Retail"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1402,7 +1402,7 @@ export function MyProfilePage() {
                     value={clForm.location ?? ''}
                     onChange={(e) => setClForm({ ...clForm, location: e.target.value })}
                     placeholder="Mumbai / Remote"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1412,7 +1412,7 @@ export function MyProfilePage() {
                     value={clForm.website ?? ''}
                     onChange={(e) => setClForm({ ...clForm, website: e.target.value })}
                     placeholder="https://acme.example.com"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
                 <label className="text-xs font-semibold text-foreground">
@@ -1422,7 +1422,7 @@ export function MyProfilePage() {
                     value={clientCategoriesText}
                     onChange={(e) => setClientCategoriesText(e.target.value)}
                     placeholder="Web Applications, Internal Tools, AI Workflows"
-                    className="mt-1.5 h-10 w-full rounded-lg border bg-white px-3 text-sm"
+                    className="mt-1.5 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                   />
                 </label>
               </div>
@@ -1435,7 +1435,7 @@ export function MyProfilePage() {
                   value={clForm.about}
                   onChange={(e) => setClForm({ ...clForm, about: e.target.value })}
                   placeholder="Share your business goals, product context, and how you collaborate with freelancers..."
-                  className="mt-1.5 w-full rounded-lg border bg-white p-3 text-sm"
+                  className="mt-1.5 w-full rounded-lg border bg-card p-3 text-sm"
                 />
               </label>
 
@@ -1446,14 +1446,14 @@ export function MyProfilePage() {
                     if (data) syncFormsFromResponse(data)
                     setEditing(false)
                   }}
-                  className="rounded-lg border bg-white px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted/50"
+                  className="rounded-lg border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted/50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                 >
                   {saving && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
                   {saving ? 'Saving…' : 'Save Client Profile'}
@@ -1551,14 +1551,14 @@ export function FreelancerAvailabilityPage() {
         </div>
         <Link
           href="/dashboard/profile"
-          className="rounded-lg border bg-white/90 px-4 py-2 text-xs font-semibold text-primary hover:bg-white"
+          className="rounded-lg border bg-card/90 px-4 py-2 text-xs font-semibold text-primary hover:bg-card"
         >
           Edit My Profile
         </Link>
       </header>
 
       {statusMessage && (
-        <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <p role="status" className="flex items-center gap-2 rounded-xl border border-success bg-success-soft px-4 py-3 text-sm text-success">
           <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
           {statusMessage}
         </p>

@@ -30,9 +30,9 @@ export const REVISION_STATUS_META: Record<
   FeasibilityRevisionRequestEntry['status'],
   { label: string; badgeClass: string }
 > = {
-  open: { label: 'Open request', badgeClass: 'border-amber-300 bg-amber-50 text-amber-900' },
-  addressed: { label: 'Addressed by client', badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900' },
-  dismissed: { label: 'Dismissed', badgeClass: 'border-slate-300 bg-slate-100 text-slate-700' },
+  open: { label: 'Open request', badgeClass: 'border-warning bg-warning-soft text-warning-foreground' },
+  addressed: { label: 'Addressed by client', badgeClass: 'border-success bg-success-soft text-success' },
+  dismissed: { label: 'Dismissed', badgeClass: 'border-input bg-muted text-foreground' },
 }
 
 export const INTELLIGENCE_STATUS_META: Record<
@@ -41,19 +41,19 @@ export const INTELLIGENCE_STATUS_META: Record<
 > = {
   FEASIBLE: {
     label: 'FEASIBLE',
-    badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+    badgeClass: 'border-success bg-success-soft text-success',
   },
   FEASIBLE_WITH_MODIFICATIONS: {
     label: 'FEASIBLE WITH MODIFICATIONS',
-    badgeClass: 'border-amber-300 bg-amber-50 text-amber-900',
+    badgeClass: 'border-warning bg-warning-soft text-warning-foreground',
   },
   REQUIRES_CLARIFICATION: {
     label: 'REQUIRES CLARIFICATION',
-    badgeClass: 'border-slate-300 bg-slate-100 text-slate-800',
+    badgeClass: 'border-input bg-muted text-foreground',
   },
   NOT_FEASIBLE: {
     label: 'NOT FEASIBLE',
-    badgeClass: 'border-red-300 bg-red-50 text-red-900',
+    badgeClass: 'border-destructive bg-destructive-soft text-destructive',
   },
 }
 
@@ -61,11 +61,11 @@ export const PLAN_APPROVAL_META: Record<
   PlanApprovalRecord['status'],
   { label: string; badgeClass: string }
 > = {
-  draft: { label: 'Draft plan', badgeClass: 'border-slate-200 bg-slate-50 text-slate-700' },
-  client_approved: { label: 'Client approved', badgeClass: 'border-sky-200 bg-sky-50 text-sky-900' },
-  freelancer_approved: { label: 'Freelancer approved', badgeClass: 'border-indigo-200 bg-indigo-50 text-indigo-900' },
-  mutually_approved: { label: 'Mutually approved', badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900' },
-  superseded: { label: 'Superseded', badgeClass: 'border-slate-200 bg-slate-100 text-slate-600' },
+  draft: { label: 'Draft plan', badgeClass: 'border-border bg-muted text-foreground' },
+  client_approved: { label: 'Client approved', badgeClass: 'border-info bg-info-soft text-info' },
+  freelancer_approved: { label: 'Freelancer approved', badgeClass: 'border-info bg-info-soft text-info' },
+  mutually_approved: { label: 'Mutually approved', badgeClass: 'border-success bg-success-soft text-success' },
+  superseded: { label: 'Superseded', badgeClass: 'border-border bg-muted text-muted-foreground' },
 }
 
 export function formatCurrencyRange(min: number, max: number, currency = 'USD'): string {
@@ -80,32 +80,32 @@ export const VERDICT_META: Record<
 > = {
   feasible: {
     label: 'Feasible',
-    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    surfaceClass: 'border-emerald-200 bg-emerald-50/40',
+    badgeClass: 'border-success bg-success-soft text-success',
+    surfaceClass: 'border-success bg-success-soft/40',
     description: 'The stated scope, budget, and timeline align without major technical blockers.',
   },
   feasible_with_risks: {
     label: 'Feasible with risks',
-    badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
-    surfaceClass: 'border-amber-200 bg-amber-50/40',
+    badgeClass: 'border-warning bg-warning-soft text-warning-foreground',
+    surfaceClass: 'border-warning bg-warning-soft/40',
     description: 'Achievable overall, with identified delivery risks or tradeoffs to manage.',
   },
   at_risk: {
     label: 'At risk',
-    badgeClass: 'border-orange-200 bg-orange-50 text-orange-900',
-    surfaceClass: 'border-orange-200 bg-orange-50/40',
+    badgeClass: 'border-warning bg-warning-soft text-warning-foreground',
+    surfaceClass: 'border-warning bg-warning-soft/40',
     description: 'Significant technical, budget, timeline, or dependency risks threaten delivery.',
   },
   infeasible: {
     label: 'Infeasible',
-    badgeClass: 'border-red-200 bg-red-50 text-red-800',
-    surfaceClass: 'border-red-200 bg-red-50/40',
+    badgeClass: 'border-destructive bg-destructive-soft text-destructive',
+    surfaceClass: 'border-destructive bg-destructive-soft/40',
     description: 'The current constraints and requested scope conflict in a way that blocks delivery.',
   },
   insufficient_information: {
     label: 'Insufficient information',
-    badgeClass: 'border-slate-300 bg-slate-100 text-slate-800',
-    surfaceClass: 'border-slate-200 bg-slate-50',
+    badgeClass: 'border-input bg-muted text-foreground',
+    surfaceClass: 'border-border bg-muted',
     description: 'Key budget, deadline, or scope decisions are missing for a complete feasibility call.',
   },
 }
@@ -116,27 +116,27 @@ export const DIMENSION_STATUS_META: Record<
 > = {
   feasible: {
     label: 'Feasible',
-    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    badgeClass: 'border-success bg-success-soft text-success',
   },
   risk_identified: {
     label: 'Risk identified',
-    badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
+    badgeClass: 'border-warning bg-warning-soft text-warning-foreground',
   },
   infeasible: {
     label: 'Infeasible',
-    badgeClass: 'border-red-200 bg-red-50 text-red-800',
+    badgeClass: 'border-destructive bg-destructive-soft text-destructive',
   },
   insufficient_information: {
     label: 'Insufficient information',
-    badgeClass: 'border-slate-200 bg-slate-100 text-slate-700',
+    badgeClass: 'border-border bg-muted text-foreground',
   },
 }
 
 export const RISK_SEVERITY_META: Record<RiskSeverity, { label: string; badgeClass: string }> = {
-  low: { label: 'Low', badgeClass: 'border-slate-200 bg-slate-50 text-slate-700' },
-  medium: { label: 'Medium', badgeClass: 'border-amber-200 bg-amber-50 text-amber-800' },
-  high: { label: 'High', badgeClass: 'border-orange-200 bg-orange-50 text-orange-900' },
-  critical: { label: 'Critical', badgeClass: 'border-red-200 bg-red-50 text-red-800' },
+  low: { label: 'Low', badgeClass: 'border-border bg-muted text-foreground' },
+  medium: { label: 'Medium', badgeClass: 'border-warning bg-warning-soft text-warning-foreground' },
+  high: { label: 'High', badgeClass: 'border-warning bg-warning-soft text-warning-foreground' },
+  critical: { label: 'Critical', badgeClass: 'border-destructive bg-destructive-soft text-destructive' },
 }
 
 export const CONFLICT_TYPE_LABELS: Record<string, string> = {

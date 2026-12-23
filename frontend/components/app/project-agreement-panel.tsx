@@ -18,19 +18,19 @@ import {
 const STATUS_META: Record<AgreementStatus, { label: string; badgeClass: string }> = {
   PENDING: {
     label: 'Pending acceptance',
-    badgeClass: 'border-amber-200 bg-amber-50 text-amber-900',
+    badgeClass: 'border-warning bg-warning-soft text-warning-foreground',
   },
   ACCEPTED_BY_CLIENT: {
     label: 'Accepted by Client',
-    badgeClass: 'border-sky-200 bg-sky-50 text-sky-900',
+    badgeClass: 'border-info bg-info-soft text-info',
   },
   ACCEPTED_BY_FREELANCER: {
     label: 'Accepted by Freelancer',
-    badgeClass: 'border-indigo-200 bg-indigo-50 text-indigo-900',
+    badgeClass: 'border-info bg-info-soft text-info',
   },
   FULLY_EXECUTED: {
     label: 'Fully Executed',
-    badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+    badgeClass: 'border-success bg-success-soft text-success',
   },
 }
 
@@ -201,7 +201,7 @@ export function ProjectAgreementPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/project-agreement"
-            className="inline-flex items-center gap-1 rounded-lg border border-border bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-white"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card/80 px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-card"
           >
             Full Agreement Terms
             <ExternalLink className="size-3" aria-hidden="true" />
@@ -224,13 +224,13 @@ export function ProjectAgreementPanel({
       </div>
 
       {agreement?.status === 'FULLY_EXECUTED' && (
-        <div role="status" className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50/90 p-3.5 text-xs text-emerald-950">
+        <div role="status" className="mt-3 rounded-xl border border-success bg-success-soft/90 p-3.5 text-xs text-success">
           <p className="font-bold">Project Agreement Executed</p>
           <p className="mt-0.5">
             Both parties have agreed to the project terms. The project is now confirmed for execution.
           </p>
           {agreement.document_hash ? (
-            <p className="mt-1 font-mono text-[10px] text-emerald-900/80">
+            <p className="mt-1 font-mono text-[10px] text-success/80">
               Integrity SHA-256: {agreement.document_hash.slice(0, 24)}… · Locked {agreement.locked_at ? new Date(agreement.locked_at).toLocaleString() : 'upon execution'}
             </p>
           ) : null}
@@ -257,7 +257,7 @@ export function ProjectAgreementPanel({
       ) : agreement ? (
         <div className="mt-4 space-y-4">
           {editing && draft ? (
-            <form onSubmit={handleSaveDraft} className="space-y-4 rounded-xl border border-border bg-white/85 p-4 text-xs">
+            <form onSubmit={handleSaveDraft} className="space-y-4 rounded-xl border border-border bg-card/85 p-4 text-xs">
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="block">
                   <span className="font-semibold text-foreground">Total project fee</span>
@@ -266,7 +266,7 @@ export function ProjectAgreementPanel({
                     value={draft.quotation.total_fee}
                     onChange={(e) => setDraft({ ...draft, quotation: { ...draft.quotation, total_fee: e.target.value } })}
                     placeholder="e.g. ₹60,000"
-                    className="mt-1 h-9 w-full rounded-lg border border-input bg-white px-2.5 text-xs"
+                    className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs"
                   />
                 </label>
                 <label className="block">
@@ -282,7 +282,7 @@ export function ProjectAgreementPanel({
                         },
                       })
                     }
-                    className="mt-1 h-9 w-full rounded-lg border border-input bg-white px-2.5 text-xs"
+                    className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs"
                   >
                     <option value="FIXED_PRICE">Fixed price</option>
                     <option value="HOURLY">Hourly</option>
@@ -298,7 +298,7 @@ export function ProjectAgreementPanel({
                       setDraft({ ...draft, quotation: { ...draft.quotation, estimated_duration: e.target.value } })
                     }
                     placeholder="e.g. 3 weeks"
-                    className="mt-1 h-9 w-full rounded-lg border border-input bg-white px-2.5 text-xs"
+                    className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs"
                   />
                 </label>
               </div>
@@ -312,7 +312,7 @@ export function ProjectAgreementPanel({
                     onChange={(e) =>
                       setDraft({ ...draft, quotation: { ...draft.quotation, advance_payment: e.target.value } })
                     }
-                    className="mt-1 h-9 w-full rounded-lg border border-input bg-white px-2.5 text-xs"
+                    className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs"
                   />
                 </label>
                 <label className="block">
@@ -328,7 +328,7 @@ export function ProjectAgreementPanel({
                         quotation: { ...draft.quotation, revisions_included: Number(e.target.value) || 0 },
                       })
                     }
-                    className="mt-1 h-9 w-full rounded-lg border border-input bg-white px-2.5 text-xs"
+                    className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs"
                   />
                 </label>
                 <label className="block">
@@ -338,7 +338,7 @@ export function ProjectAgreementPanel({
                     value={draft.city_state}
                     onChange={(e) => setDraft({ ...draft, city_state: e.target.value })}
                     placeholder="e.g. Pune, Maharashtra"
-                    className="mt-1 h-9 w-full rounded-lg border border-input bg-white px-2.5 text-xs"
+                    className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs"
                   />
                 </label>
               </div>
@@ -351,7 +351,7 @@ export function ProjectAgreementPanel({
                   onChange={(e) =>
                     setDraft({ ...draft, schedule_a: { ...draft.schedule_a, deliverables: e.target.value } })
                   }
-                  className="mt-1 w-full rounded-lg border border-input bg-white p-2.5 text-xs"
+                  className="mt-1 w-full rounded-lg border border-input bg-card p-2.5 text-xs"
                 />
               </label>
 
@@ -363,7 +363,7 @@ export function ProjectAgreementPanel({
                   onChange={(e) =>
                     setDraft({ ...draft, schedule_a: { ...draft.schedule_a, exclusions: e.target.value } })
                   }
-                  className="mt-1 w-full rounded-lg border border-input bg-white p-2.5 text-xs"
+                  className="mt-1 w-full rounded-lg border border-input bg-card p-2.5 text-xs"
                 />
               </label>
 
@@ -376,7 +376,7 @@ export function ProjectAgreementPanel({
                     setDraft({ ...draft, quotation: { ...draft.quotation, payment_beneficiary: e.target.value } })
                   }
                   placeholder="Verified beneficiary / UPI / Bank details"
-                  className="mt-1 h-9 w-full rounded-lg border border-input bg-white px-2.5 text-xs"
+                  className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-xs"
                 />
               </label>
 
@@ -395,7 +395,7 @@ export function ProjectAgreementPanel({
             </form>
           ) : (
             <div className="grid gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-border/70 bg-white/75 p-3">
+              <div className="rounded-xl border border-border/70 bg-card/75 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Fee</p>
                 <p className="mt-1 text-sm font-bold text-foreground">
                   {agreement.quotation.total_fee || 'Not specified'}
@@ -404,7 +404,7 @@ export function ProjectAgreementPanel({
                   {agreement.quotation.pricing_method.replace('_', ' ')}
                 </p>
               </div>
-              <div className="rounded-xl border border-border/70 bg-white/75 p-3">
+              <div className="rounded-xl border border-border/70 bg-card/75 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Milestones</p>
                 <p className="mt-1 text-sm font-bold text-foreground">
                   {agreement.quotation.advance_payment} / {agreement.quotation.milestone_payments} / {agreement.quotation.final_payment}
@@ -413,7 +413,7 @@ export function ProjectAgreementPanel({
                   {agreement.milestones.length} scheduled stage(s)
                 </p>
               </div>
-              <div className="rounded-xl border border-border/70 bg-white/75 p-3">
+              <div className="rounded-xl border border-border/70 bg-card/75 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Revisions &amp; Warranty</p>
                 <p className="mt-1 text-sm font-bold text-foreground">
                   {agreement.quotation.revisions_included} revisions
@@ -422,7 +422,7 @@ export function ProjectAgreementPanel({
                   {agreement.schedule_a.warranty_days}-day defect warranty
                 </p>
               </div>
-              <div className="rounded-xl border border-border/70 bg-white/75 p-3">
+              <div className="rounded-xl border border-border/70 bg-card/75 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Duration</p>
                 <p className="mt-1 text-sm font-bold text-foreground">
                   {agreement.quotation.estimated_duration || 'Not set'}
@@ -440,11 +440,11 @@ export function ProjectAgreementPanel({
               { title: 'Client Acceptance', record: agreement.client_acceptance },
               { title: 'Freelancer Acceptance', record: agreement.freelancer_acceptance },
             ].map((party) => (
-              <div key={party.title} className="rounded-xl border border-border/70 bg-white/75 p-3.5 text-xs">
+              <div key={party.title} className="rounded-xl border border-border/70 bg-card/75 p-3.5 text-xs">
                 <p className="font-semibold text-foreground">{party.title}</p>
                 {party.record ? (
-                  <div className="mt-1.5 flex items-start gap-2 text-emerald-900">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <div className="mt-1.5 flex items-start gap-2 text-success">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
                     <div>
                       <p className="font-semibold">Signed by {party.record.signature_name}</p>
                       <p className="text-[11px] text-muted-foreground">
@@ -460,7 +460,7 @@ export function ProjectAgreementPanel({
           </div>
 
           {!agreement.has_assigned_freelancer ? (
-            <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+            <p className="rounded-lg border border-warning bg-warning-soft/70 px-3 py-2 text-xs text-warning-foreground">
               Assign a freelancer to this project before executing the Project Services Agreement.
             </p>
           ) : canSign ? (
@@ -485,7 +485,7 @@ export function ProjectAgreementPanel({
                   onChange={(e) => setSignatureName(e.target.value)}
                   placeholder="Type your full legal name as electronic signature"
                   aria-label="Electronic signature full legal name"
-                  className="h-9 flex-1 rounded-lg border border-input bg-white px-3 text-xs"
+                  className="h-9 flex-1 rounded-lg border border-input bg-card px-3 text-xs"
                 />
                 <button
                   type="submit"

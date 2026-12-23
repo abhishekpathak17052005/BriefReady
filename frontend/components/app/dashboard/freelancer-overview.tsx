@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { CheckCircle2, Clock, RefreshCw } from 'lucide-react'
+import { Activity, Calendar, CheckCircle2, Clock, Inbox, RefreshCw } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { useAuth } from '@/components/auth/auth-provider'
 import { EASE_OUT } from '@/components/motion/primitives'
 import {
@@ -29,6 +30,13 @@ import {
   formatMoney,
   formatRelativeDate,
 } from './priority'
+import {
+  FiveStepIndicator,
+  mapStatusToStageIndex,
+  ProjectsByStageChart,
+  WORKFLOW_STAGES,
+  type StageDatum,
+} from './stage-indicator'
 
 export function FreelancerOverview() {
   const { user, refreshSession } = useAuth()
@@ -124,6 +132,19 @@ export function FreelancerOverview() {
     return withDeadline[0] ?? null
   }, [progressItems])
 
+  const stageData = useMemo<StageDatum[]>(() => {
+    const counts = [0, 0, 0, 0, 0]
+    for (const r of requests) {
+      const idx = mapStatusToStageIndex(r.status)
+      if (idx !== null) counts[idx] += 1
+    }
+    for (const p of progressItems) {
+      const idx = mapStatusToStageIndex(p.status)
+      if (idx !== null) counts[idx] += 1
+    }
+    return WORKFLOW_STAGES.map((stage, idx) => ({ stage, count: counts[idx] }))
+  }, [requests, progressItems])
+
   const firstName = user?.full_name?.trim().split(/\s+/)[0] || 'there'
   const summaryLine =
     openRequestsCount > 0
@@ -210,12 +231,14 @@ export function FreelancerOverview() {
                 value: progressResult ? progressResult.total : '—',
                 note: 'In execution',
                 href: '/dashboard/project-progress',
+                icon: Activity,
               },
               {
                 label: 'Open requests',
                 value: requestsResult ? openRequestsCount : '—',
                 note: 'Pending & negotiating',
                 href: '/dashboard/project-requests',
+                icon: Inbox,
               },
               {
                 label: 'Next deadline',
@@ -226,11 +249,17 @@ export function FreelancerOverview() {
                 href: nextDeadlineItem
                   ? `/dashboard/project-progress/${encodeURIComponent(nextDeadlineItem.session_id)}`
                   : '/dashboard/project-progress',
+                icon: Calendar,
               },
             ]}
           />
         </div>
       </motion.div>
+
+      {/* Projects by stage chart (hidden when empty) */}
+      {!requestsLoading && !progressLoading && (
+        <ProjectsByStageChart data={stageData} title="Projects by stage" />
+      )}
 
       {/* Delivery Timeline */}
       <motion.section
@@ -262,50 +291,73 @@ export function FreelancerOverview() {
         {progressLoading && !progressResult ? (
           <RowsSkeleton count={2} />
         ) : progressItems.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">
-            No active project timelines yet.
-          </p>
+          <Empty className="border-0 py-8">
+            <img
+              src="/images/illustrations/stage-scope.svg"
+              alt=""
+              width={140}
+              height={88}
+              className="mx-auto h-auto w-36"
+            />
+            <EmptyHeader>
+              <EmptyTitle>No active timelines yet</EmptyTitle>
+              <EmptyDescription>
+                Accept a project request and start execution to see delivery phases here.
+              </EmptyDescription>
+            </EmptyHeader>
+            <Link href="/dashboard/project-requests" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              View requests
+            </Link>
+          </Empty>
         ) : (
           <ul className="divide-y divide-border">
-            {progressItems.map((item) => (
-              <li
-                key={item.execution_id}
-                className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-semibold text-foreground">
-                    {item.project_title}
-                  </p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {item.current_active_phase || 'Phase planning'}
-                    {' · '}
-                    <span className="tabular-nums">
-                      {formatRelativeDate(item.next_deadline, now, 'Due')}
-                    </span>
-                  </p>
-                  <div className="mt-2 flex items-center gap-3">
-                    <ScaleProgressBar
-                      value={item.total_progress}
-                      label={`Delivery progress for ${item.project_title}`}
-                      className="max-w-xs"
-                    />
-                    <span className="tabular-nums text-xs font-semibold text-foreground">
-                      {Math.round(item.total_progress)}%
-                    </span>
-                  </div>
-                </div>
-
-                <Link
-                  href={`/dashboard/project-progress/${encodeURIComponent(item.session_id)}`}
-                  className={cn(
-                    buttonVariants({ variant: 'outline', size: 'sm' }),
-                    'min-h-11 w-full shrink-0 sm:min-h-9 sm:w-auto',
-                  )}
+            {progressItems.map((item) => {
+              const stageIdx = mapStatusToStageIndex(item.status)
+              return (
+                <li
+                  key={item.execution_id}
+                  className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between"
                 >
-                  Open timeline
-                </Link>
-              </li>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold text-foreground">
+                      {item.project_title}
+                    </p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {item.current_active_phase || 'Phase planning'}
+                      {' · '}
+                      <span className="tabular-nums">
+                        {formatRelativeDate(item.next_deadline, now, 'Due')}
+                      </span>
+                    </p>
+                    <div className="mt-2 flex items-center gap-3">
+                      <ScaleProgressBar
+                        value={item.total_progress}
+                        label={`Delivery progress for ${item.project_title}`}
+                        className="max-w-xs"
+                      />
+                      <span className="tabular-nums text-xs font-semibold text-foreground">
+                        {Math.round(item.total_progress)}%
+                      </span>
+                    </div>
+                    {stageIdx !== null && (
+                      <div className="mt-2">
+                        <FiveStepIndicator stageIndex={stageIdx} />
+                      </div>
+                    )}
+                  </div>
+
+                  <Link
+                    href={`/dashboard/project-progress/${encodeURIComponent(item.session_id)}`}
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                      'min-h-11 w-full shrink-0 sm:min-h-9 sm:w-auto',
+                    )}
+                  >
+                    Open timeline
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         )}
       </motion.section>

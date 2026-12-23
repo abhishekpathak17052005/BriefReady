@@ -25,7 +25,7 @@ export function HelpQuickActions({ actions }: HelpQuickActionsProps) {
             <Link
               key={action.id}
               href={action.href}
-              className="group glass-panel flex flex-col justify-between rounded-xl border p-3.5 transition hover:border-brand/40 hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="group glass-panel flex flex-col justify-between rounded-xl border p-3.5 transition hover:border-brand/40 hover:bg-card/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand/10 text-brand">

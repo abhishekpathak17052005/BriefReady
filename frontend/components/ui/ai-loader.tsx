@@ -29,16 +29,16 @@ export function AiAnalysisLoader({
       role="status"
       aria-live="polite"
     >
-      <div className="relative flex size-14 items-center justify-center rounded-2xl border border-emerald-200/80 bg-emerald-50/70 shadow-xs">
+      <div className="relative flex size-14 items-center justify-center rounded-2xl border border-border/80 bg-accent/70 shadow-xs">
         {!reducedMotion && (
           <motion.span
             aria-hidden="true"
             animate={{ rotate: 360 }}
             transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
-            className="absolute inset-1.5 rounded-xl border border-dashed border-[#10A779]/45"
+            className="absolute inset-1.5 rounded-xl border border-dashed border-primary/45"
           />
         )}
-        <span className="relative flex size-9 items-center justify-center rounded-xl bg-[#075B46] text-white shadow-xs">
+        <span className="relative flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
           <BriefReadyAiMark className="size-4.5 text-white" />
         </span>
       </div>

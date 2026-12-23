@@ -41,7 +41,7 @@ export function Timeline({ items, className, ariaLabel = 'Project timeline' }: T
             <span
               className={cn(
                 'relative z-10 mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border',
-                item.status === 'completed' && 'border-primary bg-primary text-primary-foreground',
+                item.status === 'completed' && 'border-success bg-success-soft text-success',
                 item.status === 'active' && 'border-primary bg-secondary text-primary',
                 item.status === 'pending' && 'border-border bg-card text-muted-foreground',
               )}

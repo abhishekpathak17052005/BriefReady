@@ -153,7 +153,8 @@ export const StatefulButton = forwardRef<HTMLButtonElement, StatefulButtonProps>
         disabled={Boolean(disabled) || isBusy}
         aria-busy={isBusy}
         className={cn(
-          state === 'error' && variant === 'default' && 'bg-destructive text-white hover:bg-destructive/90',
+          state === 'error' && variant === 'default' && 'bg-destructive-soft text-destructive hover:bg-destructive/20',
+          state === 'success' && variant === 'default' && 'bg-success-soft text-success hover:bg-success/20',
           className
         )}
         {...rest}

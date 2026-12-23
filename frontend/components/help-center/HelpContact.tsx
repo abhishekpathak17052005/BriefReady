@@ -73,7 +73,7 @@ export function HelpContact({ title, description, contacts }: HelpContactProps) 
           return (
             <div
               key={item.label}
-              className="rounded-xl border border-border/70 bg-white/75 p-4"
+              className="rounded-xl border border-border/70 bg-card/75 p-4"
             >
               <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                 <Icon className="size-4 text-brand" aria-hidden="true" />
@@ -90,7 +90,7 @@ export function HelpContact({ title, description, contacts }: HelpContactProps) 
         })}
       </div>
 
-      <div className="mt-4 rounded-xl border border-border/70 bg-white/70 p-4">
+      <div className="mt-4 rounded-xl border border-border/70 bg-card/70 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-xs font-semibold text-foreground">
             <Wrench className="size-4 text-brand" aria-hidden="true" />
@@ -99,7 +99,7 @@ export function HelpContact({ title, description, contacts }: HelpContactProps) 
           <button
             type="button"
             onClick={() => void handleCopyTemplate()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-white px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {copied ? (
               <>

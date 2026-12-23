@@ -53,7 +53,7 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search briefs by title, ID, or keywords..."
-            className="h-9 w-full rounded-lg border bg-white/75 pr-3 pl-8 text-xs outline-none backdrop-blur-xs placeholder:text-muted-foreground focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 w-full rounded-lg border bg-card/75 pr-3 pl-8 text-xs outline-none backdrop-blur-xs placeholder:text-muted-foreground focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
         <nav aria-label="Filter briefs" className="flex flex-wrap gap-1 rounded-xl border border-white/70 bg-muted/70 p-1 backdrop-blur-xs">
@@ -73,7 +73,7 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
                   <motion.span
                     layoutId="brief-filter-pill"
                     transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                    className="absolute inset-0 rounded-lg bg-white shadow-xs"
+                    className="absolute inset-0 rounded-lg bg-card shadow-xs"
                   />
                 )}
                 <span className="relative z-10">{tab.label}</span>
@@ -104,7 +104,7 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
         ) : (
           <div className="responsive-table">
             <table role="table" className="w-full text-left">
-              <thead role="rowgroup" className="border-b bg-white/45 text-xs text-foreground/75">
+              <thead role="rowgroup" className="border-b bg-card/45 text-xs text-foreground/75">
                 <tr role="row">
                   <th role="columnheader" scope="col" className="px-4 py-3 font-semibold">Brief Title</th>
                   <th role="columnheader" scope="col" className="px-3 py-3 font-semibold">Created By</th>
@@ -126,7 +126,7 @@ export function BriefsTable({ filter, intro }: { filter: BriefFilter; intro: str
                       key={b.id}
                       variants={staggerItem}
                       exit={{ opacity: 0, x: -12, transition: { duration: 0.18, ease: EASE_OUT } }}
-                      className="transition-colors hover:bg-white/60"
+                      className="transition-colors hover:bg-card/60"
                     >
                       <td role="cell" className="max-w-xs px-4 py-3">
                         <div className="flex items-center gap-2">

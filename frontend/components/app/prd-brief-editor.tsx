@@ -46,16 +46,16 @@ import {
 } from '@/lib/prd-document'
 
 function statusBadgeClass(status: ClarificationRequirement['status']): string {
-  if (status === 'confirmed') return 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-  if (status === 'unclear') return 'bg-amber-50 text-amber-800 border border-amber-200'
-  return 'bg-slate-100 text-slate-700 border border-slate-200'
+  if (status === 'confirmed') return 'bg-success-soft text-success border border-success'
+  if (status === 'unclear') return 'bg-warning-soft text-warning-foreground border border-warning'
+  return 'bg-muted text-foreground border border-border'
 }
 
 function SectionHeading({ number, title }: { number: string; title: string }) {
   return (
-    <div className="mb-4 flex items-baseline gap-3 border-b border-slate-200 pb-2.5">
-      <span className="font-mono text-xs font-semibold tracking-wider text-emerald-700">{number}</span>
-      <h2 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h2>
+    <div className="mb-4 flex items-baseline gap-3 border-b border-border pb-2.5">
+      <span className="font-mono text-xs font-semibold tracking-wider text-primary">{number}</span>
+      <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
     </div>
   )
 }
@@ -71,8 +71,8 @@ const PRD_APPROVAL_SECTIONS: Record<string, BriefApprovalState> = {
 
 function ReadOnlyNote({ text }: { text: string }) {
   return (
-    <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
-      <Lock className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+    <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+      <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span>{text}</span>
     </p>
   )
@@ -80,12 +80,12 @@ function ReadOnlyNote({ text }: { text: string }) {
 
 function RequirementTable({ items, emptyMessage }: { items: ClarificationRequirement[]; emptyMessage: string }) {
   if (!items.length) {
-    return <p className="rounded-md border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-500">{emptyMessage}</p>
+    return <p className="rounded-md border border-dashed border-border bg-muted/70 px-3 py-2.5 text-sm text-muted-foreground">{emptyMessage}</p>
   }
   return (
-    <div className="responsive-table rounded-lg border border-slate-200">
+    <div className="responsive-table rounded-lg border border-border">
       <table role="table" className="w-full border-collapse text-left text-sm">
-        <thead role="rowgroup" className="bg-slate-50 text-xs font-semibold text-slate-600">
+        <thead role="rowgroup" className="bg-muted text-xs font-semibold text-muted-foreground">
           <tr role="row">
             <th role="columnheader" className="w-24 px-3 py-2.5 font-semibold">ID</th>
             <th role="columnheader" className="px-3 py-2.5 font-semibold">Requirement</th>
@@ -93,13 +93,13 @@ function RequirementTable({ items, emptyMessage }: { items: ClarificationRequire
             <th role="columnheader" className="px-3 py-2.5 font-semibold">Original quote (read-only) &amp; separate client answer</th>
           </tr>
         </thead>
-        <tbody role="rowgroup" className="divide-y divide-slate-100 bg-white">
+        <tbody role="rowgroup" className="divide-y divide-slate-100 bg-card">
           {items.map((item) => (
             <tr role="row" key={item.id} className="align-top">
-              <td role="cell" className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold text-slate-600">{item.id}</td>
+              <td role="cell" className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold text-muted-foreground">{item.id}</td>
               <td role="cell" data-label="Requirement" className="px-3 py-3">
-                <p className="font-medium text-slate-900">{item.requirement}</p>
-                {item.reason && <p className="mt-1 text-xs text-slate-500">{item.reason}</p>}
+                <p className="font-medium text-foreground">{item.requirement}</p>
+                {item.reason && <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>}
               </td>
               <td role="cell" data-label="Status" className="px-3 py-3">
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusBadgeClass(item.status)}`}>
@@ -108,18 +108,18 @@ function RequirementTable({ items, emptyMessage }: { items: ClarificationRequire
               </td>
               <td role="cell" data-label="Evidence" className="px-3 py-3 space-y-2">
                 {item.source_quote ? (
-                  <blockquote className="whitespace-pre-wrap rounded border-l-2 border-emerald-400 bg-emerald-50/40 px-2.5 py-1.5 text-xs leading-relaxed text-slate-700">
-                    <span className="mb-0.5 block text-xs font-semibold text-emerald-800">
+                  <blockquote className="whitespace-pre-wrap rounded border-l-2 border-primary bg-accent/40 px-2.5 py-1.5 text-xs leading-relaxed text-foreground">
+                    <span className="mb-0.5 block text-xs font-semibold text-primary">
                       Original client quote · read-only
                     </span>
                     {item.source_quote}
                   </blockquote>
                 ) : (
-                  <span className="block text-xs text-slate-400">No original source quote.</span>
+                  <span className="block text-xs text-muted-foreground">No original source quote.</span>
                 )}
                 {item.client_answer && (
-                  <div className="whitespace-pre-wrap rounded border border-sky-200 bg-sky-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-sky-950">
-                    <span className="mb-0.5 block text-xs font-semibold text-sky-800">
+                  <div className="whitespace-pre-wrap rounded border border-info bg-info-soft/70 px-2.5 py-1.5 text-xs leading-relaxed text-info">
+                    <span className="mb-0.5 block text-xs font-semibold text-info">
                       Client answer · recorded separately
                     </span>
                     {item.client_answer}
@@ -162,11 +162,11 @@ function rolesAreComplete(roles: BriefUserRole[]): boolean {
 
 function BulletList({ items, empty = PRD_NOT_SPECIFIED }: { items: string[]; empty?: string }) {
   return items.length ? (
-    <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-slate-700">
+    <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-foreground">
       {items.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}
     </ul>
   ) : (
-    <p className="text-sm text-slate-500">{empty}</p>
+    <p className="text-sm text-muted-foreground">{empty}</p>
   )
 }
 
@@ -322,7 +322,7 @@ export function PrdBriefEditor({
     setPageIndex(0)
   }, [brief.brief_id])
 
-  const fieldClass = 'mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm leading-6 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-600'
+  const fieldClass = 'mt-1.5 w-full rounded-md border border-input bg-card px-3 py-2 text-sm leading-6 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
   const listClass = `${fieldClass} text-xs`
 
   function updateNarrative(key: 'title' | 'overview' | 'scope', value: string) {
@@ -590,7 +590,7 @@ export function PrdBriefEditor({
     rows = 3,
     list = false,
   ) => (editing ? (
-    <label htmlFor={id} className="block text-xs font-semibold text-slate-600">
+    <label htmlFor={id} className="block text-xs font-semibold text-muted-foreground">
       {label}
       <textarea
         id={id}
@@ -602,40 +602,40 @@ export function PrdBriefEditor({
     </label>
   ) : (
     <div>
-      <h3 className="mb-1.5 text-xs font-semibold text-slate-500">{label}</h3>
+      <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">{label}</h3>
       {value ? (
-        <p className="whitespace-pre-wrap text-sm leading-7 text-slate-800">{value}</p>
+        <p className="whitespace-pre-wrap text-sm leading-7 text-foreground">{value}</p>
       ) : (
-        <p className="text-sm text-slate-500">{PRD_NOT_SPECIFIED}</p>
+        <p className="text-sm text-muted-foreground">{PRD_NOT_SPECIFIED}</p>
       )}
     </div>
   ))
 
   return (
     <section
-      className="rounded-xl border border-slate-200 bg-slate-100/70 shadow-sm"
+      className="rounded-xl border border-border bg-muted/70 shadow-sm"
       aria-label="Product requirements document editor"
     >
       {/* Top PRD Toolbar Header */}
-      <header className="space-y-2.5 rounded-t-xl border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-sm sm:px-4">
+      <header className="space-y-2.5 rounded-t-xl border-b border-border bg-card/95 px-3 py-3 backdrop-blur-sm sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <a
               href="#clarification-session"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               Clarification
             </a>
-            <span className="hidden h-4 w-px bg-slate-200 sm:inline-block" aria-hidden="true" />
+            <span className="hidden h-4 w-px bg-muted sm:inline-block" aria-hidden="true" />
             <div className="flex min-w-0 items-center gap-2">
-              <span className="shrink-0 whitespace-nowrap rounded bg-emerald-900 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+              <span className="shrink-0 whitespace-nowrap rounded bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
                 {model.documentType}
               </span>
-              <h2 className="min-w-0 text-sm font-bold text-slate-900 sm:max-w-xs sm:truncate" title={model.title}>
+              <h2 className="min-w-0 text-sm font-bold text-foreground sm:max-w-xs sm:truncate" title={model.title}>
                 {model.title}
               </h2>
-              <span className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                 v{model.version ?? '—'}
               </span>
             </div>
@@ -643,7 +643,7 @@ export function PrdBriefEditor({
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               {savedBrief.draft_status === 'approved' && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800" role="status">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-success bg-success-soft px-3 py-1.5 text-xs font-semibold text-success" role="status">
                   <CheckCircle2 className="size-4" aria-hidden="true" /> PRD approved
                 </span>
               )}
@@ -696,19 +696,19 @@ export function PrdBriefEditor({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+            <span className="rounded-full border border-warning bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning-foreground">
               {model.status}
             </span>
             <span
               aria-live="polite"
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 saving
-                  ? 'border border-sky-200 bg-sky-50 text-sky-800'
+                  ? 'border border-info bg-info-soft text-info'
                   : hasUnsavedChanges
-                    ? 'border border-amber-200 bg-amber-50 text-amber-900'
-                    : 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                    ? 'border border-warning bg-warning-soft text-warning-foreground'
+                    : 'border border-success bg-success-soft text-success'
               }`}
             >
               {saving ? (
@@ -734,7 +734,7 @@ export function PrdBriefEditor({
               />
             )}
             {model.metrics.clarificationTotal !== null && model.metrics.clarificationAnswered !== null && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted-foreground">
                 {model.metrics.clarificationAnswered}/{model.metrics.clarificationTotal} answered
               </span>
             )}
@@ -742,7 +742,7 @@ export function PrdBriefEditor({
 
           {(readOnly || editing) && <div className="flex flex-wrap items-center gap-2">
             {readOnly ? (
-              <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600">
+              <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
                 <Lock className="size-3.5" aria-hidden="true" />
                 Read-only
               </span>
@@ -777,7 +777,7 @@ export function PrdBriefEditor({
 
       {hasUnsavedChanges && (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-warning bg-warning-soft px-4 py-2 text-xs text-warning-foreground"
           role="status"
         >
           <span>You have unsaved narrative edits. Save or discard changes before continuing.</span>
@@ -786,7 +786,7 @@ export function PrdBriefEditor({
               type="button"
               onClick={() => void save()}
               disabled={saving}
-              className="rounded bg-amber-900 px-2.5 py-1 font-semibold text-white hover:bg-amber-950 disabled:opacity-50"
+              className="rounded bg-warning-soft px-2.5 py-1 font-semibold text-warning-foreground hover:bg-warning-soft disabled:opacity-50"
             >
               Save changes
             </button>
@@ -802,7 +802,7 @@ export function PrdBriefEditor({
         </div>
       )}
       {error && (
-        <p className="mx-4 mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+        <p className="mx-4 mt-4 rounded-md border border-destructive bg-destructive-soft p-3 text-sm text-destructive" role="alert">
           {error}
         </p>
       )}
@@ -811,17 +811,17 @@ export function PrdBriefEditor({
       <div className="grid min-w-0 grid-cols-1 gap-3 p-2 sm:gap-5 sm:p-4 xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-6 xl:p-6">
         {/* Left Navigation Sidebar */}
         <aside className="min-w-0 xl:sticky xl:top-20 xl:self-start" aria-label="Document navigation">
-          <label className="grid gap-1.5 rounded-xl border border-slate-200 bg-white p-2.5 xl:hidden">
-            <span className="text-xs font-semibold text-slate-700">Document section</span>
-            <select value={activePage.id} onChange={(event) => navigateToSection(event.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900">
+          <label className="grid gap-1.5 rounded-xl border border-border bg-card p-2.5 xl:hidden">
+            <span className="text-xs font-semibold text-foreground">Document section</span>
+            <select value={activePage.id} onChange={(event) => navigateToSection(event.target.value)} className="min-h-11 w-full rounded-lg border border-input bg-card px-2 text-sm text-foreground">
               {PRD_CONTENT_SECTIONS.map((item, index) => (
                 <option key={item.id} value={item.id}>{index + 1}. {item.title}</option>
               ))}
             </select>
           </label>
 
-          <nav className="hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm xl:block" aria-label="PRD pages">
-            <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+          <nav className="hidden rounded-xl border border-border bg-card p-3 shadow-sm xl:block" aria-label="PRD pages">
+            <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
               Document pages
             </p>
             <div className="grid gap-0.5">
@@ -838,11 +838,11 @@ export function PrdBriefEditor({
                     }}
                     className={`rounded-md px-2 py-1.5 text-xs transition ${
                       active
-                        ? 'bg-emerald-50 font-semibold text-emerald-900'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
+                        ? 'bg-accent font-semibold text-accent-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     }`}
                   >
-                    <span className="mr-1.5 font-mono text-[10px] text-slate-400">{item.number}</span>
+                    <span className="mr-1.5 font-mono text-[10px] text-muted-foreground">{item.number}</span>
                     {item.title}
                   </a>
                 )
@@ -854,18 +854,18 @@ export function PrdBriefEditor({
         {/* Main White Document Canvas */}
         <div className="min-w-0">
           <article
-            className="prd-screen-document min-w-0 scroll-mt-16 rounded-md border border-slate-200/90 bg-white px-3 py-4 shadow-sm sm:px-8 sm:py-8 2xl:px-10 2xl:py-11"
+            className="prd-screen-document min-w-0 scroll-mt-16 rounded-md border border-border/90 bg-card px-3 py-4 shadow-sm sm:px-8 sm:py-8 2xl:px-10 2xl:py-11"
             aria-label="Product Requirements Document"
           >
             <nav
-              className="-mx-3 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 shadow-sm sm:-mx-8 sm:-mt-8 sm:px-8 xl:sticky xl:top-[58px] xl:z-20 2xl:-mx-10 2xl:-mt-11 2xl:px-10"
+              className="-mx-3 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card/95 px-3 py-3 shadow-sm sm:-mx-8 sm:-mt-8 sm:px-8 xl:sticky xl:top-[58px] xl:z-20 2xl:-mx-10 2xl:-mt-11 2xl:px-10"
               aria-label="PRD page navigation"
             >
               <div aria-live="polite" className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-800">Document page</p>
-                <p className="text-sm font-semibold text-slate-900">
-                  {activePage?.number ?? '01'} <span className="text-slate-400">/ {PRD_CONTENT_SECTIONS.length}</span>
-                  <span className="ml-2 font-normal text-slate-600">{activePage?.title}</span>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Document page</p>
+                <p className="text-sm font-semibold text-foreground">
+                  {activePage?.number ?? '01'} <span className="text-muted-foreground">/ {PRD_CONTENT_SECTIONS.length}</span>
+                  <span className="ml-2 font-normal text-muted-foreground">{activePage?.title}</span>
                 </p>
               </div>
               <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
@@ -873,7 +873,7 @@ export function PrdBriefEditor({
                   type="button"
                   onClick={() => goToPage(pageIndex - 1)}
                   disabled={pageIndex === 0}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-2 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   <ArrowLeft className="size-3.5" aria-hidden="true" /> Previous
                 </button>
@@ -881,25 +881,25 @@ export function PrdBriefEditor({
                   type="button"
                   onClick={() => goToPage(pageIndex + 1)}
                   disabled={pageIndex === PRD_CONTENT_SECTIONS.length - 1}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-emerald-800 px-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:px-3"
                 >
                   Next page <ArrowRight className="size-3.5" aria-hidden="true" />
                 </button>
               </div>
             </nav>
 
-            <header hidden={pageIndex !== 0} className="mb-6 border-b-2 border-slate-900 pb-4 sm:mb-10 sm:pb-6">
+            <header hidden={pageIndex !== 0} className="mb-6 border-b-2 border-input pb-4 sm:mb-10 sm:pb-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
                   BriefReady · Product Requirements Document (PRD)
                 </p>
-                <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+                <span className="rounded border border-border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
                   {model.briefId}
                 </span>
               </div>
 
               {editing ? (
-                <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="prd-title">
+                <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-muted-foreground" htmlFor="prd-title">
                   Project name
                   <input
                     id="prd-title"
@@ -910,23 +910,23 @@ export function PrdBriefEditor({
                   />
                 </label>
               ) : (
-                <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-950 sm:text-4xl">{model.title}</h1>
+                <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-4xl">{model.title}</h1>
               )}
 
-              <div className="mt-5 grid gap-x-8 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600 sm:grid-cols-3">
-                <p><strong className="text-slate-900">Document type:</strong> PRD</p>
-                <p><strong className="text-slate-900">Version:</strong> {model.version ?? 'Not available'}</p>
-                <p><strong className="text-slate-900">Review status:</strong> {model.status}</p>
-                <p><strong className="text-slate-900">Created:</strong> {model.createdAt}</p>
-                <p><strong className="text-slate-900">Last saved:</strong> {savedModel.lastSavedLabel}</p>
-                <p><strong className="text-slate-900">Tracked requirements:</strong> {model.metrics.totalRequirements}</p>
+              <div className="mt-5 grid gap-x-8 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground sm:grid-cols-3">
+                <p><strong className="text-foreground">Document type:</strong> PRD</p>
+                <p><strong className="text-foreground">Version:</strong> {model.version ?? 'Not available'}</p>
+                <p><strong className="text-foreground">Review status:</strong> {model.status}</p>
+                <p><strong className="text-foreground">Created:</strong> {model.createdAt}</p>
+                <p><strong className="text-foreground">Last saved:</strong> {savedModel.lastSavedLabel}</p>
+                <p><strong className="text-foreground">Tracked requirements:</strong> {model.metrics.totalRequirements}</p>
               </div>
             </header>
 
             {/* 01. Document information */}
             <section id="prd-document-info" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="01" title="Document information" />
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <div className="overflow-x-auto rounded-lg border border-border">
                 <table className="w-full border-collapse text-left text-sm">
                   <tbody className="divide-y divide-slate-100">
                     {[
@@ -940,8 +940,8 @@ export function PrdBriefEditor({
                       ['Source preservation rule', 'Original request text, verified source quotes, and client answers are locked read-only.'],
                     ].map(([label, value]) => (
                       <tr key={label}>
-                        <th className="w-56 bg-slate-50 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</th>
-                        <td className="px-3 py-2.5 text-slate-800">{value}</td>
+                        <th className="w-56 bg-muted px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</th>
+                        <td className="px-3 py-2.5 text-foreground">{value}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -953,16 +953,16 @@ export function PrdBriefEditor({
             <section id="prd-overview" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="02" title="Project overview" />
               {textarea('Executive summary', 'prd-overview-summary', brief.brief.overview, (value) => updateNarrative('overview', value), 4)}
-              <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50/80 p-4">
+              <div className="mt-5 rounded-lg border border-border bg-muted/80 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Original client request · preserved verbatim
                   </h3>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                     <Lock className="size-3" aria-hidden="true" /> Read-only
                   </span>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-800">
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
                   {model.originalRequest || PRD_NOT_SPECIFIED}
                 </p>
               </div>
@@ -972,20 +972,20 @@ export function PrdBriefEditor({
             <section id="prd-problem-statement" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="03" title="Problem statement and objectives" />
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-lg border border-slate-200 p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Problem statement</h3>
+                <div className="rounded-lg border border-border p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Problem statement</h3>
                   {editing ? (
                     textarea('Problem statement', 'prd-problem-statement-input', problemStatementText, setProblemStatementText, 4)
                   ) : problemStatementText ? (
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-800">{problemStatementText}</p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">{problemStatementText}</p>
                   ) : (
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
                       Not specified as a separate structured field in the generated brief. Refer to Section 02 (Executive summary and original client request).
                     </p>
                   )}
                 </div>
-                <div id="prd-objectives" className="scroll-mt-24 rounded-lg border border-slate-200 p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Objectives &amp; expected outcomes</h3>
+                <div id="prd-objectives" className="scroll-mt-24 rounded-lg border border-border p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Objectives &amp; expected outcomes</h3>
                   {editing ? (
                     textarea('Objectives · one item per line', 'prd-objectives-input', objectivesText, setObjectivesText, 4, true)
                   ) : model.objectives.length ? (
@@ -993,7 +993,7 @@ export function PrdBriefEditor({
                       <BulletList items={model.objectives} />
                     </div>
                   ) : (
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
                       Not specified as separate measurable objectives in the generated brief.
                     </p>
                   )}
@@ -1009,7 +1009,7 @@ export function PrdBriefEditor({
               ) : model.targetUsers.length ? (
                 <BulletList items={model.targetUsers} />
               ) : (
-                <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
+                <p className="rounded-lg border border-dashed border-border bg-muted/70 p-4 text-sm text-muted-foreground">
                   Not specified as a dedicated user-persona table in the available brief response. Check Section 06 for user roles explicitly mentioned in confirmed requirements.
                 </p>
               )}
@@ -1020,7 +1020,7 @@ export function PrdBriefEditor({
               <SectionHeading number="05" title="Scope and exclusions" />
               {textarea('In-scope narrative', 'prd-scope-narrative', brief.brief.scope, (value) => updateNarrative('scope', value), 5)}
               <div className="mt-5">
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Confirmed requirements in scope ({model.confirmed.length})
                 </h3>
                 <BulletList
@@ -1029,7 +1029,7 @@ export function PrdBriefEditor({
                 />
               </div>
               <div className="mt-5">
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Exclusions · out of scope</h3>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Exclusions · out of scope</h3>
                 {editing ? (
                   textarea('Out of scope exclusions · one item per line', 'prd-out-of-scope', outOfScopeText, setOutOfScopeText, 3, true)
                 ) : (
@@ -1041,33 +1041,33 @@ export function PrdBriefEditor({
             {/* 06. Functional requirements */}
             <section id="prd-requirements" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="06" title="Functional requirements" />
-              <p className="mb-4 text-sm text-slate-600">
+              <p className="mb-4 text-sm text-muted-foreground">
                 Tracked requirements are grouped by client verification status rather than inferred functional categories. Verified original client quotes and client answers are shown separately and cannot be edited here.
               </p>
 
-              <h3 className="mb-2 text-sm font-semibold text-emerald-900">Confirmed requirements ({model.confirmed.length})</h3>
+              <h3 className="mb-2 text-sm font-semibold text-success">Confirmed requirements ({model.confirmed.length})</h3>
               <RequirementTable items={model.confirmed} emptyMessage="No confirmed requirements recorded." />
 
               {model.unclear.length > 0 && (
                 <>
-                  <h3 className="mb-2 mt-6 text-sm font-semibold text-amber-900">Unclear requirements ({model.unclear.length})</h3>
+                  <h3 className="mb-2 mt-6 text-sm font-semibold text-warning-foreground">Unclear requirements ({model.unclear.length})</h3>
                   <RequirementTable items={model.unclear} emptyMessage="No unclear requirements recorded." />
                 </>
               )}
 
               {model.missing.length > 0 && (
                 <>
-                  <h3 className="mb-2 mt-6 text-sm font-semibold text-slate-800">Missing requirements / open items ({model.missing.length})</h3>
+                  <h3 className="mb-2 mt-6 text-sm font-semibold text-foreground">Missing requirements / open items ({model.missing.length})</h3>
                   <RequirementTable items={model.missing} emptyMessage="No missing requirements recorded." />
                 </>
               )}
 
               {brief.design_parameters && brief.design_parameters.length > 0 && (
-                <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                <div className="mt-6 rounded-xl border border-border bg-muted/70 p-4">
+                  <h3 className="text-sm font-semibold text-foreground">
                     Visual design choices
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-600">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Unspecified preferences are optional design-stage choices, not project requirements.
                   </p>
                   <ul className="mt-3 grid gap-2.5 sm:grid-cols-3">
@@ -1078,17 +1078,17 @@ export function PrdBriefEditor({
                           key={param.key}
                           className={`rounded-lg border p-3 text-xs ${
                             notSpecified
-                              ? 'border-slate-200 bg-white text-slate-700'
-                              : 'border-emerald-200 bg-white text-slate-800'
+                              ? 'border-border bg-card text-foreground'
+                              : 'border-border bg-card text-foreground'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <span className="font-semibold text-slate-900">{param.label}</span>
+                            <span className="font-semibold text-foreground">{param.label}</span>
                             <span
                               className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                                 notSpecified
-                                  ? 'border-slate-200 bg-slate-50 text-slate-700'
-                                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                  ? 'border-border bg-muted text-foreground'
+                                  : 'border-success bg-success-soft text-success'
                               }`}
                             >
                               {notSpecified ? 'Optional later' : 'Confirmed'}
@@ -1118,7 +1118,7 @@ export function PrdBriefEditor({
               ) : model.nonFunctionalRequirements.length ? (
                 <BulletList items={model.nonFunctionalRequirements} />
               ) : (
-                <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-600">
+                <p className="rounded-lg border border-dashed border-border bg-muted/70 p-4 text-sm text-muted-foreground">
                   Not separately classified in the generated brief. No performance targets, uptime SLAs, security standards, or compliance requirements have been inferred.
                 </p>
               )}
@@ -1143,9 +1143,9 @@ export function PrdBriefEditor({
               ) : model.featuresAndModules.length ? (
                 <BulletList items={model.featuresAndModules} />
               ) : (
-                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-sm font-medium text-slate-700">{PRD_PENDING}</p>
-                  <p className="mt-1 text-sm text-slate-500">
+                <div className="rounded-lg border border-dashed border-border bg-muted/70 p-4">
+                  <p className="text-sm font-medium text-foreground">{PRD_PENDING}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Detailed screen specs, edge cases, and business rules are not separately stored. Refer strictly to the confirmed requirements in Section 06 and deliverables in Section 10.
                   </p>
                 </div>
@@ -1158,9 +1158,9 @@ export function PrdBriefEditor({
               {editing ? (
                 textarea('Deliverables checklist · one item per line', 'prd-deliverables', deliverablesText, setDeliverablesText, 4, true)
               ) : model.deliverables.length ? (
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <div className="overflow-x-auto rounded-lg border border-border">
                   <table className="w-full border-collapse text-left text-sm">
-                    <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <thead className="bg-muted text-[11px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="w-20 px-3 py-2 font-semibold">ID</th>
                         <th className="px-3 py-2 font-semibold">Deliverable</th>
@@ -1169,15 +1169,15 @@ export function PrdBriefEditor({
                     <tbody className="divide-y divide-slate-100">
                       {model.deliverables.map((item, idx) => (
                         <tr key={`${idx}-${item}`}>
-                          <td className="px-3 py-2.5 font-mono text-xs text-slate-500">DEL-{String(idx + 1).padStart(2, '0')}</td>
-                          <td className="px-3 py-2.5 text-slate-800">{item}</td>
+                          <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">DEL-{String(idx + 1).padStart(2, '0')}</td>
+                          <td className="px-3 py-2.5 text-foreground">{item}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">Not specified — no deliverables recorded.</p>
+                <p className="text-sm text-muted-foreground">Not specified — no deliverables recorded.</p>
               )}
             </section>
 
@@ -1187,9 +1187,9 @@ export function PrdBriefEditor({
               {editing ? (
                 textarea('Acceptance criteria · one criterion per line', 'prd-criteria', criteriaText, setCriteriaText, 4, true)
               ) : model.acceptanceCriteria.length ? (
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <div className="overflow-x-auto rounded-lg border border-border">
                   <table className="w-full border-collapse text-left text-sm">
-                    <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <thead className="bg-muted text-[11px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="w-20 px-3 py-2 font-semibold">ID</th>
                         <th className="px-3 py-2 font-semibold">Verification criterion</th>
@@ -1198,15 +1198,15 @@ export function PrdBriefEditor({
                     <tbody className="divide-y divide-slate-100">
                       {model.acceptanceCriteria.map((item, idx) => (
                         <tr key={`${idx}-${item}`}>
-                          <td className="px-3 py-2.5 font-mono text-xs text-slate-500">AC-{String(idx + 1).padStart(2, '0')}</td>
-                          <td className="px-3 py-2.5 text-slate-800">{item}</td>
+                          <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">AC-{String(idx + 1).padStart(2, '0')}</td>
+                          <td className="px-3 py-2.5 text-foreground">{item}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">Pending clarification — no acceptance criteria recorded.</p>
+                <p className="text-sm text-muted-foreground">Pending clarification — no acceptance criteria recorded.</p>
               )}
             </section>
 
@@ -1222,15 +1222,15 @@ export function PrdBriefEditor({
               ) : (
                 <div className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-lg border border-slate-200 p-4">
-                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Confirmed technical requirements</h3>
+                    <div className="rounded-lg border border-border p-4">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Confirmed technical requirements</h3>
                       <BulletList
                         items={model.technicalRequirements}
                         empty="Not specified in the generated brief."
                       />
                     </div>
-                    <div className="rounded-lg border border-slate-200 p-4">
-                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Dependencies</h3>
+                    <div className="rounded-lg border border-border p-4">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Dependencies</h3>
                       <BulletList
                         items={model.dependencies}
                         empty="Not specified in the generated brief."
@@ -1238,12 +1238,12 @@ export function PrdBriefEditor({
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
+                  <div className="rounded-lg border border-warning bg-warning-soft/60 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-900">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-warning-foreground">
                         Assumptions · separated from confirmed scope
                       </h3>
-                      <span className="rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                      <span className="rounded-full border border-warning bg-card px-2.5 py-0.5 text-[11px] font-semibold text-warning-foreground">
                         Not confirmed requirements
                       </span>
                     </div>
@@ -1257,13 +1257,13 @@ export function PrdBriefEditor({
                 </div>
               )}
 
-              <div className="mt-5 rounded-lg border border-violet-200 bg-violet-50/70 p-4">
+              <div className="mt-5 rounded-lg border border-info bg-info-soft/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-950">
-                    <Sparkles className="size-4 text-violet-700" aria-hidden="true" />
+                  <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-info">
+                    <Sparkles className="size-4 text-info" aria-hidden="true" />
                     Technology options for the freelancer · advisory only
                   </h3>
-                  <span className="rounded-full border border-violet-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-violet-800">
+                  <span className="rounded-full border border-info bg-card px-2.5 py-0.5 text-[11px] font-semibold text-info">
                     Not confirmed scope
                   </span>
                   {!readOnly && (
@@ -1271,28 +1271,28 @@ export function PrdBriefEditor({
                       type="button"
                       onClick={() => void generateTechnologySuggestions()}
                       disabled={generatingTechnologySuggestions || saving || hasUnsavedChanges}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-violet-300 bg-white px-2.5 text-xs font-semibold text-violet-900 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-info bg-card px-2.5 text-xs font-semibold text-info hover:bg-info-soft disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {generatingTechnologySuggestions ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
                       {generatingTechnologySuggestions ? 'Generating options…' : model.technicalSuggestions.length ? 'Refresh options' : 'Suggest technologies'}
                     </button>
                   )}
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-violet-900">These candidates are never added to confirmed requirements automatically. The freelancer should check suitability and discuss any scope or cost impact with the client.</p>
+                <p className="mt-2 text-xs leading-relaxed text-info">These candidates are never added to confirmed requirements automatically. The freelancer should check suitability and discuss any scope or cost impact with the client.</p>
                 {technologySuggestionError && <p role="alert" className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{technologySuggestionError}</p>}
                 {model.technicalSuggestions.length ? (
-                  <ul className="mt-3 space-y-2 text-sm text-violet-950">
+                  <ul className="mt-3 space-y-2 text-sm text-info">
                     {model.technicalSuggestions.map((item, index) => (
-                      <li key={`${index}-${item}`} className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-violet-200/80 bg-white/80 px-3 py-2">
+                      <li key={`${index}-${item}`} className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-info/80 bg-card/80 px-3 py-2">
                         <span>{item}</span>
-                        <span className="shrink-0 rounded bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-900">
+                        <span className="shrink-0 rounded bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info">
                           Optional candidate; validate fit with the client
                         </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-sm text-violet-900">
+                  <p className="mt-2 text-sm text-info">
                     No project-specific technology options have been generated. The AI leaves this empty when it cannot identify a useful, relevant candidate.
                   </p>
                 )}
@@ -1303,9 +1303,9 @@ export function PrdBriefEditor({
             <section id="prd-decisions" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="13" title="Open decisions" />
               {model.unresolved.length ? (
-                <div className="responsive-table rounded-lg border border-amber-200">
+                <div className="responsive-table rounded-lg border border-warning">
                   <table role="table" className="w-full border-collapse text-left text-sm">
-                    <thead role="rowgroup" className="bg-amber-50/80 text-[11px] uppercase tracking-wider text-amber-900">
+                    <thead role="rowgroup" className="bg-warning-soft/80 text-[11px] uppercase tracking-wider text-warning-foreground">
                       <tr role="row">
                         <th role="columnheader" className="w-24 px-3 py-2 font-semibold">Req ID</th>
                         <th role="columnheader" className="px-3 py-2 font-semibold">Open decision</th>
@@ -1313,25 +1313,25 @@ export function PrdBriefEditor({
                         <th role="columnheader" className="px-3 py-2 font-semibold">Reason</th>
                       </tr>
                     </thead>
-                    <tbody role="rowgroup" className="divide-y divide-amber-100 bg-white">
+                    <tbody role="rowgroup" className="divide-y divide-amber-100 bg-card">
                       {model.unresolved.map((item) => (
                         <tr role="row" key={item.requirement_id} className="align-top">
-                          <td role="cell" className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-600">{item.requirement_id}</td>
-                          <td role="cell" data-label="Open decision" className="px-3 py-2.5 font-medium text-slate-900">{item.description}</td>
+                          <td role="cell" className="px-3 py-2.5 font-mono text-xs font-semibold text-muted-foreground">{item.requirement_id}</td>
+                          <td role="cell" data-label="Open decision" className="px-3 py-2.5 font-medium text-foreground">{item.description}</td>
                           <td role="cell" data-label="Status" className="px-3 py-2.5">
-                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-amber-900">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-warning bg-warning-soft px-2.5 py-0.5 text-xs font-semibold capitalize text-warning-foreground">
                               <AlertTriangle className="size-3" aria-hidden="true" />
                               {item.status} · {item.skipped ? 'skipped' : 'pending'}
                             </span>
                           </td>
-                          <td role="cell" data-label="Reason" className="px-3 py-2.5 text-slate-600">{item.reason}</td>
+                          <td role="cell" data-label="Reason" className="px-3 py-2.5 text-muted-foreground">{item.reason}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">No unresolved decisions are recorded.</p>
+                <p className="text-sm text-muted-foreground">No unresolved decisions are recorded.</p>
               )}
               {editing && (
                 <ReadOnlyNote text="Unresolved decisions cannot be marked resolved via text edits. Update answers in the clarification session." />
@@ -1341,40 +1341,40 @@ export function PrdBriefEditor({
             {/* 14. Client answers */}
             <section id="prd-client-answers" className="prd-section mb-10 scroll-mt-24">
               <SectionHeading number="14" title="Client answers" />
-              <p className="mb-3 text-xs text-slate-500">
+              <p className="mb-3 text-xs text-muted-foreground">
                 Explicit client responses collected during clarification, presented separately from original request quotes.
               </p>
               {model.clientAnswersDetailed.length ? (
-                <div className="responsive-table rounded-lg border border-sky-200">
+                <div className="responsive-table rounded-lg border border-info">
                   <table role="table" className="w-full border-collapse text-left text-sm">
-                    <thead role="rowgroup" className="bg-sky-50/80 text-[11px] uppercase tracking-wider text-sky-900">
+                    <thead role="rowgroup" className="bg-info-soft/80 text-[11px] uppercase tracking-wider text-info">
                       <tr role="row">
                         <th role="columnheader" className="w-28 px-3 py-2 font-semibold">Ref ID</th>
                         <th role="columnheader" className="px-3 py-2 font-semibold">Clarification question</th>
                         <th role="columnheader" className="px-3 py-2 font-semibold">Recorded client answer</th>
                       </tr>
                     </thead>
-                    <tbody role="rowgroup" className="divide-y divide-sky-100 bg-white">
+                    <tbody role="rowgroup" className="divide-y divide-sky-100 bg-card">
                       {model.clientAnswersDetailed.map((item, index) => (
                         <tr role="row" key={`${item.questionId ?? item.relatedRequirementId ?? 'ans'}-${index}`} className="align-top">
-                          <td role="cell" className="px-3 py-2.5 font-mono text-xs text-slate-600">
+                          <td role="cell" className="px-3 py-2.5 font-mono text-xs text-muted-foreground">
                             {item.questionId || item.relatedRequirementId || `Q-${index + 1}`}
                           </td>
-                          <td role="cell" data-label="Clarification question" className="px-3 py-2.5 text-slate-700">
-                            <p className="font-medium text-slate-900">{item.question}</p>
+                          <td role="cell" data-label="Clarification question" className="px-3 py-2.5 text-foreground">
+                            <p className="font-medium text-foreground">{item.question}</p>
                             {item.historyCount > 0 && (
-                              <span className="mt-1 inline-block text-[11px] text-slate-500">
+                              <span className="mt-1 inline-block text-[11px] text-muted-foreground">
                                 {item.historyCount} prior answer revision{item.historyCount === 1 ? '' : 's'}
                               </span>
                             )}
                           </td>
-                          <td role="cell" data-label="Recorded client answer" className="px-3 py-2.5 whitespace-pre-wrap font-medium text-sky-950">
+                          <td role="cell" data-label="Recorded client answer" className="px-3 py-2.5 whitespace-pre-wrap font-medium text-info">
                             {item.skipped ? (
-                              <span className="text-slate-500">Skipped by client</span>
+                              <span className="text-muted-foreground">Skipped by client</span>
                             ) : item.selectedOptions.length ? (
                               <div className="flex flex-wrap gap-1.5">
                                 {item.selectedOptions.map((option) => (
-                                  <span key={option} className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900">{option}</span>
+                                  <span key={option} className="inline-flex rounded-full border border-border bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">{option}</span>
                                 ))}
                               </div>
                             ) : item.answer}
@@ -1385,14 +1385,14 @@ export function PrdBriefEditor({
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">No client answers are recorded.</p>
+                <p className="text-sm text-muted-foreground">No client answers are recorded.</p>
               )}
             </section>
 
             {/* 15. Approval and version history */}
             <section id="prd-approvals" className="prd-section scroll-mt-24">
               <SectionHeading number="15" title="Approval and version history" />
-              <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <div className="overflow-x-auto rounded-lg border border-border">
                 <table className="w-full border-collapse text-left text-sm">
                   <tbody className="divide-y divide-slate-100">
                     {[
@@ -1403,8 +1403,8 @@ export function PrdBriefEditor({
                       ['Last saved timestamp', savedModel.lastSavedLabel],
                     ].map(([label, value]) => (
                       <tr key={label}>
-                        <th className="w-56 bg-slate-50 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</th>
-                        <td className="px-3 py-2.5 text-slate-800">{value}</td>
+                        <th className="w-56 bg-muted px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</th>
+                        <td className="px-3 py-2.5 text-foreground">{value}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1412,43 +1412,43 @@ export function PrdBriefEditor({
               </div>
 
               <div className="mt-5">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Change history</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Change history</h3>
                 {model.changeHistory.length ? (
-                  <ul className="mt-2 divide-y rounded-lg border border-slate-200 bg-white text-xs">
+                  <ul className="mt-2 divide-y rounded-lg border border-border bg-card text-xs">
                     {[...model.changeHistory].reverse().map((entry) => (
                       <li key={`${entry.revision}-${entry.changed_at}`} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5">
                         <div>
-                          <p className="font-semibold text-slate-900">
+                          <p className="font-semibold text-foreground">
                             Rev {entry.revision} · {entry.summary}
                           </p>
-                          <p className="mt-0.5 text-slate-500">
+                          <p className="mt-0.5 text-muted-foreground">
                             Changed by {entry.actor_name} ({entry.actor_role}) · Sections: {entry.sections_changed.join(', ')}
                           </p>
                         </div>
-                        <span className="font-mono text-[11px] text-slate-500">
+                        <span className="font-mono text-[11px] text-muted-foreground">
                           {new Date(entry.changed_at).toLocaleString()}
                         </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-1 text-sm text-slate-500">No detailed edit history is recorded yet.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">No detailed edit history is recorded yet.</p>
                 )}
               </div>
 
               <div className="mt-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Previous brief versions</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Previous brief versions</h3>
                 {versionHistory.length ? (
-                  <ul className="mt-2 list-disc pl-5 text-sm text-slate-700">
+                  <ul className="mt-2 list-disc pl-5 text-sm text-foreground">
                     {versionHistory.map((id) => <li key={id} className="font-mono text-xs">{id}</li>)}
                   </ul>
                 ) : (
-                  <p className="mt-1 text-sm text-slate-500">No previous versions are recorded.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">No previous versions are recorded.</p>
                 )}
               </div>
             </section>
 
-            <footer className="mt-10 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
+            <footer className="mt-10 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
               Source client requests, verified evidence quotes, requirement statuses, and client answers are presented exactly as stored. Neither AI recommendations nor unresolved decisions constitute approved project scope.
             </footer>
           </article>

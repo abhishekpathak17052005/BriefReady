@@ -1,0 +1,85 @@
+.br-pr-track {
+  position: relative;
+  width: 100%;
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.br-pr-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: clamp(4rem, 9vw, 6.5rem);
+}
+
+@media (min-width: 1024px) and (min-height: 640px) {
+  .br-pr-track--sticky {
+    min-height: 240svh;
+  }
+
+  .br-pr-track--sticky .br-pr-stage {
+    position: sticky;
+    top: 4rem;
+    min-height: calc(100svh - 4rem);
+  }
+}
+
+.br-pr-rail-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.br-pr-line-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 19px;
+  height: 2px;
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.br-pr-line-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 19px;
+  height: 2px;
+  background: var(--primary);
+  border-radius: 999px;
+  transform-origin: left center;
+}
+
+.br-pr-bead {
+  position: absolute;
+  top: 15px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  box-shadow: 0 0 0 4px var(--secondary);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+@media (max-width: 1023px) {
+  .br-pr-line-bg,
+  .br-pr-line-fill,
+  .br-pr-bead {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .br-pr-track--sticky {
+    min-height: auto;
+  }
+
+  .br-pr-track--sticky .br-pr-stage {
+    position: relative;
+    top: auto;
+    min-height: auto;
+  }
+}

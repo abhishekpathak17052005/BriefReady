@@ -21,13 +21,13 @@ import {
 function providerStatusBadge(status: PrivacyAiProviderItem['status']): string {
   switch (status) {
     case 'Active':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-900'
+      return 'border-success bg-success-soft text-success'
     case 'When configured':
-      return 'border-sky-200 bg-sky-50 text-sky-900'
+      return 'border-info bg-info-soft text-info'
     case 'Optional':
-      return 'border-amber-200 bg-amber-50 text-amber-900'
+      return 'border-warning bg-warning-soft text-warning-foreground'
     case 'Disabled by default':
-      return 'border-slate-200 bg-slate-100 text-slate-700'
+      return 'border-border bg-muted text-foreground'
   }
 }
 
@@ -436,7 +436,7 @@ export default function PrivacyAiPage() {
                 )}
 
                 {section.callout && (
-                  <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-warning-soft/60 px-4 py-3 text-sm text-warning-foreground">
+                  <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-warning bg-warning-soft/60 px-4 py-3 text-sm text-warning-foreground">
                     <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     <p className="leading-relaxed">{section.callout}</p>
                   </div>

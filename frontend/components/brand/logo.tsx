@@ -40,7 +40,7 @@ export function Logo({ subtitle = true, tone = 'light', className }: LogoProps) 
         <span
           className={cn(
             'text-[15px] font-bold tracking-tight',
-            tone === 'dark' ? 'text-white' : 'text-[#075B46]',
+            tone === 'dark' ? 'text-white' : 'text-primary',
           )}
         >
           BriefReady

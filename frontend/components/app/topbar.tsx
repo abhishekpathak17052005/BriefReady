@@ -167,7 +167,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
   const showPeriodFilter = role === 'CLIENT' && pathname === '/dashboard'
 
   return (
-    <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-1.5 border-b border-border px-2 shadow-[0_2px_16px_rgba(11,93,69,0.04)] sm:gap-3 sm:px-5 md:px-7">
+    <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-1.5 border-b border-border px-2 shadow-[0_2px_16px_rgba(23,36,59,0.04)] sm:gap-3 sm:px-5 md:px-7">
       <button ref={mobileTrigger} type="button" onClick={onOpenMobile} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted lg:hidden" aria-label="Open menu" aria-controls="workspace-navigation" aria-expanded={mobileOpen}>
         <Menu className="size-5" />
       </button>
@@ -184,7 +184,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
               {pathname === '/dashboard' ? 'BriefReady' : 'Overview'}
             </Link>
           </li>
-          <li className="hidden text-border sm:block" aria-hidden="true">
+          <li className="hidden text-muted-foreground sm:block" aria-hidden="true">
             /
           </li>
           <li className="truncate font-semibold" aria-current="page">
@@ -260,7 +260,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
             aria-label={`Project chat, ${chatUnreadCount} unread`}
             className={cn(
               'relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-muted-foreground hover:bg-muted',
-              isCostEstimate && 'border border-emerald-200 bg-emerald-50 text-sm font-semibold text-emerald-900 sm:px-3',
+              isCostEstimate && 'border border-border bg-accent text-sm font-semibold text-accent-foreground sm:px-3',
             )}
           >
             <MessageSquare className="size-5" aria-hidden="true" />
@@ -340,8 +340,8 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
                         type="button"
                         onClick={() => void handleNotificationClick(n)}
                         className={cn(
-                          'flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-xs leading-relaxed transition hover:bg-white/75',
-                          !n.is_read && 'bg-emerald-50/60',
+                          'flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-xs leading-relaxed transition hover:bg-card/75',
+                          !n.is_read && 'bg-accent/60',
                         )}
                       >
                         <span

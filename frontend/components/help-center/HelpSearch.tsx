@@ -35,7 +35,7 @@ export function HelpSearch({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="h-11 w-full rounded-xl border border-border/80 bg-white/90 pl-10 pr-24 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="h-11 w-full rounded-xl border border-border/80 bg-card/90 pl-10 pr-24 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         />
         {hasQuery ? (
           <button

@@ -142,7 +142,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           title={collapsed ? label : undefined}
           className={cn(
             'relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors lg:min-h-0 lg:text-[13px]',
-            active ? 'font-semibold text-primary' : 'text-foreground/85 hover:bg-muted/70',
+            active ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent',
             collapsed && 'lg:justify-center lg:px-0',
           )}
         >
@@ -150,7 +150,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
             <motion.span
               layoutId="sidebar-active-pill"
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              className="absolute inset-0 rounded-lg border border-brand/20 bg-sidebar-accent/90 shadow-xs"
+              className="absolute inset-0 rounded-lg border border-sidebar-primary bg-sidebar-primary shadow-xs"
             />
           )}
           <Icon className="relative z-10 size-4 shrink-0" aria-hidden="true" />
@@ -161,7 +161,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
                 'relative z-10 flex min-w-5 h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
                 item.count === 'pendingRequests'
                   ? 'bg-brand text-brand-foreground'
-                  : 'bg-muted text-foreground/80',
+                  : 'bg-sidebar-accent text-sidebar-foreground',
                 collapsed && 'lg:hidden',
               )}
             >
@@ -199,7 +199,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           }
         }}
         className={cn(
-          'glass-chrome fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100%-2rem))] shrink-0 flex-col border-r border-white/75 bg-white/95 shadow-[4px_0_24px_rgba(11,93,69,0.04)] transition-transform lg:visible lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0',
+          'workspace-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100%-2rem))] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[4px_0_24px_rgba(23,36,59,0.04)] transition-transform lg:visible lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0',
           mobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
           collapsed ? 'lg:w-[68px]' : 'lg:w-[238px]',
         )}
@@ -207,11 +207,11 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       >
         <div className="flex h-[58px] shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
           <Link href="/" onClick={onCloseMobile} aria-label="BriefReady home" className={cn(collapsed && 'lg:hidden')}>
-            <Logo />
+            <Logo tone="dark" />
           </Link>
           {collapsed && (
             <Link href="/" aria-label="BriefReady home" className="hidden lg:mx-auto lg:block">
-              <LogoMark />
+              <LogoMark tone="dark" />
             </Link>
           )}
           <Button
@@ -219,22 +219,22 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
             variant="ghost"
             size="icon"
             onClick={onToggleCollapse}
-            className={cn('hidden text-muted-foreground lg:inline-flex', collapsed && 'lg:hidden')}
+            className={cn('hidden text-sidebar-foreground lg:inline-flex', collapsed && 'lg:hidden')}
             aria-label="Collapse sidebar"
           >
             <PanelLeftClose className="size-5" />
           </Button>
-          <Button ref={closeButton} type="button" variant="ghost" size="icon" onClick={onCloseMobile} className="text-muted-foreground lg:hidden" aria-label="Close menu">
+          <Button ref={closeButton} type="button" variant="ghost" size="icon" onClick={onCloseMobile} className="text-sidebar-foreground lg:hidden" aria-label="Close menu">
             <X className="size-5" />
           </Button>
         </div>
 
         <nav className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3.5" aria-label="Main">
-          <p className={cn('mb-1.5 px-2.5 text-xs font-semibold text-muted-foreground', collapsed && 'lg:sr-only')}>
+          <p className={cn('mb-1.5 px-2.5 text-xs font-semibold text-sidebar-foreground', collapsed && 'lg:sr-only')}>
             {role === 'ADMIN' ? 'Admin menu' : isClient ? 'Client menu' : 'Freelancer menu'}
           </p>
           <ul className="flex flex-col gap-1">{navigation.map(renderItem)}</ul>
-          <p className={cn('mb-1.5 mt-5 px-2.5 text-xs font-semibold text-muted-foreground', collapsed && 'lg:sr-only')}>
+          <p className={cn('mb-1.5 mt-5 px-2.5 text-xs font-semibold text-sidebar-foreground', collapsed && 'lg:sr-only')}>
             Account
           </p>
           <ul className="flex flex-col gap-1">{ACCOUNT_NAV.map(renderItem)}</ul>
@@ -343,8 +343,8 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
             aria-label={`${displayName}, ${displayRole} — Account menu`}
             title={collapsed ? `${displayName} — Account menu` : undefined}
             className={cn(
-              'flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              accountMenuOpen && 'bg-muted',
+              'flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              accountMenuOpen && 'bg-sidebar-accent',
               collapsed && 'lg:justify-center lg:px-0',
             )}
           >
@@ -357,13 +357,13 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
               {initials(displayName)}
             </span>
             <span className={cn('min-w-0 flex-1', collapsed && 'lg:sr-only')}>
-              <span className="block truncate text-[13px] font-semibold leading-tight text-foreground">{displayName}</span>
-              <span className="mt-0.5 block truncate text-[11px] leading-tight text-muted-foreground">{displayRole}</span>
+              <span className="block truncate text-[13px] font-semibold leading-tight text-sidebar-foreground">{displayName}</span>
+              <span className="mt-0.5 block truncate text-[11px] leading-tight text-sidebar-foreground">{displayRole}</span>
             </span>
             <ChevronUp
               className={cn(
-                'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
-                accountMenuOpen && 'rotate-180 text-primary',
+                'size-4 shrink-0 text-sidebar-foreground transition-transform duration-200',
+                accountMenuOpen && 'rotate-180 text-sidebar-ring',
                 collapsed && 'lg:hidden',
               )}
               aria-hidden="true"

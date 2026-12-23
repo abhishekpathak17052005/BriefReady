@@ -367,8 +367,8 @@ export function ProjectProgressWorkspace() {
   if (loading) {
     return (
       <div className="mx-auto max-w-6xl py-10">
-        <div className="flex items-center gap-3 rounded-2xl border bg-white p-6 text-sm text-neutral-600 shadow-sm">
-          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+        <div className="flex items-center gap-3 rounded-2xl border bg-card p-6 text-sm text-muted-foreground shadow-sm">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
           Loading Project Progress workspace...
         </div>
       </div>
@@ -378,10 +378,10 @@ export function ProjectProgressWorkspace() {
   if (!detail) {
     return (
       <div className="mx-auto max-w-4xl space-y-4 py-10">
-        <Link href="/dashboard/project-progress" className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:underline">
+        <Link href="/dashboard/project-progress" className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Project Progress
         </Link>
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+        <div className="rounded-2xl border border-destructive bg-destructive-soft p-6 text-sm text-destructive">
           {detailError || error || 'This project has not entered active execution yet.'}
         </div>
       </div>
@@ -391,53 +391,53 @@ export function ProjectProgressWorkspace() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-12">
       <div className="flex items-center justify-between">
-        <Link href="/dashboard/project-progress" className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 hover:underline">
+        <Link href="/dashboard/project-progress" className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
           <ArrowLeft className="h-3.5 w-3.5" /> All Active Projects
         </Link>
-        <span className="text-xs text-neutral-500">Execution ID: {detail.execution_id}</span>
+        <span className="text-xs text-muted-foreground">Execution ID: {detail.execution_id}</span>
       </div>
 
       {/* Persistent Project Header */}
-      <header className="rounded-2xl border border-emerald-900/10 bg-white p-6 shadow-sm">
+      <header className="rounded-2xl border border-primary/10 bg-card p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-primary">
                 {detail.status.replaceAll('_', ' ')}
               </span>
               {detail.agreement_reference && (
-                <span className="text-xs font-medium text-neutral-500">
+                <span className="text-xs font-medium text-muted-foreground">
                   Agreement: {detail.agreement_reference} (v{detail.agreement_version})
                 </span>
               )}
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-neutral-900">
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
               {detail.project_title}
             </h1>
-            <p className="mt-1 text-xs text-neutral-600">
-              Client: <strong className="text-neutral-900">{detail.client_name || 'Client'}</strong> · Freelancer:{' '}
-              <strong className="text-neutral-900">{detail.freelancer_name || 'Freelancer'}</strong>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Client: <strong className="text-foreground">{detail.client_name || 'Client'}</strong> · Freelancer:{' '}
+              <strong className="text-foreground">{detail.freelancer_name || 'Freelancer'}</strong>
             </p>
           </div>
 
           <div className="flex flex-wrap gap-3 text-xs">
-            <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2">
-              <p className="text-neutral-500">Start Date</p>
-              <p className="mt-0.5 font-semibold text-neutral-900">{detail.planned_start_date || 'Upon execution'}</p>
+            <div className="rounded-xl border border-border bg-muted px-3.5 py-2">
+              <p className="text-muted-foreground">Start Date</p>
+              <p className="mt-0.5 font-semibold text-foreground">{detail.planned_start_date || 'Upon execution'}</p>
             </div>
-            <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2">
-              <p className="text-neutral-500">Agreed Completion</p>
-              <p className="mt-0.5 font-semibold text-neutral-900">{detail.planned_completion_date || 'Per schedule'}</p>
+            <div className="rounded-xl border border-border bg-muted px-3.5 py-2">
+              <p className="text-muted-foreground">Agreed Completion</p>
+              <p className="mt-0.5 font-semibold text-foreground">{detail.planned_completion_date || 'Per schedule'}</p>
             </div>
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2">
-              <p className="text-emerald-800">Overall Progress</p>
-              <p className="mt-0.5 font-bold text-emerald-950">{detail.total_progress}%</p>
+            <div className="rounded-xl border border-border bg-accent px-3.5 py-2">
+              <p className="text-primary">Overall Progress</p>
+              <p className="mt-0.5 font-bold text-accent-foreground">{detail.total_progress}%</p>
             </div>
           </div>
         </div>
 
         {/* Workspace Tabs */}
-        <nav className="mt-5 flex flex-wrap gap-1.5 border-t border-neutral-100 pt-4" aria-label="Workspace sections">
+        <nav className="mt-5 flex flex-wrap gap-1.5 border-t border-border pt-4" aria-label="Workspace sections">
           {TABS.map((t) => (
             <button
               key={t.key}
@@ -445,13 +445,13 @@ export function ProjectProgressWorkspace() {
               onClick={() => setActiveTab(t.key)}
               className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                 activeTab === t.key
-                  ? 'bg-emerald-800 text-white'
-                  : 'bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted text-foreground hover:bg-muted'
               }`}
             >
               {t.label}
               {t.key === 'chat' && detail.unread_chat_count > 0 && (
-                <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-bold text-neutral-950">
+                <span className="ml-1.5 rounded-full bg-warning-soft px-1.5 py-0.2 text-[10px] font-bold text-foreground">
                   {detail.unread_chat_count}
                 </span>
               )}
@@ -469,15 +469,15 @@ export function ProjectProgressWorkspace() {
           role={activationStatus.timeline_operation_status === 'FAILED' && role === 'FREELANCER' ? 'alert' : 'status'}
           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             activationStatus.timeline_operation_status === 'FAILED' && role === 'FREELANCER'
-              ? 'border-amber-300 bg-amber-50 text-amber-950'
-              : 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+              ? 'border-warning bg-warning-soft text-warning-foreground'
+              : 'border-border bg-accent/70 text-accent-foreground'
           }`}
         >
           <div className="flex items-center gap-2.5">
             {activationStatus.timeline_operation_status === 'QUEUED' || activationStatus.timeline_operation_status === 'PROCESSING' ? (
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-800" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
             ) : (
-              <RefreshCw className="h-4 w-4 shrink-0 text-amber-800" aria-hidden="true" />
+              <RefreshCw className="h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
             )}
             <div>
               <p className="font-semibold">
@@ -518,7 +518,7 @@ export function ProjectProgressWorkspace() {
                   setRetryingTimeline(false)
                 }
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
             >
               {retryingTimeline ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
               {retryingTimeline ? 'Retrying...' : 'Retry Timeline Generation'}
@@ -527,12 +527,12 @@ export function ProjectProgressWorkspace() {
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="rounded-xl border border-destructive bg-destructive-soft px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       )}
       {notice && (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <div role="status" className="rounded-xl border border-success bg-success-soft px-4 py-3 text-sm text-success">
           {notice}
         </div>
       )}
@@ -540,52 +540,52 @@ export function ProjectProgressWorkspace() {
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold text-neutral-600">Phase Delivery</p>
-            <p className="mt-2 text-2xl font-bold text-neutral-900">
+          <div className="rounded-2xl border bg-card p-5 shadow-sm">
+            <p className="text-xs font-semibold text-muted-foreground">Phase Delivery</p>
+            <p className="mt-2 text-2xl font-bold text-foreground">
               {detail.completed_phases} / {detail.total_phases} Phases
             </p>
-            <p className="mt-1 text-xs text-neutral-600">
+            <p className="mt-1 text-xs text-muted-foreground">
               Active: {detail.current_active_phase || 'All phases completed'}
             </p>
             <button
               type="button"
               onClick={() => setActiveTab('timeline')}
-              className="mt-4 text-xs font-semibold text-emerald-800 hover:underline"
+              className="mt-4 text-xs font-semibold text-primary hover:underline"
             >
               Open Timeline &rarr;
             </button>
           </div>
 
-          <div className="rounded-2xl border bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold text-neutral-600">Financial Summary</p>
-            <p className="mt-2 text-2xl font-bold text-neutral-900">
+          <div className="rounded-2xl border bg-card p-5 shadow-sm">
+            <p className="text-xs font-semibold text-muted-foreground">Financial Summary</p>
+            <p className="mt-2 text-2xl font-bold text-foreground">
               {detail.currency} {detail.amount_paid.toLocaleString()} / {detail.total_agreed_amount.toLocaleString()}
             </p>
-            <p className="mt-1 text-xs text-neutral-600">
+            <p className="mt-1 text-xs text-muted-foreground">
               Pending: {detail.currency} {detail.amount_pending.toLocaleString()}
             </p>
             <button
               type="button"
               onClick={() => setActiveTab('payments')}
-              className="mt-4 text-xs font-semibold text-emerald-800 hover:underline"
+              className="mt-4 text-xs font-semibold text-primary hover:underline"
             >
               Open Milestone Payments &rarr;
             </button>
           </div>
 
-          <div className="rounded-2xl border bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold text-neutral-600">Deliverables &amp; Chat</p>
-            <p className="mt-2 text-2xl font-bold text-neutral-900">
+          <div className="rounded-2xl border bg-card p-5 shadow-sm">
+            <p className="text-xs font-semibold text-muted-foreground">Deliverables &amp; Chat</p>
+            <p className="mt-2 text-2xl font-bold text-foreground">
               {detail.submissions.length} Submissions
             </p>
-            <p className="mt-1 text-xs text-neutral-600">
+            <p className="mt-1 text-xs text-muted-foreground">
               {detail.unread_chat_count} unread messages
             </p>
             <button
               type="button"
               onClick={() => setActiveTab('deliverables')}
-              className="mt-4 text-xs font-semibold text-emerald-800 hover:underline"
+              className="mt-4 text-xs font-semibold text-primary hover:underline"
             >
               Open Deliverables &rarr;
             </button>
@@ -604,14 +604,14 @@ export function ProjectProgressWorkspace() {
             onPhaseChange={() => void loadAll(true)}
           />
 
-          <section className="rounded-2xl border bg-white p-5 shadow-sm">
-            <h2 className="text-base font-bold text-neutral-900">Agreed Milestone Schedule</h2>
-            <p className="mt-1 text-xs text-neutral-600">
+          <section className="rounded-2xl border bg-card p-5 shadow-sm">
+            <h2 className="text-base font-bold text-foreground">Agreed Milestone Schedule</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
               Derived directly from executed agreement {detail.agreement_reference || detail.agreement_id}.
             </p>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b text-neutral-500">
+                <thead className="border-b text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-3">Milestone</th>
                     <th className="py-2 pr-3">Linked Phase</th>
@@ -624,14 +624,14 @@ export function ProjectProgressWorkspace() {
                 <tbody className="divide-y">
                   {detail.milestones.map((m) => (
                     <tr key={m.milestone_id}>
-                      <td className="py-3 pr-3 font-semibold text-neutral-900">{m.title}</td>
-                      <td className="py-3 pr-3 text-neutral-600">{m.phase_id || '—'}</td>
-                      <td className="py-3 pr-3 text-neutral-600">{m.due_condition}</td>
-                      <td className="py-3 pr-3 text-neutral-600">{m.due_date || 'Upon condition'}</td>
-                      <td className="py-3 pr-3 text-right font-semibold text-neutral-900">
+                      <td className="py-3 pr-3 font-semibold text-foreground">{m.title}</td>
+                      <td className="py-3 pr-3 text-muted-foreground">{m.phase_id || '—'}</td>
+                      <td className="py-3 pr-3 text-muted-foreground">{m.due_condition}</td>
+                      <td className="py-3 pr-3 text-muted-foreground">{m.due_date || 'Upon condition'}</td>
+                      <td className="py-3 pr-3 text-right font-semibold text-foreground">
                         {m.currency} {m.agreed_amount.toLocaleString()}
                       </td>
-                      <td className="py-3 pl-3 font-semibold text-emerald-800">{m.status.replaceAll('_', ' ')}</td>
+                      <td className="py-3 pl-3 font-semibold text-primary">{m.status.replaceAll('_', ' ')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -644,44 +644,44 @@ export function ProjectProgressWorkspace() {
       {/* TAB 3: PAYMENTS */}
       {activeTab === 'payments' && (
         paymentsError ? (
-          <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+          <div role="alert" className="rounded-2xl border border-destructive bg-destructive-soft p-6 text-sm text-destructive">
             {paymentsError}
           </div>
         ) : payments ? (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="rounded-2xl border bg-white p-4 shadow-sm">
-              <p className="text-xs text-neutral-500">Total Agreed</p>
-              <p className="mt-1 text-lg font-bold text-neutral-900">
+            <div className="rounded-2xl border bg-card p-4 shadow-sm">
+              <p className="text-xs text-muted-foreground">Total Agreed</p>
+              <p className="mt-1 text-lg font-bold text-foreground">
                 {payments.currency} {payments.total_agreed_amount.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-2xl border bg-white p-4 shadow-sm">
-              <p className="text-xs text-neutral-500">Client Paid</p>
-              <p className="mt-1 text-lg font-bold text-emerald-800">
+            <div className="rounded-2xl border bg-card p-4 shadow-sm">
+              <p className="text-xs text-muted-foreground">Client Paid</p>
+              <p className="mt-1 text-lg font-bold text-primary">
                 {payments.currency} {payments.amount_paid.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-2xl border bg-white p-4 shadow-sm">
-              <p className="text-xs text-neutral-500">Pending</p>
-              <p className="mt-1 text-lg font-bold text-amber-800">
+            <div className="rounded-2xl border bg-card p-4 shadow-sm">
+              <p className="text-xs text-muted-foreground">Pending</p>
+              <p className="mt-1 text-lg font-bold text-warning-foreground">
                 {payments.currency} {payments.amount_pending.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-2xl border bg-white p-4 shadow-sm">
-              <p className="text-xs text-neutral-500">Transferred to Freelancer</p>
-              <p className="mt-1 text-lg font-bold text-neutral-900">
+            <div className="rounded-2xl border bg-card p-4 shadow-sm">
+              <p className="text-xs text-muted-foreground">Transferred to Freelancer</p>
+              <p className="mt-1 text-lg font-bold text-foreground">
                 {payments.currency} {payments.total_transferred_to_freelancer.toLocaleString()}
               </p>
             </div>
           </div>
 
           {role === 'FREELANCER' && (
-            <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-neutral-900">Linked Payout Account (Razorpay Route)</h2>
-                  <p className="text-xs text-neutral-600">
+                  <h2 className="text-sm font-bold text-foreground">Linked Payout Account (Razorpay Route)</h2>
+                  <p className="text-xs text-muted-foreground">
                     Status: <strong>{payoutAccount?.kyc_status || payments.payout_account_status}</strong>. Client payments and bank transfers are tracked independently.
                   </p>
                 </div>
@@ -704,7 +704,7 @@ export function ProjectProgressWorkspace() {
                 <button
                   type="submit"
                   disabled={busy || linkedAccountId.trim().length < 4}
-                  className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                 >
                   Save Payout Account
                 </button>
@@ -713,11 +713,11 @@ export function ProjectProgressWorkspace() {
           )}
 
           {activeCheckout && role === 'CLIENT' && (
-            <form onSubmit={handleManualVerify} className="rounded-2xl border border-amber-300 bg-amber-50/70 p-5 space-y-3">
-              <h3 className="text-sm font-bold text-amber-950">
+            <form onSubmit={handleManualVerify} className="rounded-2xl border border-warning bg-warning-soft/70 p-5 space-y-3">
+              <h3 className="text-sm font-bold text-warning-foreground">
                 Verify Gateway Payment — {activeCheckout.milestone_title} ({activeCheckout.currency} {activeCheckout.amount.toLocaleString()})
               </h3>
-              <p className="text-xs text-amber-900">
+              <p className="text-xs text-warning-foreground">
                 Order ID: <code>{activeCheckout.gateway_order_id}</code> · Transaction: <code>{activeCheckout.internal_transaction_id}</code>
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -726,7 +726,7 @@ export function ProjectProgressWorkspace() {
                   value={verifyPaymentId}
                   onChange={(e) => setVerifyPaymentId(e.target.value)}
                   placeholder="Razorpay Payment ID (pay_...)"
-                  className="rounded-xl border bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border bg-card px-3 py-2 text-xs"
                   required
                 />
                 <input
@@ -734,14 +734,14 @@ export function ProjectProgressWorkspace() {
                   value={verifySignature}
                   onChange={(e) => setVerifySignature(e.target.value)}
                   placeholder="Razorpay Signature (HMAC-SHA256)"
-                  className="rounded-xl border bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border bg-card px-3 py-2 text-xs"
                   required
                 />
               </div>
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
               >
                 Verify &amp; Record Payment
               </button>
@@ -756,20 +756,20 @@ export function ProjectProgressWorkspace() {
                 obl.gross_amount > 0
 
               return (
-                <div key={obl.payment_obligation_id} className="rounded-2xl border bg-white p-5 shadow-sm">
+                <div key={obl.payment_obligation_id} className="rounded-2xl border bg-card p-5 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold text-neutral-500">
+                      <p className="text-xs font-semibold text-muted-foreground">
                         {obl.milestone_id} {obl.linked_phase_id ? `· ${obl.linked_phase_id}` : ''}
                       </p>
-                      <h3 className="mt-0.5 text-base font-bold text-neutral-900">{obl.milestone_title}</h3>
-                      <p className="mt-1 text-xs text-neutral-600">{obl.due_condition}</p>
+                      <h3 className="mt-0.5 text-base font-bold text-foreground">{obl.milestone_title}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">{obl.due_condition}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-lg font-bold text-neutral-900">
+                      <p className="text-lg font-bold text-foreground">
                         {obl.currency} {obl.gross_amount.toLocaleString()}
                       </p>
-                      <p className="text-[11px] text-neutral-500">
+                      <p className="text-[11px] text-muted-foreground">
                         Client: <strong>{obl.status.replaceAll('_', ' ')}</strong> · Transfer:{' '}
                         <strong>{obl.transfer_status.replaceAll('_', ' ')}</strong>
                       </p>
@@ -782,7 +782,7 @@ export function ProjectProgressWorkspace() {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleStartCheckout(obl.milestone_id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                       >
                         <CreditCard className="h-3.5 w-3.5" />
                         Pay Milestone
@@ -792,7 +792,7 @@ export function ProjectProgressWorkspace() {
                       <button
                         type="button"
                         onClick={() => void handleViewReceipt(obl.latest_transaction!.internal_transaction_id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted"
                       >
                         <Receipt className="h-3.5 w-3.5" />
                         View Receipt
@@ -805,14 +805,14 @@ export function ProjectProgressWorkspace() {
           </div>
 
           {receiptData && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 text-xs">
+            <div className="rounded-2xl border border-border bg-accent/50 p-5 text-xs">
               <div className="flex items-center justify-between">
-                <h3 className="font-bold text-emerald-950">Payment Receipt</h3>
-                <button type="button" onClick={() => setReceiptData(null)} className="text-emerald-800 underline">
+                <h3 className="font-bold text-accent-foreground">Payment Receipt</h3>
+                <button type="button" onClick={() => setReceiptData(null)} className="text-primary underline">
                   Close
                 </button>
               </div>
-              <pre className="mt-2 overflow-auto rounded-xl border bg-white p-3 text-[11px]">
+              <pre className="mt-2 overflow-auto rounded-xl border bg-card p-3 text-[11px]">
                 {JSON.stringify(receiptData, null, 2)}
               </pre>
             </div>
@@ -823,11 +823,11 @@ export function ProjectProgressWorkspace() {
 
       {/* TAB 4: PROJECT CHAT */}
       {activeTab === 'chat' && (
-        <section className="rounded-2xl border bg-white p-5 shadow-sm space-y-4">
+        <section className="rounded-2xl border bg-card p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-neutral-900">Project Chat</h2>
-              <p className="text-xs text-neutral-600">
+              <h2 className="text-base font-bold text-foreground">Project Chat</h2>
+              <p className="text-xs text-muted-foreground">
                 Discuss active phases, deliverables, revisions, and payment milestones with full history preserved.
               </p>
             </div>
@@ -845,19 +845,19 @@ export function ProjectProgressWorkspace() {
             </select>
           </div>
 
-          <div className="max-h-96 space-y-2.5 overflow-y-auto rounded-xl border bg-neutral-50 p-4">
+          <div className="max-h-96 space-y-2.5 overflow-y-auto rounded-xl border bg-muted p-4">
             {chatError ? (
-              <p className="text-center text-xs text-rose-700">{chatError}</p>
+              <p className="text-center text-xs text-destructive">{chatError}</p>
             ) : chatMessages.length === 0 ? (
-              <p className="text-center text-xs text-neutral-500">No messages yet. Start a phase-linked discussion below.</p>
+              <p className="text-center text-xs text-muted-foreground">No messages yet. Start a phase-linked discussion below.</p>
             ) : (
               chatMessages.map((msg) => (
-                <div key={msg.id} className="rounded-xl border bg-white p-3 text-xs">
-                  <div className="flex items-center justify-between text-[11px] text-neutral-500">
-                    <strong className="text-neutral-900">{msg.sender_name} ({msg.sender_role})</strong>
+                <div key={msg.id} className="rounded-xl border bg-card p-3 text-xs">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <strong className="text-foreground">{msg.sender_name} ({msg.sender_role})</strong>
                     <span>{new Date(msg.created_at).toLocaleString()}</span>
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-neutral-800">{msg.content}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-foreground">{msg.content}</p>
                 </div>
               ))
             )}
@@ -874,7 +874,7 @@ export function ProjectProgressWorkspace() {
             <button
               type="submit"
               disabled={busy || !chatDraft.trim()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
             >
               <Send className="h-3.5 w-3.5" />
               Send
@@ -887,14 +887,14 @@ export function ProjectProgressWorkspace() {
       {activeTab === 'deliverables' && (
         <div className="space-y-6">
           {role === 'FREELANCER' && (
-            <form onSubmit={handleSubmitDeliverables} className="rounded-2xl border bg-white p-5 shadow-sm space-y-3">
-              <h2 className="flex items-center gap-2 text-base font-bold text-neutral-900">
-                <Upload className="h-4 w-4 text-emerald-700" />
+            <form onSubmit={handleSubmitDeliverables} className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
+              <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+                <Upload className="h-4 w-4 text-primary" />
                 Submit Phase Deliverables
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-700">Target Phase</label>
+                  <label className="block text-xs font-semibold text-foreground">Target Phase</label>
                   <select
                     value={subPhaseId}
                     onChange={(e) => setSubPhaseId(e.target.value)}
@@ -908,7 +908,7 @@ export function ProjectProgressWorkspace() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-700">Deliverable Link (Repo / Staging / Drive)</label>
+                  <label className="block text-xs font-semibold text-foreground">Deliverable Link (Repo / Staging / Drive)</label>
                   <input
                     type="url"
                     value={subLink}
@@ -919,7 +919,7 @@ export function ProjectProgressWorkspace() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-neutral-700">Deliverable Summary *</label>
+                <label className="block text-xs font-semibold text-foreground">Deliverable Summary *</label>
                 <textarea
                   rows={3}
                   value={subDesc}
@@ -932,7 +932,7 @@ export function ProjectProgressWorkspace() {
               <button
                 type="submit"
                 disabled={busy || subDesc.trim().length < 5}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
                 Submit Deliverables for Review
@@ -942,37 +942,37 @@ export function ProjectProgressWorkspace() {
 
           <div className="space-y-3">
             {detail.submissions.length === 0 ? (
-              <div className="rounded-2xl border border-dashed bg-white p-8 text-center text-xs text-neutral-500">
+              <div className="rounded-2xl border border-dashed bg-card p-8 text-center text-xs text-muted-foreground">
                 No deliverable submissions recorded yet.
               </div>
             ) : (
               detail.submissions.map((sub) => (
-                <article key={sub.submission_id} className="rounded-2xl border bg-white p-5 shadow-sm space-y-3">
+                <article key={sub.submission_id} className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
                         {sub.phase_id} · Submission v{sub.version}
                       </span>
-                      <p className="mt-1 text-xs text-neutral-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         Submitted by {sub.freelancer_name || 'Freelancer'} on {new Date(sub.submitted_at).toLocaleString()}
                       </p>
                     </div>
-                    <span className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    <span className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold text-primary">
                       {sub.review_status.replaceAll('_', ' ')}
                     </span>
                   </div>
-                  <p className="text-sm text-neutral-800">{sub.description}</p>
+                  <p className="text-sm text-foreground">{sub.description}</p>
                   {sub.links.length > 0 && (
                     <div className="flex flex-wrap gap-2 text-xs">
                       {sub.links.map((l) => (
-                        <a key={l} href={l} target="_blank" rel="noreferrer" className="text-emerald-800 underline">
+                        <a key={l} href={l} target="_blank" rel="noreferrer" className="text-primary underline">
                           {l}
                         </a>
                       ))}
                     </div>
                   )}
                   {sub.client_feedback && (
-                    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                    <p className="rounded-xl border border-warning bg-warning-soft p-3 text-xs text-warning-foreground">
                       <strong>Client Review Feedback:</strong> {sub.client_feedback}
                     </p>
                   )}
@@ -990,7 +990,7 @@ export function ProjectProgressWorkspace() {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleReviewSubmission(sub.submission_id, 'APPROVED')}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                        className="inline-flex items-center gap-1 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Approve Deliverables
@@ -999,7 +999,7 @@ export function ProjectProgressWorkspace() {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleReviewSubmission(sub.submission_id, 'REVISION_REQUIRED')}
-                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-destructive bg-card px-3.5 py-2 text-xs font-semibold text-destructive hover:bg-destructive-soft"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         Request Revision
@@ -1016,27 +1016,27 @@ export function ProjectProgressWorkspace() {
       {/* TAB 6: AGREEMENT & CHANGE REQUESTS */}
       {activeTab === 'agreement' && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5 shadow-sm">
             <div className="flex items-start gap-3">
-              <ShieldCheck className="mt-0.5 h-5 w-5 text-emerald-700" />
+              <ShieldCheck className="mt-0.5 h-5 w-5 text-success" />
               <div>
-                <h2 className="text-base font-bold text-neutral-900">Executed Project Services Agreement</h2>
-                <p className="text-xs text-neutral-600">
+                <h2 className="text-base font-bold text-foreground">Executed Project Services Agreement</h2>
+                <p className="text-xs text-muted-foreground">
                   Reference: {detail.agreement_reference || detail.agreement_id} · Version {detail.agreement_version}
                 </p>
               </div>
             </div>
             <Link
               href={`/dashboard/agreements/${encodeURIComponent(detail.agreement_id)}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
             >
               <FileText className="h-3.5 w-3.5" />
               View Signed Agreement
             </Link>
           </div>
 
-          <form onSubmit={handleCreateChangeRequest} className="rounded-2xl border bg-white p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-bold text-neutral-900">Propose Scope / Schedule Change Request</h3>
+          <form onSubmit={handleCreateChangeRequest} className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
+            <h3 className="text-sm font-bold text-foreground">Propose Scope / Schedule Change Request</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <input
                 type="text"
@@ -1068,7 +1068,7 @@ export function ProjectProgressWorkspace() {
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+              className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary"
             >
               Submit Change Request
             </button>
@@ -1077,12 +1077,12 @@ export function ProjectProgressWorkspace() {
           {detail.change_requests.length > 0 && (
             <div className="space-y-2">
               {detail.change_requests.map((cr, idx) => (
-                <div key={String(cr.change_request_id || idx)} className="rounded-xl border bg-white p-4 text-xs">
+                <div key={String(cr.change_request_id || idx)} className="rounded-xl border bg-card p-4 text-xs">
                   <div className="flex items-center justify-between font-semibold">
                     <span>{String(cr.title)} ({String(cr.change_type)})</span>
-                    <span className="text-emerald-800">{String(cr.status)}</span>
+                    <span className="text-primary">{String(cr.status)}</span>
                   </div>
-                  <p className="mt-1 text-neutral-600">{String(cr.description)}</p>
+                  <p className="mt-1 text-muted-foreground">{String(cr.description)}</p>
                 </div>
               ))}
             </div>
