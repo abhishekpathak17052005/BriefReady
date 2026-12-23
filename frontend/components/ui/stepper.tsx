@@ -95,7 +95,7 @@ export function Stepper({
             <span
               className={cn(
                 'relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full border text-sm font-semibold transition-colors',
-                isDone && 'border-primary bg-primary text-primary-foreground',
+                isDone && 'border-success bg-success-soft text-success',
                 isCurrent && 'border-primary bg-secondary text-primary',
                 !isDone && !isCurrent && 'border-border bg-card text-muted-foreground',
               )}

@@ -57,12 +57,12 @@ export function SkeletonGlassCard({ className = '' }: { className?: string }) {
       <div className="shimmer-surface absolute inset-0 opacity-80" />
       <div className="relative space-y-3">
         <div className="flex items-center justify-between">
-          <div className="h-3 w-28 rounded-full bg-[#dcebe3]" />
-          <div className="size-8 rounded-lg bg-[#dcebe3]" />
+          <div className="h-3 w-28 rounded-full bg-muted" />
+          <div className="size-8 rounded-lg bg-muted" />
         </div>
-        <div className="h-7 w-16 rounded-lg bg-[#d3e6dc]" />
-        <div className="h-2.5 w-3/4 rounded-full bg-[#e3efe8]" />
-        <div className="h-2 w-1/2 rounded-full bg-[#e9f2ed]" />
+        <div className="h-7 w-16 rounded-lg bg-secondary" />
+        <div className="h-2.5 w-3/4 rounded-full bg-muted" />
+        <div className="h-2 w-1/2 rounded-full bg-muted" />
       </div>
     </div>
   )

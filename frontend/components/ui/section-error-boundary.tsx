@@ -26,7 +26,7 @@ export class SectionErrorBoundary extends Component<Props, State> {
       return (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="rounded-xl border border-destructive bg-destructive-soft px-4 py-3 text-sm text-destructive"
         >
           {this.props.fallback ?? this.state.errorMessage}
         </div>

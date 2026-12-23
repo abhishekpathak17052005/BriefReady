@@ -1,0 +1,41 @@
+[data-anm-scroll-text-reveal] {
+  display: block;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+[data-anm-scroll-text-reveal] .split-line {
+  display: block;
+  overflow: hidden;
+}
+
+[data-anm-scroll-text-reveal] .split-word,
+[data-anm-scroll-text-reveal] .split-char {
+  display: inline-block;
+  backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-anm-scroll-text-reveal] .split-word {
+  margin-right: 0.25em;
+}
+
+[data-anm-scroll-text-reveal] .split-word:last-child {
+  margin-right: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-anm-scroll-text-reveal] {
+    visibility: visible !important;
+    animation: none !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
+
+  [data-anm-scroll-text-reveal] .split-word,
+  [data-anm-scroll-text-reveal] .split-char {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

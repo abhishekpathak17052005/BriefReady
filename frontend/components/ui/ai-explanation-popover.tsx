@@ -86,8 +86,8 @@ export function RequirementExplanationPopover({
         title="Explain in plain language"
         onClick={onToggle}
         className={cn(
-          'inline-flex size-7 items-center justify-center rounded-lg text-[#075B46]/80 transition-colors hover:bg-secondary hover:text-[#075B46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-          open && 'bg-secondary text-[#075B46]',
+          'inline-flex size-7 items-center justify-center rounded-lg text-primary/80 transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          open && 'bg-secondary text-primary',
         )}
       >
         <BriefReadyAiMark className="size-3.5" />
@@ -112,7 +112,7 @@ export function RequirementExplanationPopover({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-[#075B46]">
+                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
                   <BriefReadyAiMark className="size-3.5" />
                 </span>
                 <h3 className="text-sm font-semibold text-foreground">A simpler explanation</h3>
@@ -146,8 +146,8 @@ export function RequirementExplanationPopover({
             ) : explanation ? (
               <div className="mt-3 space-y-2.5 text-[13px] leading-relaxed text-foreground/90">
                 <p>{explanation.meaning}</p>
-                <p className="rounded-lg border border-emerald-200/70 bg-emerald-50/55 px-3 py-2 text-xs text-foreground">
-                  <span className="font-semibold text-[#075B46]">Example: </span>
+                <p className="rounded-lg border border-border/70 bg-accent/55 px-3 py-2 text-xs text-foreground">
+                  <span className="font-semibold text-primary">Example: </span>
                   {explanation.example}
                 </p>
                 {explanation.why_it_matters && (
