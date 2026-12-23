@@ -35,5 +35,10 @@ __pycache__/
 # Local backend diagnostics
 backend/logs/
 
+# macOS
+.DS_Store
 
+# Local tool state and worktrees
+.worktrees/
+.reticle/
 .reticle-setup-crash.log
