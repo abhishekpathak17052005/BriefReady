@@ -42,3 +42,6 @@ backend/logs/
 .worktrees/
 .reticle/
 .reticle-setup-crash.log
+.agents/
+.kiro/
+.pnpm-store/
