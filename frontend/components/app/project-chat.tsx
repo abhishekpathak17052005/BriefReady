@@ -178,7 +178,7 @@ export function ProjectChatPopover({
           <div className="flex min-w-0 items-center gap-2">
             <MessageSquare className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">Project chat</p>
+              <p className="text-xs font-semibold text-primary">Project chat</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">Choose a project and message its team</p>
             </div>
           </div>

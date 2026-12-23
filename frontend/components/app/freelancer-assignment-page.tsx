@@ -477,7 +477,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
       <header className="workflow-step-header px-5 py-4 md:px-7 md:py-5">
         <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="max-w-3xl">
-            <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-100">
               <Sparkles className="size-3.5" aria-hidden="true" /> Project team
             </p>
             <h1 className="mt-1.5 text-2xl font-bold tracking-tight md:text-3xl">Find a freelancer or development team</h1>
@@ -488,11 +488,10 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
           </div>
           <Link
             href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/cost-estimate`}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white shadow-sm backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-[15px] font-semibold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
           >
             <CircleDollarSign className="size-4 shrink-0 text-emerald-200" aria-hidden="true" />
             Check cost estimate
-            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
           </Link>
         </div>
       </header>
@@ -563,7 +562,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
           <section className="glass-panel rounded-2xl border p-4 md:p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Freelancer directory</p>
+                <p className="text-xs font-semibold text-primary">Freelancer directory</p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">Explore active professionals</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Narrow the list by expertise, skills, tools, or experience. Open a profile for the full portfolio.</p>
               </div>
@@ -604,7 +603,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
           {!!assignments?.assigned_freelancers.length && (
             <section className="glass-panel rounded-2xl border p-5 md:p-6" aria-labelledby="current-project-team">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Project team</p><h2 id="current-project-team" className="mt-1 text-lg font-semibold">Currently assigned <span className="text-muted-foreground">({selectedIds.length} selected)</span></h2></div>
+                <div><p className="text-xs font-semibold text-primary">Project team</p><h2 id="current-project-team" className="mt-1 text-lg font-semibold">Currently assigned <span className="text-muted-foreground">({selectedIds.length} selected)</span></h2></div>
                 <p className="text-xs text-muted-foreground">The assigned freelancer is locked to this project while access is active. Revoke and save before choosing a replacement.</p>
               </div>
               <ul className="mt-4 flex flex-wrap gap-2">
@@ -614,7 +613,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                     <li key={freelancer.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${selected ? 'border-emerald-200 bg-emerald-50/75 text-emerald-950' : 'border-slate-200 bg-white/70 text-slate-500'}`}>
                       <UserRound className="size-4" aria-hidden="true" />
                       <span className="font-medium">{freelancer.full_name}</span>
-                      {!freelancer.active && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase">Inactive</span>}
+                      {!freelancer.active && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold">Inactive</span>}
                       <button type="button" onClick={() => toggleFreelancer(freelancer.id)} disabled={saving} className="ml-1 text-xs font-semibold underline underline-offset-2 disabled:opacity-50">
                         {selected ? 'Remove' : 'Restore'}
                       </button>
@@ -656,11 +655,10 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                       }}
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
-                      whileHover={{ y: -3 }}
-                      transition={{ duration: 0.3, delay: Math.min(index * 0.045, 0.24), ease: EASE_OUT }}
-                      className={`glass-panel flex cursor-pointer flex-col overflow-hidden rounded-2xl border shadow-sm transition-shadow duration-200 hover:shadow-lg ${selected ? 'border-emerald-300 ring-1 ring-emerald-200/80' : 'border-white/80'}`}
+                      transition={{ duration: 0.25, ease: EASE_OUT }}
+                      className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-card ${selected ? 'border-primary ring-1 ring-primary/25' : 'border-border'}`}
                     >
-                      <div className="h-1 bg-gradient-to-r from-emerald-700 via-teal-500 to-cyan-400" />
+                      <div className="h-1 bg-primary" />
                       <div className="p-4">
                         <div className="flex items-center gap-3">
                           <input
@@ -678,7 +676,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             onClick={() => setExpandedFreelancerId(expanded ? null : freelancer.id)}
                             className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            {freelancer.photo_url ? <img src={freelancer.photo_url} alt="" className="size-11 shrink-0 rounded-xl object-cover ring-2 ring-white shadow-sm" /> : <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 text-sm font-bold text-emerald-950 ring-2 ring-white shadow-sm" aria-hidden="true">{initials(freelancer.full_name)}</span>}
+                            {freelancer.photo_url ? <img src={freelancer.photo_url} alt="" className="size-11 shrink-0 rounded-xl object-cover ring-2 ring-white shadow-sm" /> : <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-sm font-semibold text-primary" aria-hidden="true">{initials(freelancer.full_name)}</span>}
                             <span className="min-w-0 flex-1">
                               <span className="block break-words text-sm font-semibold tracking-tight text-foreground">{freelancer.team?.name ?? freelancer.full_name}</span>
                               <span className="mt-0.5 block text-xs text-muted-foreground">{freelancer.team ? `Team of ${freelancer.team.size} · Led by ${freelancer.full_name}` : freelancer.headline || 'BriefReady freelancer'}</span>
@@ -700,7 +698,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                         </div>
 
                         <div className="mt-3">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Areas of expertise</p>
+                          <p className="text-xs font-semibold text-muted-foreground">Areas of expertise</p>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
                             {domains.slice(0, 3).map((domain) => <span key={domain} className="rounded-full border border-teal-100 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-900">{domain}</span>)}
                             {domains.length > 3 && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">+{domains.length - 3}</span>}
@@ -731,18 +729,18 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                             <div className="space-y-3 border-t border-slate-200/70 pt-3">
                               <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 9rem), 1fr))' }}>
                                 <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
-                                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-950"><CalendarDays className="size-3.5" aria-hidden="true" /> Platform tenure</p>
+                                  <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-950"><CalendarDays className="size-3.5" aria-hidden="true" /> Platform tenure</p>
                                   <p className="mt-1 text-sm font-bold text-emerald-950">{membership.tenure}</p>
                                   <p className="mt-0.5 text-[11px] text-emerald-900/70">Member since {membership.date}</p>
                                 </div>
                                 <div className="rounded-xl border border-amber-100 bg-amber-50/65 p-3">
-                                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-950"><Star className="size-3.5 fill-amber-400 text-amber-500" aria-hidden="true" /> Project rating</p>
+                                  <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-950"><Star className="size-3.5 fill-amber-400 text-amber-500" aria-hidden="true" /> Project rating</p>
                                   <p className="mt-1 text-sm font-bold text-amber-950">{freelancerRatingLabel(freelancer)}</p>
                                 </div>
                               </div>
 
                               <section className="rounded-xl border border-white bg-white/65 p-3">
-                                <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Areas of expertise</h4>
+                                <h4 className="text-xs font-semibold text-slate-600">Areas of expertise</h4>
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                   {domains.map((domain) => <span key={domain} className="rounded-full border border-teal-100 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-900">{domain}</span>)}
                                   {!domains.length && <span className="text-xs text-muted-foreground">Expertise not listed on this profile</span>}
@@ -750,7 +748,7 @@ export function FreelancerAssignmentPage({ sessionId }: { sessionId: string }) {
                               </section>
 
                               <section className="rounded-xl border border-white bg-white/65 p-3">
-                                <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Skills &amp; tools</h4>
+                                <h4 className="text-xs font-semibold text-slate-600">Skills &amp; tools</h4>
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                   {[...skills, ...technologies].map((item) => <span key={item} className="rounded-lg border border-slate-200/80 bg-white px-2 py-1 text-[11px] font-medium text-slate-700">{item}</span>)}
                                   {!skills.length && !technologies.length && <span className="text-xs text-muted-foreground">Not listed on this profile</span>}

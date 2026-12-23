@@ -109,7 +109,7 @@ function ProfileAvatar({ name, photoUrl }: { name: string; photoUrl: string | nu
   return (
     <div
       aria-hidden="true"
-      className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-brand/20 bg-gradient-to-br from-[#0b5d45] to-[#16a673] text-lg font-bold text-white shadow-xs"
+      className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary text-lg font-semibold text-primary-foreground"
     >
       {initials}
     </div>
@@ -127,7 +127,7 @@ function TagRow({
 }) {
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       {items.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {items.map((item) => (
@@ -313,12 +313,12 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
       </header>
 
       {profile.team?.summary && <section>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">About the team</h3>
+        <h3 className="text-xs font-semibold text-muted-foreground">About the team</h3>
         <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{profile.team.summary}</p>
       </section>}
 
       <section>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">About</h3>
+        <h3 className="text-xs font-semibold text-muted-foreground">About</h3>
         <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
           {profile.about_me || 'No professional bio provided yet.'}
         </p>
@@ -334,15 +334,15 @@ export function PublicFreelancerPreview({ profile }: { profile: FreelancerProfil
 
       <section className="grid gap-3 rounded-xl border bg-white/70 p-4 sm:grid-cols-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Budget range</p>
+          <p className="text-xs font-semibold text-muted-foreground">Budget range</p>
           <p className="mt-1 text-sm font-medium text-foreground">{profile.preferred_budget_range || 'Flexible / not set'}</p>
         </div>
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Preferred duration</p>
+          <p className="text-xs font-semibold text-muted-foreground">Preferred duration</p>
           <p className="mt-1 text-sm font-medium text-foreground">{profile.preferred_project_duration || 'Flexible / not set'}</p>
         </div>
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Weekly capacity</p>
+          <p className="text-xs font-semibold text-muted-foreground">Weekly capacity</p>
           <p className="mt-1 text-sm font-medium text-foreground">{profile.weekly_capacity || 'Not specified'}</p>
         </div>
       </section>
@@ -474,7 +474,7 @@ export function PublicClientPreview({ profile, onEdit }: { profile: ClientProfil
       </header>
 
       <section>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">About client / organization</h3>
+        <h3 className="text-xs font-semibold text-muted-foreground">About client / organization</h3>
         {profile.about ? (
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
             {profile.about}
@@ -524,7 +524,7 @@ function CompletionProgressCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Profile completeness</p>
+          <p className="text-xs font-semibold text-primary">Profile completeness</p>
           <p className="mt-1 text-sm font-semibold text-foreground">
             {completed ? 'Profile complete and ready for collaborators' : `${percentage}% complete`}
           </p>
@@ -535,7 +535,7 @@ function CompletionProgressCard({
       </div>
       <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-foreground/[0.07]">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#0b5d45] to-[#16a673] transition-all duration-300"
+          className="h-full rounded-full bg-primary transition-all duration-300"
           style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
         />
       </div>
@@ -894,7 +894,7 @@ export function MyProfilePage() {
     <div className="flex w-full flex-col gap-5">
       <header className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 md:p-6">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+          <p className="text-xs font-semibold text-primary">
             {freelancer ? 'Freelancer profile' : 'Client profile'}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
@@ -1540,7 +1540,7 @@ export function FreelancerAvailabilityPage() {
     <div className="flex w-full flex-col gap-5">
       <header className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 md:p-6">
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
             <Sparkles className="size-3.5" aria-hidden="true" />
             Freelancer availability
           </p>

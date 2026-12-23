@@ -167,7 +167,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
   const showPeriodFilter = role === 'CLIENT' && pathname === '/dashboard'
 
   return (
-    <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-1.5 border-b border-white/75 px-2 shadow-[0_2px_16px_rgba(11,93,69,0.04)] sm:gap-3 sm:px-5 md:px-7">
+    <header className="glass-chrome sticky top-0 z-[var(--z-sticky)] flex h-[58px] items-center gap-1.5 border-b border-border px-2 shadow-[0_2px_16px_rgba(11,93,69,0.04)] sm:gap-3 sm:px-5 md:px-7">
       <button ref={mobileTrigger} type="button" onClick={onOpenMobile} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted lg:hidden" aria-label="Open menu" aria-controls="workspace-navigation" aria-expanded={mobileOpen}>
         <Menu className="size-5" />
       </button>
@@ -195,14 +195,14 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
 
       <div ref={ref} className="flex shrink-0 items-center gap-0.5 md:gap-3">
         {role === 'CLIENT' && <div className={cn('relative', pathname !== '/dashboard' && 'hidden md:block')}>
-          <button
-            type="button"
-            onClick={() => setMenu(menu === 'period' ? null : 'period')}
-            aria-expanded={menu === 'period'}
-            aria-haspopup="listbox"
-            aria-label={`Reporting period, ${PERIODS.find((p) => p.value === period)?.label}`}
-            className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold hover:bg-muted sm:px-3"
-          >
+        <button
+          type="button"
+          onClick={() => setMenu(menu === 'period' ? null : 'period')}
+          aria-expanded={menu === 'period'}
+          aria-haspopup="listbox"
+          aria-label={`Reporting period, ${PERIODS.find((p) => p.value === period)?.label}`}
+          className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold hover:bg-muted sm:px-3"
+        >
             <CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" />
             <span className="hidden md:inline">{PERIODS.find((p) => p.value === period)?.label}</span>
             <ChevronDown className="hidden size-4 text-muted-foreground md:block" aria-hidden="true" />
@@ -228,7 +228,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
                         actions.setPeriod(p.value)
                         close()
                       }}
-                      className={cn('w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/70', p.value === period && 'bg-secondary font-semibold text-primary')}
+                      className={cn('w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted', p.value === period && 'bg-secondary font-semibold text-primary')}
                     >
                       {p.label}
                     </button>
@@ -266,7 +266,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
             <MessageSquare className="size-5" aria-hidden="true" />
             {isCostEstimate && <span className="hidden sm:inline">Chat</span>}
             {chatUnreadCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground ring-2 ring-card">
+              <span className="tabular-nums absolute right-1 top-1 flex min-w-4 h-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold leading-none text-brand-foreground ring-2 ring-card">
                 {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
               </span>
             )}
@@ -304,7 +304,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
           >
             <Bell className="size-5" />
             {unreadCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-foreground ring-2 ring-card">
+              <span className="tabular-nums absolute right-1 top-1 flex min-w-4 h-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold leading-none text-brand-foreground ring-2 ring-card">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
@@ -319,7 +319,7 @@ export function Topbar({ collapsed, onExpand, onOpenMobile, mobileOpen, mobileTr
                 className="br-popup-surface absolute right-0 top-full z-[var(--z-popover)] mt-2 w-[min(20rem,calc(100vw-2rem))] p-2"
               >
                 <div className="flex items-center justify-between px-3 py-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Notifications
                   </p>
                   {unreadCount > 0 && (

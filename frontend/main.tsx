@@ -5,7 +5,8 @@ import { RootLayout } from './app/layout'
 import AppRouter from './app/router'
 import { AuthProvider } from './components/auth/auth-provider'
 import './app/globals.css'
-import '@fontsource-variable/inter'
+import '@fontsource-variable/source-serif-4'
+import '@fontsource-variable/source-serif-4/wght-italic.css'
 import '@fontsource/jetbrains-mono'
 
 createRoot(document.getElementById('root')!).render(

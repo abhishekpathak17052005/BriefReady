@@ -2,7 +2,10 @@ import { FormEvent, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { Link } from '@/components/navigation/link'
+import { buttonVariants } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import { resetPassword } from '@/lib/auth-api'
+import { cn } from '@/lib/utils'
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
@@ -40,12 +43,12 @@ export default function ResetPasswordPage() {
       {!token ? (
         <div className="space-y-4">
           <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">This reset link is missing or invalid. Request a new link to continue.</p>
-          <Link href="/forgot-password" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground">Request a reset link</Link>
+          <Link href="/forgot-password" className={cn(buttonVariants({ variant: 'default' }), 'w-full')}>Request a reset link</Link>
         </div>
       ) : message ? (
         <div className="space-y-4">
           <p role="status" className="rounded-xl border border-brand/25 bg-secondary/60 p-3 text-sm text-foreground">{message}</p>
-          <Link href="/sign-in" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground">Back to sign in</Link>
+          <Link href="/sign-in" className={cn(buttonVariants({ variant: 'default' }), 'w-full')}>Back to sign in</Link>
         </div>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
@@ -58,9 +61,16 @@ export default function ResetPasswordPage() {
             Confirm new password
             <input type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="h-11 rounded-xl border px-3 text-sm" />
           </label>
-          <button disabled={busy} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-            {busy ? 'Updating password…' : 'Update password'}
-          </button>
+          <StatefulButton
+            type="submit"
+            state={busy ? 'loading' : error ? 'error' : 'idle'}
+            loadingText="Updating password"
+            errorText="Update password"
+            disabled={busy}
+            className="w-full"
+          >
+            Update password
+          </StatefulButton>
         </form>
       )}
       <p className="mt-5 text-center text-sm text-muted-foreground">

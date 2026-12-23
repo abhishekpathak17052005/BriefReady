@@ -85,19 +85,19 @@ function PhaseCard({
       </div>
       <div className="mt-4 grid gap-4 border-t border-border/60 pt-4 md:grid-cols-3">
         <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground/70">Tasks</h4>
+          <h4 className="text-xs font-semibold text-foreground/70">Tasks</h4>
           <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
             {phase.tasks.map((task) => <li key={task}>• {task}</li>)}
           </ul>
         </div>
         <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground/70">Deliverables</h4>
+          <h4 className="text-xs font-semibold text-foreground/70">Deliverables</h4>
           <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
             {phase.deliverables.map((item) => <li key={item}>• {item}</li>)}
           </ul>
         </div>
         <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground/70">Acceptance checks</h4>
+          <h4 className="text-xs font-semibold text-foreground/70">Acceptance checks</h4>
           <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
             {phase.acceptance_criteria.map((item) => <li key={item}>• {item}</li>)}
           </ul>
@@ -285,7 +285,7 @@ export default function ImplementationPlanPage() {
       <header className="glass-panel rounded-2xl border p-5 md:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Project delivery plan</p>
+            <p className="text-xs font-semibold text-primary">Project delivery plan</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">Implementation phases</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {session?.original_request || 'AI proposes an ordered delivery plan from confirmed project scope.'}
@@ -360,7 +360,7 @@ export default function ImplementationPlanPage() {
                 </section>
               )}
 
-              {plan.revision_feedback && <section className="rounded-xl border bg-white/60 p-4 text-sm"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Feedback used for this revision</p><p className="mt-2">{plan.revision_feedback}</p></section>}
+              {plan.revision_feedback && <section className="rounded-xl border bg-white/60 p-4 text-sm"><p className="text-xs font-semibold text-muted-foreground">Feedback used for this revision</p><p className="mt-2">{plan.revision_feedback}</p></section>}
 
               <div className="space-y-3">
                 {plan.phases.map((phase) => (
@@ -381,7 +381,7 @@ export default function ImplementationPlanPage() {
                   <div className="flex items-start gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800"><Star className="size-5" aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-800">Project complete</p>
+                      <p className="text-xs font-semibold text-primary">Project complete</p>
                       <h2 className="mt-1 text-lg font-semibold">{projectReview ? `Your rating for ${projectReview.freelancer_name}` : `Rate ${reviewTargetName}`}</h2>
                       <p className="mt-1 text-sm text-muted-foreground">All implementation phases are complete. Share a rating for the freelancer who completed the final phase.</p>
                     </div>

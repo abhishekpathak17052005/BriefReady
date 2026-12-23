@@ -5,6 +5,8 @@ import { motion } from 'framer-motion'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ArrowRight, Check, CircleHelp, FileText, ListChecks, Loader2, MessageCircle, PlayCircle, Quote, RefreshCw, Sparkles } from 'lucide-react'
 import { RequirementExplanationPopover } from '@/components/ui/ai-explanation-popover'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import { MutationFeedback, type MutationStatus } from '@/components/ui/mutation-feedback'
 import { sharedMutationCoordinator } from '@/lib/mutations/optimistic-mutation'
 import {
@@ -244,7 +246,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                       )}
                       {item.source_quote && (
                         <blockquote className="mt-2 rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-2.5 py-1.5 text-xs text-foreground">
-                          <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#075B46]">
+                          <span className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                             <Quote className="size-3 shrink-0" aria-hidden="true" />
                             Source evidence
                           </span>
@@ -253,7 +255,7 @@ function RequirementReview({ session }: { session: ClarificationSession }) {
                       )}
                       {item.client_answer !== null && (
                         <div className="mt-2 rounded-lg border border-brand/25 bg-white px-2.5 py-1.5">
-                          <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Client answer</p>
+                          <p className="text-xs font-semibold text-primary">Client answer</p>
                           <p className="mt-1 whitespace-pre-wrap text-[13px] text-foreground">{item.client_answer}</p>
                         </div>
                       )}
@@ -875,7 +877,7 @@ export function ClarificationSessionPage() {
         <h1 className="text-lg font-semibold">Could not open this session</h1>
         <p className="text-sm text-muted-foreground">{error}</p>
         <div className="mt-2 flex gap-2">
-          <button type="button" onClick={() => window.location.reload()} className="rounded-lg border px-4 py-2 text-sm font-semibold">Try again</button>
+          <Button type="button" variant="outline" onClick={() => window.location.reload()}>Try again</Button>
           <Link
             href={user?.role === 'FREELANCER' ? '/dashboard/assigned' : '/dashboard/projects'}
             className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
@@ -934,7 +936,7 @@ export function ClarificationSessionPage() {
             animate={{ opacity: 1, y: 0 }}
             className="workflow-step-header rounded-2xl p-4 md:p-5"
           >
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 2 of 6 · Project Discovery</p>
+            <p className="text-xs font-semibold text-primary">Step 2 of 6 · Project Discovery</p>
             <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Let’s make the project specific</h1>
             <p className="mt-2 line-clamp-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -959,21 +961,21 @@ export function ClarificationSessionPage() {
           href={user?.role === 'FREELANCER'
             ? `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility#delivery-project-brief-heading`
             : `/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/brief`}
-          className="inline-flex items-center gap-2 rounded-lg border bg-white/70 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-white"
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
-          <FileText className="size-3.5" aria-hidden="true" /> View project brief <ArrowRight className="size-3.5" aria-hidden="true" />
+          <FileText className="size-3.5" aria-hidden="true" /> View project brief
         </Link>
         <Link
           href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/feasibility`}
-          className="inline-flex items-center gap-2 rounded-lg border bg-white/70 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-white"
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
-          <Check className="size-3.5" aria-hidden="true" /> View feasibility report <ArrowRight className="size-3.5" aria-hidden="true" />
+          <Check className="size-3.5" aria-hidden="true" /> View feasibility report
         </Link>
         <Link
           href={`/dashboard/clarification-sessions/${encodeURIComponent(sessionId)}/implementation-plan`}
-          className="inline-flex items-center gap-2 rounded-lg border bg-white/70 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-white"
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
-          <ListChecks className="size-3.5" aria-hidden="true" /> Implementation phases <ArrowRight className="size-3.5" aria-hidden="true" />
+          <ListChecks className="size-3.5" aria-hidden="true" /> Implementation phases
         </Link>
       </nav>}
 
@@ -982,14 +984,14 @@ export function ClarificationSessionPage() {
           <div className="space-y-4">
             <section className="workflow-step-header flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-100">Step 2 · Discovery Review</p>
+                <p className="text-xs font-semibold text-emerald-100">Step 2 · Discovery Review</p>
                 <h2 className="mt-1 text-lg font-semibold text-white">Review your project discovery summary</h2>
                 <p className="mt-1 text-sm text-emerald-50/90">
                   Confirm your decisions or reopen any question before generating the project brief.
                 </p>
               </div>
-              <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/brief`} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm hover:bg-emerald-50">
-                Confirm &amp; Create Project Brief <ArrowRight className="size-4" aria-hidden="true" />
+              <Link href={`/dashboard/clarification-sessions/${encodeURIComponent(session.session_id)}/brief`} className={`${buttonVariants({ variant: 'secondary' })} shrink-0 bg-card text-primary hover:bg-secondary`}>
+                Confirm &amp; Create Project Brief
               </Link>
             </section>
 
@@ -1112,7 +1114,7 @@ export function ClarificationSessionPage() {
             transition={{ duration: 0.3, ease: EASE_OUT }}
             className="glass-panel rounded-2xl border p-4 md:p-5"
           >
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Step 2 of 4 · AI guided clarification</p>
+            <p className="text-xs font-semibold text-primary">Step 2 of 4 · AI guided clarification</p>
             <h1 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">Let’s make the project specific</h1>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{session.original_request}</p>
           </motion.header>}
@@ -1131,7 +1133,7 @@ export function ClarificationSessionPage() {
                   <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-primary">
                     {question.category || 'Core Functionality'}
                   </span>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Decision {selectedIndex + 1} · {session.progress.resolved_decisions ?? session.progress.answered_questions} resolved
                   </p>
                 </div>
@@ -1146,7 +1148,7 @@ export function ClarificationSessionPage() {
               </div>
 
               <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-label={`${completionPercent}% answered or skipped`}>
-                <motion.div className="h-full rounded-full bg-gradient-to-r from-primary to-brand" animate={{ width: `${completionPercent}%` }} />
+                <motion.div className="h-full rounded-full bg-primary" animate={{ width: `${completionPercent}%` }} />
               </div>
 
               <div>
@@ -1444,44 +1446,47 @@ export function ClarificationSessionPage() {
 
               <div className="flex flex-col-reverse gap-2.5 border-t pt-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center justify-between gap-2 sm:justify-start">
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     disabled={!previousQuestion || saving}
                     onClick={() => previousQuestion && selectQuestion(previousQuestion)}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3.5 text-sm font-medium leading-none whitespace-nowrap disabled:pointer-events-none disabled:opacity-40"
                   >
                     <ArrowLeft className="size-4 shrink-0" aria-hidden="true" /> Previous
-                  </button>
+                  </Button>
                   {question.required ? (
                     <span className="px-2 text-xs text-muted-foreground">Please answer this required question.</span>
                   ) : (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       disabled={saving || saved}
                       onClick={() => void saveAnswer(true)}
-                      className="inline-flex h-10 items-center justify-center rounded-[var(--radius-control)] px-3 text-sm font-medium leading-none whitespace-nowrap text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:pointer-events-none disabled:opacity-40"
-                    >Skip for now</button>
+                      className="text-muted-foreground"
+                    >Skip for now</Button>
                   )}
                 </div>
                 <div className="flex items-center justify-end gap-2">
                   {nextQuestion && (
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
                       disabled={!canVisitNext || saving}
                       onClick={() => selectQuestion(nextQuestion)}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3.5 text-sm font-semibold leading-none whitespace-nowrap disabled:pointer-events-none disabled:opacity-40"
                     >Next <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <StatefulButton
                     type="button"
+                    state={saving ? 'loading' : 'idle'}
+                    loadingText="Saving"
                     disabled={saving || !visibleAnswer.trim() || (saved && question.answer === visibleAnswer && !question.skipped)}
                     onClick={() => void saveAnswer(false)}
-                    className="inline-flex h-10 min-w-32 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-semibold leading-none whitespace-nowrap text-primary-foreground disabled:pointer-events-none disabled:opacity-50"
+                    className="min-w-32"
                   >
-                    {saving ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" /> : <Check className="size-4 shrink-0" aria-hidden="true" />}
-                    {saving ? 'Saving...' : saved ? 'Update answer' : 'Save answer'}
-                  </button>
+                    <Check className="size-4 shrink-0" aria-hidden="true" />
+                    {saved ? 'Update answer' : 'Save answer'}
+                  </StatefulButton>
                 </div>
               </div>
 
@@ -1543,7 +1548,7 @@ export function ClarificationSessionPage() {
             className={`glass-panel rounded-2xl border ${user?.role === 'FREELANCER' ? 'p-3 md:p-4' : 'p-4 md:p-5'}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Assigned project workspace</p>
+              <p className="text-xs font-semibold text-primary">Assigned project workspace</p>
               <span className={`rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-900 ${user?.role === 'FREELANCER' ? 'text-[10px]' : 'text-xs'}`}>
                 {session.progress.answered_questions} of {session.progress.total_questions} client selections recorded
               </span>
@@ -1555,7 +1560,7 @@ export function ClarificationSessionPage() {
           {user?.role === 'FREELANCER' && (
             <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-800">Project execution</p>
+                <p className="text-xs font-semibold text-primary">Project execution</p>
                 <h2 className="mt-1 text-base font-semibold text-neutral-900">
                   {executionUiState === 'ACTIVATING'
                     ? 'Verifying agreement & activating project...'
@@ -1605,21 +1610,23 @@ export function ClarificationSessionPage() {
                       </Link>
                     )}
                     {activationStatus?.project_activated && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => navigate(`/dashboard/project-progress/${encodeURIComponent(session.session_id)}?tab=timeline`)}
-                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900"
                       >
                         <PlayCircle className="size-4" aria-hidden="true" />
                         Open Project Progress
-                      </button>
+                      </Button>
                     )}
                   </>
                 )}
 
                 {executionUiState === 'FAILED' && (
-                  <button
+                  <StatefulButton
                     type="button"
+                    variant="outline"
+                    state={startingWork ? 'loading' : 'idle'}
+                    loadingText="Retrying timeline"
                     disabled={startingWork}
                     onClick={async () => {
                       if (startingWork) return
@@ -1641,11 +1648,11 @@ export function ClarificationSessionPage() {
                         setStartingWork(false)
                       }
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-60"
+                    className="border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
                   >
-                    {startingWork ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-4" aria-hidden="true" />}
-                    {startingWork ? 'Retrying timeline...' : 'Retry Timeline Generation'}
-                  </button>
+                    <RefreshCw className="size-4" aria-hidden="true" />
+                    Retry Timeline Generation
+                  </StatefulButton>
                 )}
 
                 {(executionUiState === 'IDLE' || executionUiState === 'ACTIVATING' || executionUiState === 'GENERATING_TIMELINE') && (
@@ -1694,7 +1701,7 @@ export function ClarificationSessionPage() {
           {user?.role === 'FREELANCER' && (
             <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Project estimate</p>
+                <p className="text-xs font-semibold text-primary">Project estimate</p>
                 <h2 className="mt-1 text-base font-semibold">Prepare or review your cost proposal</h2>
                 <p className="mt-1 text-sm text-muted-foreground">Price the feasibility workstreams and send your estimate to the client from its dedicated page.</p>
               </div>
@@ -1816,7 +1823,7 @@ export function ClarificationSessionPage() {
           {clientProfile && (
             <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Project client</p>
+                <p className="text-xs font-semibold text-primary">Project client</p>
                 <p className="mt-0.5 text-sm font-semibold text-foreground">
                   {clientProfile.full_name}
                   {clientProfile.organization_name ? ` · ${clientProfile.organization_name}` : ''}

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from '@/components/navigation/link'
 import {
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   FileCheck2,
   FileSignature,
@@ -14,6 +13,8 @@ import {
   Plus,
   ShieldCheck,
 } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import { useAuth } from '@/components/auth/auth-provider'
 import { clearMyProjectsReturn, projectBackHref } from '@/lib/project-navigation'
 import {
@@ -215,20 +216,19 @@ export function AgreementWorkspacePage({
                 ? `/dashboard/assigned/${encodeURIComponent(agreement.session_id)}`
                 : `/dashboard/clarification-sessions/${encodeURIComponent(agreement.session_id)}`
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-brand-foreground"
+            className={buttonVariants({ variant: 'default', size: 'sm' })}
           >
             Open Active Project Workspace
-            <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>
         )}
       </div>
 
       {/* Header */}
-      <section className="glass-panel rounded-2xl border p-6">
+      <section className="rounded-2xl border border-border bg-card p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand">
-              OFFICIAL PROJECT AGREEMENT · {agreement.template_id} (v{agreement.template_version})
+            <p className="text-xs font-semibold text-primary">
+              Official Project Agreement · {agreement.template_id} (v{agreement.template_version})
             </p>
             <h1 className="mt-1.5 text-2xl font-bold text-foreground">
               {agreement.schedule_a.project_title || 'Client–Freelancer Project Services Agreement'}
@@ -405,14 +405,16 @@ export function AgreementWorkspacePage({
                 aria-label="Full legal name"
                 className="min-h-11 min-w-0 flex-1 rounded-lg border bg-white px-3 text-xs sm:min-h-9"
               />
-              <button
+              <StatefulButton
                 type="submit"
+                size="sm"
+                state={busy ? 'loading' : 'idle'}
+                loadingText="Signing"
                 disabled={busy || !declaredAccepted || signatureName.trim().length < 2}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 font-semibold text-brand-foreground disabled:opacity-50 sm:min-h-9"
               >
                 <FileCheck2 className="size-3.5" aria-hidden="true" />
                 Sign Agreement
-              </button>
+              </StatefulButton>
             </div>
           </form>
         )}
@@ -437,14 +439,15 @@ export function AgreementWorkspacePage({
               <History className="size-4 text-brand" aria-hidden="true" />
               Post-Execution Amendments ({amendments.length})
             </h2>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setShowAmdForm((p) => !p)}
-              className="inline-flex items-center gap-1 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-secondary"
             >
               <Plus className="size-3.5" aria-hidden="true" />
               Propose Amendment
-            </button>
+            </Button>
           </div>
 
           {showAmdForm && (
@@ -473,9 +476,9 @@ export function AgreementWorkspacePage({
                   className="h-9 rounded-lg border px-3"
                 />
               </div>
-              <button type="submit" disabled={busy} className="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-foreground">
+              <StatefulButton type="submit" size="sm" state={busy ? 'loading' : 'idle'} loadingText="Creating" disabled={busy}>
                 Create Amendment
-              </button>
+              </StatefulButton>
             </form>
           )}
 
@@ -488,14 +491,16 @@ export function AgreementWorkspacePage({
                 <p className="mt-0.5 text-muted-foreground">{amd.proposed_changes}</p>
               </div>
               {amd.status === 'PENDING_SIGNATURES' && (
-                <button
+                <StatefulButton
                   type="button"
+                  size="sm"
+                  state={busy ? 'loading' : 'idle'}
+                  loadingText="Signing"
                   disabled={busy}
                   onClick={() => void runAction(() => signFormalAmendment(amd.amendment_id).then(() => undefined), 'Amendment signed.')}
-                  className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-brand-foreground"
                 >
                   Sign Amendment
-                </button>
+                </StatefulButton>
               )}
             </div>
           ))}

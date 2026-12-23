@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import * as ReactRouterDom from 'react-router-dom'
 import { ArrowUpRight, BriefcaseBusiness, Search, Sparkles, Star, Users } from 'lucide-react'
 import { Link } from '@/components/navigation/link'
+import { Button } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import { defaultMarketplaceFilters, MarketplaceFilterFields, marketplaceDirectoryOptions } from '@/components/app/marketplace-filter-fields'
 import {
   ApiRequestError,
@@ -217,9 +219,9 @@ export function FreelancerDiscoveryPage() {
   const hints = recommendations?.requirements
   return (
     <section className="@container flex min-w-0 flex-col gap-5">
-      <header className="glass-panel rounded-2xl border p-4 sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Client workspace</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">Freelancer Marketplace</h1>
+      <header className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <p className="text-xs font-semibold text-primary">Client workspace</p>
+        <h1 className="mt-2 text-2xl font-semibold md:text-3xl">Freelancer Marketplace</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Find freelancers and development teams by expertise, experience, and project reviews.</p>
         <form onSubmit={applyFilters} className="mt-5 grid gap-3 @min-[30rem]:grid-cols-2 @min-[50rem]:grid-cols-3">
           <label className="relative col-span-full block min-w-0">
@@ -243,7 +245,7 @@ export function FreelancerDiscoveryPage() {
             <input type="number" min="0" max="60" value={maxExperience} onChange={(event) => setMaxExperience(event.target.value)} placeholder="Any" className="mt-1.5 h-10 w-full rounded-lg border bg-white/75 px-3 text-sm text-foreground" />
           </label>
           <MarketplaceFilterFields filters={marketplaceFilters} onChange={(changes) => setMarketplaceFilters((current) => ({ ...current, ...changes }))} />
-          <div className="flex items-end"><button type="submit" className="h-10 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white transition hover:bg-emerald-900">Apply filters</button></div>
+          <div className="flex items-end"><Button type="submit">Apply filters</Button></div>
         </form>
         {filterError && <p role="alert" className="mt-3 text-sm text-destructive">{filterError}</p>}
       </header>
@@ -255,7 +257,7 @@ export function FreelancerDiscoveryPage() {
               <h2 id="marketplace-project-picker-title" className="font-semibold">Choose a project for {recipient.team?.name ?? recipient.full_name}</h2>
               <p className="mt-1 text-sm text-muted-foreground">You can review your terms before sending the proposal.{recipient.team && ` The invitation goes to ${recipient.full_name}, the team lead.`}</p>
             </div>
-            <button type="button" disabled={startingProposal} onClick={() => setRecipient(null)} className="rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50">Cancel</button>
+            <Button type="button" variant="outline" size="sm" disabled={startingProposal} onClick={() => setRecipient(null)}>Cancel</Button>
           </div>
           {projectLoading && <p role="status" className="mt-3 text-sm text-muted-foreground">Loading your projects…</p>}
           {projectError && <p role="alert" className="mt-3 text-sm text-destructive">
@@ -273,14 +275,14 @@ export function FreelancerDiscoveryPage() {
                     {projects.items.map((project) => <option key={project.session_id} value={project.session_id}>{project.original_request.trim().split(/\r?\n/)[0].slice(0, 110) || 'Untitled project'}</option>)}
                   </select>
                 </label>
-                <button type="submit" disabled={!projectId || startingProposal} className="h-10 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white disabled:opacity-50">
-                  {startingProposal ? 'Opening proposal…' : 'Open proposal'}
-                </button>
+                <StatefulButton type="submit" state={startingProposal ? 'loading' : 'idle'} loadingText="Opening proposal" disabled={!projectId || startingProposal}>
+                  Open proposal
+                </StatefulButton>
               </div>
               {projects.total > PAGE_SIZE && <nav aria-label="Your project pages" className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-                <button type="button" disabled={!projectOffset || startingProposal} onClick={() => setProjectOffset(Math.max(0, projectOffset - PAGE_SIZE))} className="rounded-lg border px-2 py-1 disabled:opacity-40">Previous projects</button>
-                <span>Page {Math.floor(projectOffset / PAGE_SIZE) + 1} of {Math.ceil(projects.total / PAGE_SIZE)}</span>
-                <button type="button" disabled={projectOffset + PAGE_SIZE >= projects.total || startingProposal} onClick={() => setProjectOffset(projectOffset + PAGE_SIZE)} className="rounded-lg border px-2 py-1 disabled:opacity-40">Next projects</button>
+                <Button type="button" variant="outline" size="xs" disabled={!projectOffset || startingProposal} onClick={() => setProjectOffset(Math.max(0, projectOffset - PAGE_SIZE))}>Previous projects</Button>
+                <span className="tabular-nums">Page {Math.floor(projectOffset / PAGE_SIZE) + 1} of {Math.ceil(projects.total / PAGE_SIZE)}</span>
+                <Button type="button" variant="outline" size="xs" disabled={projectOffset + PAGE_SIZE >= projects.total || startingProposal} onClick={() => setProjectOffset(projectOffset + PAGE_SIZE)}>Next projects</Button>
               </nav>}
             </form>
           ) : projects && <p className="mt-3 text-sm text-muted-foreground">No projects on this page. <Link href="/dashboard/new" className="font-semibold underline">Create a project</Link>{projectOffset > 0 && <button className="ml-3 underline" type="button" onClick={() => setProjectOffset(0)}>First page</button>}</p>}
@@ -294,12 +296,12 @@ export function FreelancerDiscoveryPage() {
         </div>
         <form onSubmit={findMatches} className="mt-4 space-y-3">
           <label className="sr-only" htmlFor="freelancer-project-description">Project description</label>
-          <textarea id="freelancer-project-description" aria-describedby="marketplace-description-help" value={description} onChange={(event) => setDescription(event.target.value)} minLength={20} maxLength={5000} required rows={4} placeholder="Describe the project, its goals, and any skills or technologies you already know you need…" className="w-full resize-y rounded-xl border bg-white/75 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <textarea id="freelancer-project-description" aria-describedby="marketplace-description-help" value={description} onChange={(event) => setDescription(event.target.value)} minLength={20} maxLength={5000} required rows={4} placeholder="Describe the project, its goals, and any skills or technologies you already know you need…" className="w-full resize-y rounded-xl border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span id="marketplace-description-help" className="text-xs text-muted-foreground">
               {description.trim() && description.trim().length < 20 ? `Add ${20 - description.trim().length} more characters to find matches.` : 'Use 20–5,000 characters.'}
             </span>
-            <button type="submit" disabled={matching || description.trim().length < 20} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 @min-[30rem]:w-auto"><Sparkles className="size-4 shrink-0" aria-hidden="true" />{matching ? 'Finding matches…' : 'Recommend freelancers'}</button>
+            <StatefulButton type="submit" state={matching ? 'loading' : 'idle'} loadingText="Finding matches" disabled={matching || description.trim().length < 20} className="w-full @min-[30rem]:w-auto"><Sparkles className="size-4 shrink-0" aria-hidden="true" />Recommend freelancers</StatefulButton>
           </div>
         </form>
         {matchingError && <p role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{matchingError}</p>}
@@ -322,9 +324,9 @@ export function FreelancerDiscoveryPage() {
           <div className="grid gap-4 @min-[34rem]:grid-cols-2 @min-[58rem]:grid-cols-3">{result.items.map((freelancer) => <FreelancerCard key={freelancer.id} freelancer={freelancer} onChoose={chooseProject} />)}</div>
         ) : <div className="glass-panel rounded-2xl border border-dashed p-10 text-center"><Users className="mx-auto size-8 text-muted-foreground" aria-hidden="true" /><h3 className="mt-3 font-semibold">No profiles found</h3><p className="mt-1 text-sm text-muted-foreground">Try broadening your filters.</p></div>}
       {result && (offset > 0 || result.total > PAGE_SIZE) && <nav aria-label="Freelancer pages" className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} className="rounded-lg border bg-white/75 px-3 py-2 text-sm disabled:opacity-40">Previous</button>
-        <span className="text-xs text-muted-foreground">{result && result.total > 0 ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, result.total)} of ${result.total}` : '0 results'}</span>
-        <button type="button" disabled={loading || !result || offset + PAGE_SIZE >= result.total} onClick={() => setOffset(offset + PAGE_SIZE)} className="rounded-lg border bg-white/75 px-3 py-2 text-sm disabled:opacity-40">Next</button>
+        <Button type="button" variant="outline" size="sm" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous</Button>
+        <span className="tabular-nums text-xs text-muted-foreground">{result && result.total > 0 ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, result.total)} of ${result.total}` : '0 results'}</span>
+        <Button type="button" variant="outline" size="sm" disabled={loading || !result || offset + PAGE_SIZE >= result.total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next</Button>
       </nav>}
     </section>
   )

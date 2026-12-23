@@ -85,7 +85,7 @@ export default function PrivacyAiPage() {
       <main className="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-16">
         {/* Compact Editorial Header */}
         <header className="max-w-3xl border-b border-border/80 pb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+          <p className="text-xs font-semibold text-primary">
             {PRIVACY_AI_METADATA.eyebrow}
           </p>
           <h1 className="mt-2.5 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -161,7 +161,7 @@ export default function PrivacyAiPage() {
 
         {/* Mobile/Tablet Section Jump Links */}
         <nav aria-label="On this page" className="mt-8 lg:hidden">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             Sections
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -263,7 +263,7 @@ export default function PrivacyAiPage() {
                   <div className="mt-5 space-y-4">
                     <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
                       <table className="w-full border-collapse text-left text-sm">
-                        <thead className="border-b border-border bg-muted/60 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <thead className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                           <tr>
                             <th scope="col" className="px-4 py-3">
                               Provider / service
@@ -370,7 +370,7 @@ export default function PrivacyAiPage() {
                   <div className="mt-5 rounded-xl border border-border bg-card p-5">
                     <dl className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt className="text-xs font-semibold text-muted-foreground">
                           Privacy enquiries
                         </dt>
                         <dd className="mt-1 font-mono text-sm text-foreground">
@@ -378,7 +378,7 @@ export default function PrivacyAiPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt className="text-xs font-semibold text-muted-foreground">
                           Security reports
                         </dt>
                         <dd className="mt-1 font-mono text-sm text-foreground">
@@ -386,7 +386,7 @@ export default function PrivacyAiPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt className="text-xs font-semibold text-muted-foreground">
                           Grievance contact
                         </dt>
                         <dd className="mt-1 font-mono text-sm text-foreground">
@@ -394,7 +394,7 @@ export default function PrivacyAiPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt className="text-xs font-semibold text-muted-foreground">
                           Legal entity
                         </dt>
                         <dd className="mt-1 font-mono text-sm text-foreground">
@@ -402,7 +402,7 @@ export default function PrivacyAiPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt className="text-xs font-semibold text-muted-foreground">
                           Registered address
                         </dt>
                         <dd className="mt-1 font-mono text-sm text-foreground">
@@ -410,7 +410,7 @@ export default function PrivacyAiPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt className="text-xs font-semibold text-muted-foreground">
                           Website
                         </dt>
                         <dd className="mt-1 font-mono text-sm text-foreground">
@@ -448,7 +448,7 @@ export default function PrivacyAiPage() {
           {/* Desktop Sticky Section Navigation */}
           <aside className="hidden lg:block" aria-label="Section navigation">
             <div className="sticky top-24 rounded-xl border border-border/80 bg-card p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-semibold text-muted-foreground">
                 On this page
               </p>
               <nav aria-label="Privacy & AI sections" className="mt-3">

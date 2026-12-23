@@ -8,6 +8,16 @@
     <link rel="icon" href="/icon-light-32x32.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-icon.png" />
     <title>BriefReady — Evidence-backed project scoping</title>
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('briefready-theme') || 'system';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var dark = mode === 'dark' || (mode === 'system' && prefersDark);
+          document.documentElement.classList.toggle('dark', dark);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

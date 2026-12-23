@@ -318,7 +318,7 @@ export function ProjectPhaseTimeline({
             <ListChecks className="size-5" aria-hidden="true" />
           </span>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-primary">Project Execution Timeline</p>
+            <p className="text-xs font-semibold text-primary">Project Execution Timeline</p>
             <h2 id="project-phase-timeline-title" className="mt-0.5 text-lg font-bold">
               {plan?.auto_generated_from_agreement ? 'Agreement-Driven Delivery Timeline' : 'Timeline phases'}
             </h2>
@@ -486,7 +486,7 @@ export function ProjectPhaseTimeline({
 
             {showVersions && versions.length > 0 && (
               <div className="rounded-xl border bg-slate-50/80 p-3 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Immutable Timeline Versions</p>
+                <p className="text-xs font-semibold text-muted-foreground">Immutable Timeline Versions</p>
                 <ul className="space-y-1.5 text-xs">
                   {versions.map((ver) => (
                     <li key={ver.plan_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2">

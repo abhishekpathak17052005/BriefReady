@@ -1,16 +1,24 @@
 import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-import { Check, FlaskConical, KeyRound, Laptop, LogOut, Save, ShieldCheck, Trash2, User } from 'lucide-react'
+import { Check, FlaskConical, KeyRound, Laptop, LogOut, Monitor, Moon, Save, ShieldCheck, Sun, Trash2, User } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { EASE_OUT } from '@/components/motion/primitives'
 import { useAuth } from '@/components/auth/auth-provider'
 import * as authApi from '@/lib/auth-api'
 import { actions, useAppState } from '@/lib/store'
+import { applyTheme, getStoredTheme, type ThemeMode } from '@/lib/theme'
 
 export function SettingsPanel() {
   const { profile, briefs } = useAppState()
   const auth = useAuth()
   const [name, setName] = useState(profile.name)
   const [saved, setSaved] = useState(false)
+  const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme())
+
+  function handleThemeChange(next: ThemeMode) {
+    setTheme(next)
+    applyTheme(next)
+  }
 
   // Email OTP MFA state
   const mfaEnabled = Boolean(auth.user?.mfa_enabled)
@@ -146,7 +154,38 @@ export function SettingsPanel() {
   }
 
   return <div className="grid w-full gap-4 lg:grid-cols-3">
-    <motion.form onSubmit={save} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE_OUT }} className="glass-panel rounded-2xl border p-5 lg:col-span-2">
+    <section className="rounded-2xl border border-border bg-card p-5 lg:col-span-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">Appearance</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Choose Light, Dark, or follow your device setting. Applied before first paint.
+          </p>
+        </div>
+        <div role="radiogroup" aria-label="Color theme" className="flex flex-wrap gap-2">
+          {([
+            { mode: 'light', label: 'Light', icon: Sun },
+            { mode: 'dark', label: 'Dark', icon: Moon },
+            { mode: 'system', label: 'System', icon: Monitor },
+          ] as const).map(({ mode, label, icon: Icon }) => (
+            <Button
+              key={mode}
+              type="button"
+              variant={theme === mode ? 'default' : 'outline'}
+              size="sm"
+              role="radio"
+              aria-checked={theme === mode}
+              onClick={() => handleThemeChange(mode)}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <motion.form onSubmit={save} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE_OUT }} className="rounded-2xl border border-border bg-card p-5 lg:col-span-2">
       <h2 className="flex items-center gap-2 border-b pb-3.5 text-base font-semibold"><User className="size-4 text-primary" aria-hidden="true" /> Profile</h2>
       <div className="mt-4 flex flex-col gap-1.5"><label htmlFor="display-name" className="text-xs font-medium">Display Name</label><input id="display-name" value={name} onChange={(e) => setName(e.target.value)} className="h-10 rounded-lg border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" /></div>
       <p className="mt-3 text-xs text-muted-foreground">Account type: <span className="font-semibold text-foreground">{profile.role === 'CLIENT' ? 'Client' : profile.role === 'ADMIN' ? 'Admin' : 'Freelancer'}</span>. Contact support if this is incorrect.</p>

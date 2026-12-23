@@ -17,6 +17,8 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { StatefulButton } from '@/components/ui/button-stateful'
 import type {
   BriefApprovalState,
   BriefUserRole,
@@ -83,7 +85,7 @@ function RequirementTable({ items, emptyMessage }: { items: ClarificationRequire
   return (
     <div className="responsive-table rounded-lg border border-slate-200">
       <table role="table" className="w-full border-collapse text-left text-sm">
-        <thead role="rowgroup" className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+        <thead role="rowgroup" className="bg-slate-50 text-xs font-semibold text-slate-600">
           <tr role="row">
             <th role="columnheader" className="w-24 px-3 py-2.5 font-semibold">ID</th>
             <th role="columnheader" className="px-3 py-2.5 font-semibold">Requirement</th>
@@ -107,7 +109,7 @@ function RequirementTable({ items, emptyMessage }: { items: ClarificationRequire
               <td role="cell" data-label="Evidence" className="px-3 py-3 space-y-2">
                 {item.source_quote ? (
                   <blockquote className="whitespace-pre-wrap rounded border-l-2 border-emerald-400 bg-emerald-50/40 px-2.5 py-1.5 text-xs leading-relaxed text-slate-700">
-                    <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                    <span className="mb-0.5 block text-xs font-semibold text-emerald-800">
                       Original client quote · read-only
                     </span>
                     {item.source_quote}
@@ -117,7 +119,7 @@ function RequirementTable({ items, emptyMessage }: { items: ClarificationRequire
                 )}
                 {item.client_answer && (
                   <div className="whitespace-pre-wrap rounded border border-sky-200 bg-sky-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-sky-950">
-                    <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wider text-sky-800">
+                    <span className="mb-0.5 block text-xs font-semibold text-sky-800">
                       Client answer · recorded separately
                     </span>
                     {item.client_answer}
@@ -588,7 +590,7 @@ export function PrdBriefEditor({
     rows = 3,
     list = false,
   ) => (editing ? (
-    <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+    <label htmlFor={id} className="block text-xs font-semibold text-slate-600">
       {label}
       <textarea
         id={id}
@@ -600,7 +602,7 @@ export function PrdBriefEditor({
     </label>
   ) : (
     <div>
-      <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h3>
+      <h3 className="mb-1.5 text-xs font-semibold text-slate-500">{label}</h3>
       {value ? (
         <p className="whitespace-pre-wrap text-sm leading-7 text-slate-800">{value}</p>
       ) : (
@@ -645,48 +647,51 @@ export function PrdBriefEditor({
                   <CheckCircle2 className="size-4" aria-hidden="true" /> PRD approved
                 </span>
               )}
-              <button
+              <StatefulButton
                 type="button"
+                state={approvingBrief && savedBrief.draft_status !== 'approved' ? 'loading' : 'idle'}
+                loadingText="Approving"
                 onClick={() => void approveBrief()}
                 disabled={saving || hasUnsavedChanges || approvingBrief || savedBrief.draft_status === 'approved'}
                 title={hasUnsavedChanges ? 'Save your changes before approving the PRD.' : undefined}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {approvingBrief && savedBrief.draft_status !== 'approved' ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="size-4" aria-hidden="true" />}
+                <CheckCircle2 className="size-4" aria-hidden="true" />
                 Approve PRD
-              </button>
-              <button
+              </StatefulButton>
+              <StatefulButton
                 type="button"
+                variant="outline"
+                state={approvingBrief && savedBrief.draft_status === 'approved' ? 'loading' : 'idle'}
+                loadingText="Undoing"
                 onClick={() => void undoApproval()}
                 disabled={saving || approvingBrief || savedBrief.draft_status !== 'approved'}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {approvingBrief && savedBrief.draft_status === 'approved' ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Undo2 className="size-4" aria-hidden="true" />}
+                <Undo2 className="size-4" aria-hidden="true" />
                 Undo Approval
-              </button>
+              </StatefulButton>
             </div>
           )}
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               {!editing && (
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => setEditing(true)}
                   disabled={saving || approvingBrief}
-                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Pencil className="size-4" aria-hidden="true" /> Edit PRD
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => void resetToOriginal()}
                 disabled={saving || approvingBrief}
                 title="Discard saved edits and restore the original generated PRD"
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <RotateCcw className="size-4" aria-hidden="true" /> Reset to Original
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -743,24 +748,27 @@ export function PrdBriefEditor({
               </span>
             ) : editing ? (
               <>
-                <button
+                <StatefulButton
                   type="button"
+                  size="sm"
+                  state={saving ? 'loading' : 'idle'}
+                  loadingText="Saving"
                   onClick={() => void save()}
                   disabled={saving || !hasUnsavedChanges}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40"
                 >
-                  {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Save className="size-3.5" aria-hidden="true" />}
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
-                <button
+                  <Save className="size-3.5" aria-hidden="true" />
+                  Save
+                </StatefulButton>
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={cancelEdits}
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                   Cancel
-                </button>
+                </Button>
               </>
             ) : null}
           </div>}

@@ -1,185 +1,398 @@
 'use client'
 
-import { useRef } from 'react'
-import { motion } from 'framer-motion'
-import Image from '@/components/ui/image'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link } from '@/components/navigation/link'
-import { ArrowRight, CheckCircle2, Menu, Play, Quote, TrendingUp } from 'lucide-react'
+import { Menu, Pause, Play, RotateCcw } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
-import { AnimatedCounter, EASE_OUT, Tilt3DStage } from '@/components/motion/primitives'
+import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import { EASE_OUT } from '@/components/motion/primitives'
+import { cn } from '@/lib/utils'
+import { Mascot } from './mascot/mascot'
+import { ScopeCard } from './mascot/scope-card'
+import { SCOPE_STEPS, useScopeStory } from './mascot/scope-story'
+import { useGaze } from './mascot/use-gaze'
 
 const NAV = [
   { href: '/#features', label: 'Features' },
   { href: '/#process', label: 'How it works' },
-  { href: '/#results', label: 'Results' },
-  { href: '/#pricing', label: 'Pricing' },
+  { href: '/#scenarios', label: 'Scenarios' },
   { href: '/#faq', label: 'FAQ' },
 ]
 
 export function LandingNav() {
-  const mobileMenu = useRef<HTMLDetailsElement>(null)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [activeNav, setActiveNav] = useState<string>('/#features')
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    const ids = ['features', 'process', 'scenarios', 'faq']
+    const sections = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el))
+    if (!sections.length) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.find((entry) => entry.isIntersecting)
+        if (visible?.target.id) {
+          setActiveNav(`/#${visible.target.id}`)
+        }
+      },
+      { rootMargin: '-35% 0px -55% 0px' },
+    )
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
+  }, [])
 
   return (
-    <motion.header
-      initial={{ y: -12, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.35, ease: EASE_OUT }}
-      className="glass-chrome sticky top-0 z-40 border-b border-border/60"
+    <header
+      className={cn(
+        'sticky top-0 z-40 transition-colors duration-200',
+        scrolled
+          ? 'glass-chrome border-b border-border/80'
+          : 'border-b border-transparent bg-background/80',
+      )}
     >
       <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-3 sm:gap-6 sm:px-5 md:px-8">
         <Link href="/" aria-label="BriefReady home">
           <Logo subtitle={false} />
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-8 text-sm font-medium text-foreground/80 lg:flex">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="transition-colors hover:text-primary">{n.label}</Link>
-          ))}
+          {NAV.map((n) => {
+            const isActive = activeNav === n.href
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                onClick={() => setActiveNav(n.href)}
+                className={cn(
+                  'relative py-2 transition-colors hover:text-primary',
+                  isActive && 'text-primary',
+                )}
+              >
+                {n.label}
+                {isActive && (
+                  <motion.span
+                    layoutId="landing-nav-underline"
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary"
+                  />
+                )}
+              </Link>
+            )
+          })}
         </nav>
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <Link href="/sign-in" className="inline-flex min-h-11 items-center px-1.5 text-xs font-semibold text-foreground/80 transition-colors hover:text-primary sm:text-sm">
             Sign in
           </Link>
-          <motion.div className="hidden sm:block" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-            <Link href="/dashboard/new" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-95">
-              Start a brief <ArrowRight className="size-4" aria-hidden="true" />
+          <div className="hidden sm:block">
+            <Link href="/dashboard/new" className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'rounded-full px-4')}>
+              Start a brief
             </Link>
-          </motion.div>
-          <details ref={mobileMenu} className="lg:hidden" onKeyDown={(event) => {
-            if (event.key === 'Escape' && mobileMenu.current?.open) {
-              mobileMenu.current.open = false
-              mobileMenu.current.querySelector('summary')?.focus()
-            }
-          }}>
-            <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-lg hover:bg-muted [&::-webkit-details-marker]:hidden">
-              <Menu className="size-5" aria-hidden="true" /><span className="sr-only">Menu</span>
-            </summary>
-            <nav aria-label="Mobile main navigation" className="br-popup-surface absolute inset-x-3 top-full mt-1 grid gap-1 p-2">
-              {NAV.map((item) => (
-                <Link key={item.href} href={item.href} onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false }} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-secondary">{item.label}</Link>
-              ))}
-              <Link href="/dashboard/new" className="flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground sm:hidden">Start a brief <ArrowRight className="size-4" aria-hidden="true" /></Link>
-            </nav>
-          </details>
+          </div>
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger
+              aria-label="Open menu"
+              className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'lg:hidden')}
+            >
+              <Menu className="size-5" aria-hidden="true" />
+            </SheetTrigger>
+            <SheetContent side="right" className="w-[min(20rem,88vw)]">
+              <SheetHeader>
+                <SheetTitle>Navigation</SheetTitle>
+              </SheetHeader>
+              <nav aria-label="Mobile main navigation" className="mt-4 flex flex-col gap-1 px-4">
+                {NAV.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => {
+                      setActiveNav(item.href)
+                      setMobileOpen(false)
+                    }}
+                    className="flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium text-foreground hover:bg-secondary"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+                <Link
+                  href="/dashboard/new"
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(buttonVariants({ variant: 'default' }), 'mt-3 w-full justify-center')}
+                >
+                  Start a brief
+                </Link>
+              </nav>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
-    </motion.header>
+    </header>
   )
 }
 
 export function Hero() {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const prefersReducedMotion = useReducedMotion()
+  const [state, dispatch] = useScopeStory()
+
+  const activeStep = SCOPE_STEPS[state.stepIndex] ?? SCOPE_STEPS[0]
+  const allConfirmed = activeStep.rows.every((row) => row.status === 'confirmed')
+
+  const handleInViewChange = useCallback(
+    (inView: boolean) => {
+      dispatch({ type: 'SET_IN_VIEW', inView })
+    },
+    [dispatch]
+  )
+
+  const { clientRefs, freelancerRefs } = useGaze({
+    containerRef: stageRef,
+    activeSpeaker: activeStep.speaker,
+    onInViewChange: handleInViewChange,
+  })
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      dispatch({ type: 'SET_DOCUMENT_HIDDEN', hidden: document.hidden })
+    }
+    onVisibilityChange()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [dispatch])
+
+  useEffect(() => {
+    if (
+      prefersReducedMotion ||
+      !state.isPlaying ||
+      !state.isInView ||
+      state.isPausedByHoverOrFocus ||
+      state.isDocumentHidden
+    ) {
+      return
+    }
+    const timer = window.setInterval(() => {
+      dispatch({ type: 'TICK' })
+    }, 2200)
+    return () => window.clearInterval(timer)
+  }, [
+    dispatch,
+    prefersReducedMotion,
+    state.isDocumentHidden,
+    state.isInView,
+    state.isPausedByHoverOrFocus,
+    state.isPlaying,
+  ])
+
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-background via-card to-secondary/50">
-      <div className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-brand/12 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute bottom-10 -left-24 size-80 rounded-full bg-primary/8 blur-3xl" aria-hidden="true" />
-      <div className="relative mx-auto grid max-w-7xl items-center gap-9 px-4 pt-10 pb-12 sm:gap-12 sm:px-5 sm:pt-14 sm:pb-20 md:px-8 lg:grid-cols-2 lg:pt-20">
-        <div className="flex flex-col gap-6">
-          <motion.span
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: EASE_OUT }}
-            className="w-fit rounded-full border border-brand/30 bg-secondary px-3 py-1 text-xs font-semibold tracking-wider text-primary uppercase"
-          >
-            AI scoping for clients &amp; freelancers
-          </motion.span>
-          <motion.h1
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.06, ease: EASE_OUT }}
-            className="text-[clamp(2.25rem,9vw,3rem)] leading-[1.05] font-bold tracking-tight text-balance md:text-6xl"
-          >
-            Turn vague ideas into briefs <span className="text-brand">you can build.</span>
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.12, ease: EASE_OUT }}
-            className="max-w-lg text-base leading-relaxed text-muted-foreground text-pretty sm:text-lg"
-          >
-            BriefReady reads a client&apos;s request, separates what&apos;s confirmed from what&apos;s unclear or missing, and backs every requirement with the exact quote it came from.
-          </motion.p>
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.18, ease: EASE_OUT }}
-            className="grid gap-3 sm:flex sm:flex-wrap sm:items-center"
-          >
-            <motion.div whileHover={{ y: -2, scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-              <Link href="/dashboard/new" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground shadow-md shadow-primary/20 hover:opacity-95 sm:w-auto">
-                Generate a free brief <ArrowRight className="size-4" aria-hidden="true" />
+    <section className="relative overflow-hidden bg-background">
+      {/* Perspective-room grid backdrop in --primary at 7% opacity, faded behind text */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        style={{
+          maskImage:
+            'radial-gradient(ellipse 85% 68% at 50% 62%, rgba(0,0,0,0.95) 28%, rgba(0,0,0,0.18) 68%, transparent 100%)',
+          WebkitMaskImage:
+            'radial-gradient(ellipse 85% 68% at 50% 62%, rgba(0,0,0,0.95) 28%, rgba(0,0,0,0.18) 68%, transparent 100%)',
+        }}
+      >
+        <div
+          className="absolute inset-x-[-15%] top-[18%] bottom-[-12%] opacity-[0.07]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, var(--primary) 1px, transparent 1px), linear-gradient(to bottom, var(--primary) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+            transform: 'perspective(820px) rotateX(48deg)',
+            transformOrigin: 'center top',
+          }}
+        />
+      </div>
+
+      <div className="relative mx-auto max-w-7xl px-4 pt-10 pb-10 sm:px-5 sm:pt-14 sm:pb-14 md:px-8 lg:pt-16">
+        {/* Quiet, high-legibility headline & actions */}
+        <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]">
+            Turn messy client requests into clear project briefs
+          </h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            Paste a rough message or call note. BriefReady surfaces gaps, guides clarification, and builds an evidence-backed scope both sides agree on.
+          </p>
+
+          <div className="mt-7 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
+            <motion.div
+              animate={
+                allConfirmed && !prefersReducedMotion
+                  ? { scale: [1, 1.035, 1] }
+                  : { scale: 1 }
+              }
+              transition={{ duration: 0.45, ease: EASE_OUT }}
+              className="w-full sm:w-auto"
+            >
+              <Link
+                href="/dashboard/new"
+                className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'w-full rounded-full px-6 sm:w-auto')}
+              >
+                Generate a free brief
               </Link>
             </motion.div>
-            <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-              <Link href="/dashboard" className="inline-flex w-full items-center justify-center gap-2 rounded-full border bg-card px-6 py-3.5 text-base font-semibold transition-colors hover:bg-muted sm:w-auto">
-                <Play className="size-4 fill-current text-brand" aria-hidden="true" /> Explore the workspace
-              </Link>
-            </motion.div>
-          </motion.div>
-          <motion.ul
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.45, delay: 0.25 }}
-            className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-foreground/80"
-          >
-            {['No sign-up for the demo', 'Exact source quotes', 'Copy-ready output'].map((t) => (
-              <li key={t} className="flex items-center gap-1.5">
-                <CheckCircle2 className="size-4 text-brand" aria-hidden="true" /> {t}
-              </li>
-            ))}
-          </motion.ul>
+
+            <Link
+              href="/dashboard"
+              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full rounded-full px-6 sm:w-auto')}
+            >
+              Explore the workspace
+            </Link>
+          </div>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.14, ease: EASE_OUT }}
+        {/* Interactive Client – Brief – Freelancer Stage */}
+        <div
+          ref={stageRef}
+          onMouseEnter={() => dispatch({ type: 'SET_HOVER_FOCUS', active: true })}
+          onMouseLeave={() => dispatch({ type: 'SET_HOVER_FOCUS', active: false })}
+          onFocusCapture={() => dispatch({ type: 'SET_HOVER_FOCUS', active: true })}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              dispatch({ type: 'SET_HOVER_FOCUS', active: false })
+            }
+          }}
+          className="mt-10 sm:mt-12"
         >
-          <Tilt3DStage maxRotate={9} className="relative">
-            <div className="absolute inset-x-8 bottom-0 top-12 rounded-[2.5rem] bg-secondary" aria-hidden="true" />
-            <div style={{ transform: 'translateZ(20px)' }}>
-              <Image
-                src="/images/hero-brief.png"
-                alt="3D clipboard holding a project brief with green checkmarks and a magnifying glass"
-                width={1408}
-                height={768}
-                priority
-                className="relative w-full rounded-3xl shadow-sm"
+          {/* Live speech caption for mobile/tablet + polite screen-reader announcement only on user interaction */}
+          <div
+            aria-live={state.userInteracted ? 'polite' : 'off'}
+            className="mx-auto mb-4 max-w-xl lg:sr-only"
+          >
+            <div className="glass-panel rounded-2xl border px-4 py-3 text-sm text-foreground">
+              <span className="font-semibold text-primary">
+                {activeStep.speaker === 'client' ? 'Client: ' : 'Freelancer: '}
+              </span>
+              {activeStep.line}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 items-end gap-4 sm:gap-6 lg:grid-cols-[minmax(0,250px)_minmax(0,1fr)_minmax(0,250px)] lg:gap-8">
+            {/* Client (left) */}
+            <div className="order-2 flex flex-col items-center lg:order-1 lg:items-start">
+              <div className="hidden min-h-[84px] w-full items-end pb-3 lg:flex">
+                <AnimatePresence mode="wait">
+                  {activeStep.speaker === 'client' && (
+                    <motion.div
+                      key={`client-bubble-${activeStep.index}`}
+                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                      transition={{ duration: 0.24, ease: EASE_OUT }}
+                      className="glass-panel relative rounded-2xl rounded-bl-sm border px-4 py-3 text-xs leading-relaxed text-foreground shadow-sm"
+                    >
+                      {activeStep.line}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+              <div className="w-[140px] sm:w-[190px] lg:w-full">
+                <Mascot
+                  variant="client"
+                  rigRefs={clientRefs}
+                  isSpeaking={activeStep.speaker === 'client'}
+                  onSpeak={() => dispatch({ type: 'ADVANCE_BY_SPEAKER', speaker: 'client' })}
+                />
+              </div>
+            </div>
+
+            {/* Center requirement card */}
+            <div className="order-1 col-span-2 mx-auto w-full max-w-lg lg:order-2 lg:col-span-1 lg:self-center">
+              <ScopeCard
+                rows={activeStep.rows}
+                highlightRowId={activeStep.highlightRowId}
+                speaker={activeStep.speaker}
+                stepIndex={activeStep.index}
+                allConfirmed={allConfirmed}
               />
             </div>
 
-            <div
-              style={{ transform: 'translateZ(55px)' }}
-              className="glass-panel absolute top-2 left-1 rounded-xl border p-2 shadow-lg sm:top-6 sm:left-0 sm:rounded-2xl sm:p-4 md:left-2"
-            >
-              <p className="text-lg font-bold tabular-nums sm:text-2xl">
-                +<AnimatedCounter value={64} suffix="%" />
-              </p>
-              <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                <TrendingUp className="size-3.5 text-brand" aria-hidden="true" /> Scope clarity
-              </p>
+            {/* Freelancer (right) */}
+            <div className="order-3 flex flex-col items-center lg:items-end">
+              <div className="hidden min-h-[84px] w-full items-end justify-end pb-3 lg:flex">
+                <AnimatePresence mode="wait">
+                  {activeStep.speaker === 'freelancer' && (
+                    <motion.div
+                      key={`freelancer-bubble-${activeStep.index}`}
+                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                      transition={{ duration: 0.24, ease: EASE_OUT }}
+                      className="glass-panel relative rounded-2xl rounded-br-sm border px-4 py-3 text-xs leading-relaxed text-foreground shadow-sm"
+                    >
+                      {activeStep.line}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+              <div className="w-[140px] sm:w-[190px] lg:w-full">
+                <Mascot
+                  variant="freelancer"
+                  rigRefs={freelancerRefs}
+                  isSpeaking={activeStep.speaker === 'freelancer'}
+                  onSpeak={() => dispatch({ type: 'ADVANCE_BY_SPEAKER', speaker: 'freelancer' })}
+                />
+              </div>
             </div>
+          </div>
 
-            <div
-              style={{ transform: 'translateZ(75px)' }}
-              className="glass-panel absolute right-1 bottom-1 max-w-[52%] rounded-xl border p-2 shadow-lg sm:right-0 sm:bottom-10 sm:max-w-56 sm:rounded-2xl sm:p-4 md:right-2"
+          {/* Story playback controls */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => dispatch({ type: 'TOGGLE_PLAY' })}
+              className="rounded-full"
             >
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                <Quote className="size-3.5" aria-hidden="true" /> Evidence
-              </p>
-              <p className="mt-1 text-sm leading-snug">&ldquo;pay online with a card&rdquo;</p>
-              <p className="mt-2 inline-block rounded-md bg-secondary px-2 py-0.5 text-xs font-semibold text-primary">Confirmed</p>
-            </div>
+              {state.isPlaying ? (
+                <>
+                  <Pause className="size-3.5" aria-hidden="true" />
+                  Pause story
+                </>
+              ) : (
+                <>
+                  <Play className="size-3.5" aria-hidden="true" />
+                  Play story
+                </>
+              )}
+            </Button>
 
-            <div
-              style={{ transform: 'translateZ(65px)' }}
-              className="glass-panel absolute -top-4 right-6 hidden rounded-2xl border p-4 shadow-lg md:block"
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => dispatch({ type: 'REPLAY' })}
+              className="rounded-full"
             >
-              <p className="text-2xl font-bold tabular-nums">
-                <AnimatedCounter value={3} />
-              </p>
-              <p className="text-xs text-muted-foreground">Questions found</p>
-            </div>
-          </Tilt3DStage>
-        </motion.div>
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              Replay
+            </Button>
+
+            <span className="px-2">
+              Click either character to step through the conversation
+            </span>
+          </div>
+        </div>
       </div>
 
       <motion.div
